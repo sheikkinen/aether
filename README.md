@@ -1,32 +1,260 @@
-# Aether — Composition Studio
-Static Three.js workbench. Serve dist/ via HTTP. The source and dependencies are bundled; no runtime CDN or external service required.
+# Aether — 3D Composition Studio
 
-Controls: local FK Euler angles in degrees, absolute root elevation in metres, orbit/pan/zoom, perspective/orthographic camera presets, wing joints and three poses. Scene YAML v1 is validated on import. Export single PNGs or a ZIP with identical-resolution RGB, normalized linear camera-space depth (near white, background black), projected OpenPose-style 18-point skeleton and scene YAML. Preview grid and joint guide dots are omitted from PNG exports.
+**A deterministic 3D composition editor and headless rendering tool for AI-assisted artwork.**
 
-Limitations: stylized procedural geometry, no collision solver, cloth simulation, IK, occlusion logic for pose, or ControlNet-specific conditioning guarantee. Depth is scene-normalized 8-bit RGB, not metric depth. 
-Rig tests: npm install; node tests/rig.test.mjs.
+Aether lets artists and automated workflows specify *where things are* before asking an image model to decide *what they look like*. It constructs a procedural articulated mannequin, poses it in three dimensions, and exports camera-aligned reference, depth and pose images for use in downstream image-generation workflows.
 
-WebGL2 is preferred. A built-in CPU triangle rasterizer provides the same camera-space geometry and depth when WebGL context creation fails; its RGB shading is simplified. Browser QA exercised this fallback, pose and depth previews, joint edits, YAML apply and ZIP download.
+The application runs locally, entirely in JavaScript. No image-generation API, external model, account, CDN or build process is needed to use it.
 
-## Local, offline use
-Requires Node.js 18+. The browser and CLI dependencies are vendored; no npm install or build step is needed.
+> Geometry is deterministic. Artistic rendering is generative.
 
-```sh
+## Quick start
+
+Requirements: Node.js 18 or newer and a modern browser.
+
+From a checkout of this repository:
+
+```bash
 npm start
-# open http://127.0.0.1:8080
-npm test
-node render.mjs reclining output
-node render.mjs examples/reclining.yaml output
 ```
 
-CLI input is one of standing, reclining, flight, or a scene YAML exported from the editor. It writes three image passes and the resolved scene. The CLI uses the software rasterizer, not GPU/WebGL, so its shading may differ from the GPU view. The OpenPose-style pass is a direct projection of the 18 keypoints (not an estimate). No third-party model is invoked.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-### Integration
-The renderer's JSON stdout includes the output directory, resolution and pass names. A calling YAMLGraph node can invoke the CLI and pass the resulting PNG paths to its image generation backend. The browser remains an independent way to edit and export the same scene schema.
+There is no dependency installation step: Three.js and js-yaml are bundled in `dist/vendor/`. The frontend is a static application served by a small local HTTP server. The server binds to loopback by default.
 
-- dist/rig.js: procedural 3D geometry, FK hierarchy and pose points
-- dist/software.js: CPU rasterizer
-- render.mjs: standalone headless CLI and PNG writer
-- dist/app.js: browser controls, exports and camera
-- examples/: reproducible scene YAML
-- tests/: geometry assertions
+## Interactive composition editor
+
+- **Pose:** 18 configurable transforms, including the root, torso, neck, head, limb joints and two independent wings. Each joint has local X, Y and Z rotation controls.
+- **Mannequin:** procedural plate armour, clothed limbs, draped gown, paired feathered wings and optional broken halo.
+- **Presets:** standing Guardian, axial Reclining, and Flight.
+- **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
+- **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
+- **Scene files:** export, import, edit and validate YAML scene specifications.
+- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images.
+
+Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.
+
+## Headless rendering
+
+The same mannequin and rendering logic are available from the command line:
+
+```bash
+node render.mjs reclining output/
+```
+
+Or render a saved scene:
+
+```bash
+node render.mjs examples/reclining.yaml output/
+```
+
+The first argument can be `standing`, `reclining`, `flight`, or the path to a version 1 scene YAML file. The optional second argument specifies the output directory.
+
+```text
+output/
+├── aether-rgb.png
+├── aether-depth.png
+├── aether-pose.png
+└── scene.yaml
+```
+
+| Pass | Purpose |
+| --- | --- |
+| RGB | A shaded composition reference for image-to-image generation |
+| Depth | An 8-bit, scene-normalized linear camera-space depth image; near is white, background is black |
+| Pose | OpenPose-style visualization of 18 projected human keypoints |
+| YAML | Reproducible scene state, including the exact camera and joint settings |
+
+The CLI uses the software rasterizer and emits a JSON summary on standard output, including the output directory, resolution and available image passes. It does not require WebGL, a browser or native graphics dependencies.
+
+RGB shading may differ from the interactive WebGL renderer. All three PNG exports use the specified output resolution and the same camera.
+
+## Scene specification
+
+A scene is a versioned YAML document with local joint rotations (Euler angles in degrees), the root elevation, camera parameters, output resolution and display flags.
+
+This is an illustrative excerpt; use `examples/reclining.yaml` or export a complete scene from the editor for actual rendering.
+
+```yaml
+version: 1
+preset: reclining
+name: Reclining
+rootY: 0.45
+joints:
+  root: [-90, 0, 0]
+  spine: [0, 0, 0]
+  neck: [0, 0, 0]
+  head: [-25, 42, 0]
+  shoulderL: [0, 0, 80]
+  shoulderR: [0, 0, -80]
+  # Remaining joint values are omitted in this excerpt.
+halo: true
+floor: true
+skeleton: false
+resolution: [1280, 720]
+camera:
+  position: [0, 1.05, -3.0781530149438656]
+  target: [0, 0.48, -0.06235147006562114]
+  fov: 42
+  projection: perspective
+  orthoScale: 3.6
+```
+
+This document is the reusable description of the scene. The image passes are derived artifacts, not the authoritative source of the composition.
+
+## Workflow integration
+
+Aether is designed to be an upstream geometry stage in an image-generation pipeline, rather than a replacement for an image model.
+
+```mermaid
+flowchart TD
+    A["Artistic brief or agent-generated scene"] --> B["Scene YAML"]
+    B --> C["Aether: rig, attachments, camera"]
+    C --> D["RGB reference"]
+    C --> E["Depth map"]
+    C --> F["Pose map"]
+    D --> G["Image generation with compatible conditioning"]
+    E --> G
+    F --> G
+    G --> H["Inspect composition"]
+    H --> I{"Geometry correct?"}
+    I -->|Yes| J["Finished artwork"]
+    I -->|No| B
+```
+
+For example, a YAMLGraph workflow can write a scene specification, execute Aether as a CLI tool, and pass the resulting images to an appropriate ComfyUI workflow or image-editing API. No YAMLGraph or ComfyUI dependency is built into Aether.
+
+Not every image model supports the same conditioning inputs. RGB references can work with image editing or image-to-image generation; depth and pose require compatible model conditioning. The pose image is a direct projection of the mannequin's joints, not the output of the OpenPose detector, and does not encode wings.
+
+## Architecture
+
+```text
+.
+├── dist/
+│   ├── index.html          Browser UI
+│   ├── style.css           Editor styling
+│   ├── app.js              Editor, camera controls, YAML and exports
+│   ├── rig.js              Procedural geometry, FK hierarchy, pose points
+│   ├── software.js         CPU triangle rasterizer and depth buffering
+│   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
+├── examples/
+│   └── reclining.yaml     Complete reproducible example scene
+├── tests/
+│   └── rig.test.mjs        Geometry tests
+├── render.mjs              Headless rendering CLI and PNG writer
+├── serve.mjs               Local static HTTP server
+└── package.json
+```
+
+### Geometry
+
+Three.js supplies scene graph transforms, geometric primitives and projection mathematics. The mannequin is assembled programmatically rather than loaded from a character mesh. Child joints inherit parent transforms through forward kinematics; each wing is anchored to the torso. Gown geometry follows the leg-joint configuration.
+
+### Rendering
+
+The browser prefers WebGL2. When a WebGL context cannot be created, a custom JavaScript CPU rasterizer renders the same scene graph and camera into a 2D canvas using triangle rasterization and a depth buffer.
+
+The headless CLI uses this CPU renderer, a small in-memory canvas adapter and a PNG writer implemented with Node.js standard-library facilities. It has no additional rendering service dependencies.
+
+### Verification
+
+Run the included tests:
+
+```bash
+npm test
+```
+
+Tests check joint hierarchy, fixed limb segment lengths, finite geometry, the reclining pose's central axis, camera-space projection and wing transform inheritance.
+
+The initial development session also verified:
+
+- RGB, depth and pose previews in the browser using the software renderer.
+- Individual wing editing and application of scene YAML.
+- ZIP export, archive integrity and 1280 × 720 dimensions of the three image passes.
+- Local HTTP serving of the editor and bundled modules.
+- Headless CLI rendering and scene replay: in the test environment, all three images produced by replaying the exported YAML were byte-identical to their original CLI outputs.
+
+The WebGL renderer was implemented but could not be visually tested in that session because the test browser did not provide a usable WebGL context.
+
+---
+
+## Backgrounder — how Aether came into existence
+
+**19 December 2026 · A practical experiment in AI-assisted art production**
+
+### 1. An artistic problem
+
+The session started with a discussion of a dark Romantic painting of a fallen angel. The desired alternative was to remove the victorious figure altogether and let the angel stand as a work of art in her own right: a solitary armoured celestial warrior, lying on the floor of a ruined cathedral, with an ivory gown, two white wings and a broken halo.
+
+The requested composition was specific: landscape format, a low view from the head end, a central body axis receding into depth, a turned head in the foreground, and both wings extending beneath the corresponding arms.
+
+This was not primarily a problem of generating attractive imagery. It was a problem of controlling three-dimensional spatial relationships.
+
+### 2. Prompting reached its limit
+
+Several image-generation attempts produced visually compelling paintings, but repeatedly drifted away from the requested composition. The body rotated diagonally across the frame, one wing was obscured or omitted, and the camera reverted to a conventional side view.
+
+More detailed natural-language instructions did not reliably resolve the issue. Two-dimensional sketches and manually placed SVG shapes clarified the intention, but they were not true perspective projections and did not impose the anatomy or attachment geometry needed for a reliable result.
+
+A distinction emerged:
+
+- A prompt expresses artistic intent.
+- A spatial specification establishes geometry.
+- A renderer produces an unambiguous view of that geometry.
+
+The proposed remedy was to build an articulated 3D mannequin and use rendered conditioning images rather than asking the image model to solve the pose from prose.
+
+### 3. From experiment to tool
+
+Rather than create another one-off drawing, we built a small application around the underlying process.
+
+The first version used Three.js and procedural geometry: joints, limb segments, armour, drapery, head, paired wings and halo. The camera became an explicit position and target instead of a descriptive phrase. Scene YAML became the interface between human editing, agent-generated specifications and deterministic rendering.
+
+The first browser preview exposed an unexpected engineering problem: WebGL initialization failed in the test environment. Rather than abandon the interactive editor, a software rasterizer was implemented as a fallback. It also enabled headless image generation from Node.js without requiring a graphics context.
+
+Geometry tests and live browser checks were used to validate the editor. The resulting application was initially hosted privately, then exported as a self-contained JavaScript project with a local server, CLI, examples and tests.
+
+### 4. Closing the loop
+
+Finally, Aether's actual reclining mannequin was rendered to a PNG and supplied directly to the image generator as a visual reference. The image generator was asked to replace the stylized mannequin with a realistically rendered, fully clothed angel in a dark, ruined cathedral.
+
+The result retained the principal spatial relationships that the previous prompt-only attempts had lost: the head-end viewpoint, receding central body axis, bilateral arm placement and both wings beneath the arms.
+
+It was not a pixel-exact reconstruction. The artistic model reinterpreted the drapery and facial presentation, and extended the wings to the image edges. No dedicated ControlNet interface was available in that image-generation experiment; the RGB reference alone was used.
+
+Nevertheless, the experiment demonstrated a useful improvement in this particular case: first solve the composition in deterministic geometry, then let the image model supply the artistic interpretation.
+
+### 5. The general lesson
+
+Aether is a small example of a broader production principle: when generative systems repeatedly fail to respect a spatial constraint, consider moving that constraint into a deterministic intermediate representation.
+
+The image model's job is not to prove that a wing is correctly attached, that a camera is looking along an axis, or that a scene can be reproduced. Those properties can be expressed, rendered and checked before any image-generation call takes place.
+
+That makes the composition a reusable artifact rather than an accidental outcome of a successful prompt.
+
+## Scope and next steps
+
+Aether is a proof of concept, not a fully featured character rigging or 3D animation package.
+
+Current limitations:
+
+- Geometry is stylized and procedural, not a medically or anatomically precise human mesh.
+- Forward kinematics only: no inverse kinematics, anatomical joint limits, collision solver or cloth simulation.
+- Manual poses may produce intersections.
+- Wings are articulated attachments but are not encoded in the standard human pose map.
+- Depth is normalized 8-bit output, not metric depth or a floating-point depth buffer.
+- Compatibility with particular ControlNet models must be tested separately.
+- The CPU renderer's shading is deliberately simplified.
+
+Potential directions:
+
+- Multiple actors and arbitrary props or attachments.
+- Declarative spatial constraints, such as contact, alignment, distance and containment.
+- Inverse kinematics, joint limits and collision checks.
+- Object segmentation, normal maps and line-art render passes.
+- Automated composition verification and model-specific conditioning adapters.
+- A stable scene contract suitable for agent-generated production pipelines.
+
+## Third-party components
+
+Three.js and js-yaml are bundled with their MIT license notices in `dist/vendor/`. The original project archive does not yet include a separate root license for Aether's own code. Public availability alone should not be treated as an open-source license; add the project's chosen license before distributing it as open source.
