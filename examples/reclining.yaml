@@ -1,0 +1,95 @@
+version: 1
+preset: reclining
+name: Reclining
+rootY: 0.45
+joints:
+  root:
+    - -90
+    - 0
+    - 0
+  spine:
+    - 0
+    - 0
+    - 0
+  neck:
+    - 0
+    - 0
+    - 0
+  head:
+    - -25
+    - 42
+    - 0
+  shoulderL:
+    - 0
+    - 0
+    - 80
+  elbowL:
+    - 0
+    - 0
+    - 5
+  wristL:
+    - 0
+    - 0
+    - 0
+  shoulderR:
+    - 0
+    - 0
+    - -80
+  elbowR:
+    - 0
+    - 0
+    - -5
+  wristR:
+    - 0
+    - 0
+    - 0
+  hipL:
+    - -30
+    - 0
+    - 3
+  kneeL:
+    - 58
+    - 0
+    - 0
+  ankleL:
+    - 0
+    - 0
+    - 0
+  hipR:
+    - -30
+    - 0
+    - -3
+  kneeR:
+    - 58
+    - 0
+    - 0
+  ankleR:
+    - 0
+    - 0
+    - 0
+  wingL:
+    - 0
+    - 0
+    - -8
+  wingR:
+    - 0
+    - 0
+    - 8
+halo: true
+floor: true
+skeleton: false
+resolution:
+  - 1280
+  - 720
+camera:
+  position:
+    - 0
+    - 1.05
+    - -3.0781530149438656
+  target:
+    - 0
+    - 0.48
+    - -0.06235147006562114
+  fov: 42
+  projection: perspective
+  orthoScale: 3.6
