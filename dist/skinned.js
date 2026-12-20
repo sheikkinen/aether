@@ -21,13 +21,13 @@ export function bakedMaterial(T, skin) {
   for (let y = 0; y < h; y++) rows.set(data.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);   // the texture's first row is v = 0
   const map = new T.DataTexture(rows, w, h, T.RGBAFormat);
   map.colorSpace = T.SRGBColorSpace; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
-  const material = new T.MeshBasicMaterial({map});
-  material.userData.paint = (geometry, corners, weights, pixels, j) => {
+  const material = new T.MeshLambertMaterial({map});   // lit like the bare look: the baked skin holds colour only, no shading
+  material.userData.paint = (geometry, corners, weights, pixels, j, mesh, camera, light = 1) => {
     const uv = geometry.attributes.uv.array;
     let u = 0, v = 0;
     corners.forEach((corner, c) => { u += uv[corner * 2] * weights[c]; v += uv[corner * 2 + 1] * weights[c]; });
     const x = Math.min(w - 1, Math.max(0, Math.floor(u * w))), y = Math.min(h - 1, Math.max(0, Math.floor((1 - v) * h))), i = (y * w + x) * 4;
-    pixels[j] = data[i]; pixels[j + 1] = data[i + 1]; pixels[j + 2] = data[i + 2];
+    pixels[j] = Math.min(255, data[i] * light); pixels[j + 1] = Math.min(255, data[i + 1] * light); pixels[j + 2] = Math.min(255, data[i + 2] * light);
   };
   return material;
 }

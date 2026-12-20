@@ -5,7 +5,10 @@
 // ({position, target, fov}), paints the front of the face: in the whole-body views the face is too small in the depth
 // picture for the drawing to follow it. Close-ups of the head, headBack.png (and headLeft, headRight), each with its
 // <name>.camera.json, paint the head in place of the whole-body views; what no close-up sees takes its neighbours' colour. Done once; the looks then use the texture as it is.
-// Usage: node bake-skin.mjs <character> <folder with <view>.png> <out.png> [size]
+// With a base skin (the model's own colour baked into the same UV map, human_body.py's human-base.png), the body takes
+// the base and only the head the drawings, blended over the neck by the head bone's weight; the base is matched to the
+// drawings' skin tone. The drawings invent their own anatomy; the base has every feature in its place.
+// Usage: node bake-skin.mjs <character> <folder with <view>.png> <out.png> [size] [base.png]
 import * as T from './dist/vendor/three.module.js';
 import {readFile, writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
@@ -36,6 +39,9 @@ const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight', 'chest'];   // c
 const HEAD_CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight'];
 const CLOSE_UP_LEAD = 60;    // a body close-up outweighs the whole-body views this many times where it sees the point,
 const CLOSE_UP_FADE = 0.25;  // fading out over this share of its frame toward the frame's edge
+const FACE_BONUS = 0.5, FACE_FROM = 0.3, FACE_TO = 0.75;   // with head close-ups: the face drawing counts as
+                             // facing this much more squarely where the surface faces forward (normal z from FACE_FROM, all from FACE_TO)
+const NECK_LOW = HEAD_WEIGHT, NECK_HIGH = 1;   // with a base skin: the head bone's weight where the drawings start and where they take over
 
 /** The posed body's points and smooth normals in the world, and which points are the head (`headBones`: the head
  * bone's index and its descendants'). */
@@ -57,13 +63,13 @@ function posedBody(mesh, headBones) {
     if (same[i] !== i) for (let d = 0; d < 3; d++) normals[same[i] * 3 + d] += normals[i * 3 + d];
   }
   for (let i = 0; i < n; i++) v.fromArray(normals, same[i] * 3).normalize().toArray(normals, i * 3);
-  const bones = geo.attributes.skinIndex.array, weights = geo.attributes.skinWeight.array, head = new Uint8Array(n);
+  const bones = geo.attributes.skinIndex.array, weights = geo.attributes.skinWeight.array, head = new Uint8Array(n), headShare = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     let weight = 0;
     for (let k = 0; k < 4; k++) if (headBones.has(bones[i * 4 + k])) weight += weights[i * 4 + k];
-    head[i] = weight >= HEAD_WEIGHT ? 1 : 0;
+    head[i] = weight >= HEAD_WEIGHT ? 1 : 0; headShare[i] = weight;
   }
-  return {points, normals, head, index};
+  return {points, normals, head, headShare, index};
 }
 
 /** The figure's pixels of a picture: not the grey backdrop. */
@@ -169,16 +175,17 @@ function triangles(index, corners, w, h, each, stride = 3) {
 function sample(view, point, normal, where, p, toEye, faceView) {
   const onHead = where !== 'body';
   if (view.headOnly && !onHead || view.bodyOnly && onHead) return null;
-  if (where === 'face' ? view.name !== faceView : view.name === 'face') return null;
+  if (where === 'face' ? view.name !== faceView : view.name === 'face' && !view.withHead) return null;   // with head close-ups, all drawn on the head's own depth, the face blends with them
   if ((where === 'head' || where === 'low') && view.headClosed) return null;
-  const facing = normal.dot(toEye.copy(view.eye).sub(point).normalize());
+  let facing = normal.dot(toEye.copy(view.eye).sub(point).normalize());
   if (facing < MIN_FACING) return null;
+  if (view.withHead) { const k = Math.min(1, Math.max(0, (normal.z - FACE_FROM) / (FACE_TO - FACE_FROM))); facing += FACE_BONUS * k * k * (3 - 2 * k); }
   p.set(point.x, point.y, point.z, 1).applyMatrix4(view.pv);
   const {width: w, height: h, data} = view.picture, x = Math.floor((p.x / p.w + 1) * w / 2), y = Math.floor((1 - p.y / p.w) * h / 2);
   if (x < 0 || y < 0 || x >= w || y >= h || p.w > view.depth[y * w + x] + HIDDEN_BY) return null;
   const i = (y * w + x) * 4, [r, g, b] = [data[i], data[i + 1], data[i + 2]];
   const grey = Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= HAIR_DARK;   // the backdrop, not black hair
-  if (where === 'low' && Math.max(r, g, b) < HAIR_DARK) return null;
+  if (where === 'low' && !HEAD_CLOSE_UPS.includes(view.name) && Math.max(r, g, b) < HAIR_DARK) return null;   // hair hanging down in a whole-body view; the close-ups tie it up
   if (grey || (!onHead && (Math.max(r, g, b) - Math.min(r, g, b) < GREY || view.picture.hair[y * w + x]))) return null;
   const edge = Math.min(x, y, w - 1 - x, h - 1 - y) / (CLOSE_UP_FADE * h);
   return {facing, r, g, b, lead: view.bodyOnly ? CLOSE_UP_LEAD * Math.min(1, edge) + 1e-6 : 1};   // nothing at the frame's edge
@@ -189,7 +196,8 @@ function sample(view, point, normal, where, p, toEye, faceView) {
 function colourAt(views, point, normal, where, out) {
   const p = new T.Vector4(), toEye = new T.Vector3();
   const faceView = views.some(view => view.name === 'face') ? 'face' : 'front';
-  for (const view of views) view.headClosed ??= !HEAD_CLOSE_UPS.includes(view.name) && views.some(other => other.name.startsWith('head'));
+  const headCloseUps = views.some(other => other.name.startsWith('head'));
+  for (const view of views) { view.headClosed ??= !HEAD_CLOSE_UPS.includes(view.name) && headCloseUps; view.withHead ??= view.name === 'face' && headCloseUps; }
   const seen = views.map(view => sample(view, point, normal, where, p, toEye, faceView)).filter(Boolean);
   if (!seen.length) return false;
   const best = Math.max(...seen.map(one => one.facing));
@@ -257,8 +265,43 @@ function png(rgba, w, h) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** Bake the views in `folder` into a `size` x `size` texture at `out`. */
-async function bake(id, folder, out, size) {
+/** The base skin read for blending: its pixels and per-channel factors that bring its mean skin to `tone`. */
+async function baseSkin(file, tone, size) {
+  const picture = await readPng(file);
+  if (picture.width !== size || picture.height !== size) throw Error(`${file} is not ${size} x ${size}`);
+  const mean = [0, 0, 0]; let count = 0;
+  for (let i = 0; i < size * size; i++) {
+    const [r, g, b] = picture.data.subarray(i * 4, i * 4 + 3);
+    if (r + g + b > 90) { mean[0] += r; mean[1] += g; mean[2] += b; count++; }
+  }
+  return {data: picture.data, factor: mean.map((m, c) => tone ? tone[c] / (m / count) : 1)};
+}
+
+/** How much of a texel the drawings paint over the base: none below NECK_LOW head weight (the body's own region,
+ * where the whole-body drawings would paint), all at NECK_HIGH. */
+function drawnShare(weight) {
+  const k = Math.min(1, Math.max(0, (weight - NECK_LOW) / (NECK_HIGH - NECK_LOW)));
+  return k * k * (3 - 2 * k);
+}
+
+/** Lay the drawn texels over the base skin by their `share`, the base first matched to the drawn skin where the two
+ * meet (all drawn skin, hair left out), so the jaw shows no step in tone. */
+function overBase(pixels, share, base, filled) {
+  const drawn = [0, 0, 0], under = [0, 0, 0];
+  for (let i = 0; i < share.length; i++) {
+    if (!filled[i] || share[i] <= 0 || Math.max(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) < HAIR_DARK * 1.5) continue;   // skin only: the nape's hair is not the neck's tone
+    for (let d = 0; d < 3; d++) { drawn[d] += pixels[i * 4 + d]; under[d] += base.data[i * 4 + d] * base.factor[d]; }
+  }
+  const match = drawn.map((sum, d) => under[d] ? sum / under[d] : 1);
+  for (let i = 0; i < share.length; i++) {
+    if (!filled[i]) continue;
+    for (let d = 0; d < 3; d++) pixels[i * 4 + d] = share[i] * pixels[i * 4 + d] + (1 - share[i]) * base.data[i * 4 + d] * base.factor[d] * match[d];
+  }
+  console.log('base matched to the drawn neck by', match.map(m => m.toFixed(3)).join(' '));
+}
+
+/** Bake the views in `folder` into a `size` x `size` texture at `out`, over the base skin `basePath` if given. */
+async function bake(id, folder, out, size, basePath) {
   await loadPosesFromDisk(); await loadModelsFromDisk();
   const rig = createCharacterRig(id);
   placeFigure(rig, captureFigure(id), false); rig.actor.updateMatrixWorld(true);
@@ -283,11 +326,13 @@ async function bake(id, folder, out, size) {
   }
   const uv = mesh.geometry.attributes.uv.array, texels = new Float32Array(uv.length);
   for (let i = 0; i < uv.length; i += 2) { texels[i] = uv[i] * size; texels[i + 1] = (1 - uv[i + 1]) * size; }
-  const pixels = new Uint8ClampedArray(size * size * 4).fill(255), filled = new Uint8Array(size * size);
-  const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], {points, normals, head} = body;
+  const pixels = new Uint8ClampedArray(size * size * 4).fill(255), filled = new Uint8Array(size * size), share = new Float32Array(size * size);
+  const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], {points, normals, head, headShare} = body;
+  const base = basePath && await baseSkin(basePath, skinTone, size);
   const headZ = points.filter((_, k) => k % 3 === 2 && head[(k - 2) / 3]), headBack = Math.min(...headZ), headFront = Math.max(...headZ);
   const headY = points.filter((_, k) => k % 3 === 1 && head[(k - 1) / 3]), headLow = Math.min(...headY), headHigh = Math.max(...headY);
-  const region = (onHead, at, facing) => !onHead ? 'body' : facing.z > FACE_FACING && (at.z - headBack) / (headFront - headBack) > FACE_FRONT ? 'face'
+  const faceFacing = views.some(view => view.name.startsWith('head')) ? Infinity : FACE_FACING;   // close-ups drawn on the head's own depth blend (FACE_BONUS)
+  const region = (onHead, at, facing) => !onHead ? 'body' : facing.z > faceFacing && (at.z - headBack) / (headFront - headBack) > FACE_FRONT ? 'face'
     : (at.y - headLow) / (headHigh - headLow) < LOW_HEAD ? 'low' : 'head';
   const fallback = pointColours(body, (i, at, facing) => region(head[i], at, facing), views);
   triangles(body.index, texels, size, size, (x, y, s, t, r, A, B, C) => {
@@ -296,17 +341,19 @@ async function bake(id, folder, out, size) {
       normal.setComponent(d, s * normals[A + d] + t * normals[B + d] + r * normals[C + d]);
     }
     const onHead = head[A / 3] && head[B / 3] && head[C / 3];
-    if (!colourAt(views, point, normal.normalize(), region(onHead, point, normal), colour))
-      for (let d = 0; d < 3; d++) colour[d] = s * fallback[A + d] + t * fallback[B + d] + r * fallback[C + d];
-    const i = y * size + x;
+    const i = y * size + x, seen = colourAt(views, point, normal.normalize(), region(onHead, point, normal), colour);
+    const filledIn = !seen && (!base || onHead);   // unseen on the head (specks in the hair, ear rims): its neighbours' colour; on the body: the model's own skin
+    if (filledIn) for (let d = 0; d < 3; d++) colour[d] = s * fallback[A + d] + t * fallback[B + d] + r * fallback[C + d];
+    share[i] = !base ? 1 : seen || filledIn ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
     pixels[i * 4] = colour[0]; pixels[i * 4 + 1] = colour[1]; pixels[i * 4 + 2] = colour[2]; filled[i] = 1;
   }, 2);
+  if (base) overBase(pixels, share, base, filled);
   const seen = filled.reduce((sum, f) => sum + f, 0);
   grow(pixels, filled, size, 64);
   await writeFile(out, png(pixels, size, size));
   console.log('baked', out, size, 'texels seen', seen, 'views', views.map(view => view.name).join(' '));
 }
 
-const [id, folder, out, size = '2048'] = process.argv.slice(2);
+const [id, folder, out, size = '2048', basePath] = process.argv.slice(2);
 if (!out) { console.log('Usage: node bake-skin.mjs <character> <folder with <view>.png> <out.png> [size]'); process.exit(2); }
-await bake(id, folder, out, +size);
+await bake(id, folder, out, +size, basePath);
