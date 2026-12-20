@@ -41,7 +41,7 @@ function addSidedParts(joints, addBlob, addLimb) {
     addLimb(joints['knee' + side], 0.41, 0.06, 0.033);
     addBlob(joints['knee' + side], [0, -0.12, -0.016], [0.065, 0.125, 0.064]);       // calf
     addBlob(joints['ankle' + side], [0, -0.045, 0.05], [0.04, 0.036, 0.105]);        // foot
-    addBlob(joints.spine, [0.062 * sign, 0.248, 0.066], [0.074, 0.078, 0.062]);        // breast, lower and closer, flatter on the ribs
+    addBlob(joints.spine, [0.08 * sign, 0.285, 0.072], [0.068, 0.068, 0.062]);         // breast, where the drawn views put it (brief 947)
     addBlob(joints.root, [0.088 * sign, -0.03, -0.05], [0.078, 0.095, 0.08]);         // buttock, blending into the hip, its own side of the cleft
   }
 }

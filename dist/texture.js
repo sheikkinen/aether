@@ -13,10 +13,19 @@ export const VIEW_NAMES = ['front', 'frontLeft', 'left', 'backLeft', 'back', 'ba
 // The views a head takes: eyes, nose and mouth all lie within 40° of straight ahead, so the front drawing paints the
 // whole face; the diagonal drawings put the face a centimetre or two elsewhere and would double it (brief 947).
 export const SQUARE_VIEWS = ['front', 'left', 'back', 'right'];
+// The views only a head takes: seen exactly from the side, arms held out point at the camera, and drawings hang them
+// down with the hand on the thigh instead, so the body below the head takes the other six views (brief 947).
+export const HEAD_ONLY_VIEWS = ['left', 'right'];
 const FRAME = [1024, 1536];         // every view's frame
 const CAPTURE_FOV = 28;
 const BUFFER_LONG = 768;           // the longer side of the depth buffer each view is tested against
 const HIDDEN_BY = 0.02;             // metres behind the nearest surface at which a point counts as hidden
+// A part far in front of a point hides it for a margin around its outline, since a drawing puts a hand or an arm a
+// few centimetres from where the mesh has it: else the thigh behind a side view's hand wears its fingers (brief 947).
+const FAR_IN_FRONT = 0.12;          // metres nearer the camera that counts as another part, not the surface's own curve
+const OCCLUSION_MARGIN = 16;        // depth-buffer pixels (about 4 cm on the body) the margin reaches
+const FRONT_FAVOUR = 100;           // the front view's head start on a head: it paints the face out to about 60°, so a side
+                                    // drawing's eye or shadow never lands on the cheek (brief 947)
 const FACING_POWER = 8;             // how strongly the view that faces a surface squarely wins: with eight views 45° apart,
                                      // a neighbour adds 6% where it faces squarely, not a third, so faces are not doubled (brief 947)
 
@@ -85,7 +94,24 @@ function nearestDepths(parts, camera, [w, h]) {
       fillTriangle(buffer, w, h, corner.map(at => [screen[at], screen[at + 1], screen[at + 2]]));
     }
   }
-  return buffer;
+  return withMargin(buffer, w, h);
+}
+
+/** The depth buffer with each part's margin: a point counts as hidden when it is HIDDEN_BY behind the nearest surface
+ * at its pixel, or FAR_IN_FRONT behind the nearest surface within OCCLUSION_MARGIN pixels (a running minimum). */
+function withMargin(buffer, w, h) {
+  const rows = new Float32Array(w * h), near = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let least = Infinity;
+    for (let k = Math.max(0, x - OCCLUSION_MARGIN); k <= Math.min(w - 1, x + OCCLUSION_MARGIN); k++) least = Math.min(least, buffer[y * w + k]);
+    rows[y * w + x] = least;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let least = Infinity;
+    for (let k = Math.max(0, y - OCCLUSION_MARGIN); k <= Math.min(h - 1, y + OCCLUSION_MARGIN); k++) least = Math.min(least, rows[k * w + x]);
+    near[y * w + x] = Math.min(buffer[y * w + x], least + FAR_IN_FRONT - HIDDEN_BY);
+  }
+  return near;
 }
 
 function fillTriangle(buffer, w, h, [[ax, ay, az], [bx, by, bz], [cx, cy, cz]]) {
@@ -126,12 +152,12 @@ function sample(picture, u, v, at) {
 }
 
 /** The colour the views give a capture-pose point (0–255, into `colour`), or false when no view reaches it; a head's
- * point (`squareOnly`) takes only the SQUARE_VIEWS. */
+ * point (`squareOnly`) takes only the SQUARE_VIEWS, any other point all views but the HEAD_ONLY_VIEWS. */
 function blendViews(views, point, normal, colour, seen = [0, 0, 0], one = [0, 0, 0], squareOnly = false) {
   let sum = 0; colour[0] = colour[1] = colour[2] = 0;
   for (const view of views) {
-    if (squareOnly && !SQUARE_VIEWS.includes(view.name)) continue;
-    const weight = viewWeight(view, point, normal, seen)[2];
+    if (squareOnly ? !SQUARE_VIEWS.includes(view.name) : HEAD_ONLY_VIEWS.includes(view.name)) continue;
+    const weight = viewWeight(view, point, normal, seen)[2] * (squareOnly && view.name === 'front' ? FRONT_FAVOUR : 1);
     if (!weight) continue;
     sample(view.picture, seen[0], seen[1], one);
     for (let k = 0; k < 3; k++) colour[k] += one[k] * weight;
@@ -182,10 +208,10 @@ void main(){ vPos = capturePos; vNormal = captureNormal; vFallback = fallbackCol
 /** The fragment shader for `views`: the same sum as blendViews. */
 function fragmentShader(views) {
   const count = views.length;
-  const each = index => `  ${SQUARE_VIEWS.includes(views[index].name) ? '' : 'if (vSquare < 0.5) '}{ vec4 c = pv${index} * vec4(vPos, 1.0); vec2 uv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+  const each = index => `  ${HEAD_ONLY_VIEWS.includes(views[index].name) ? 'if (vSquare > 0.5) ' : SQUARE_VIEWS.includes(views[index].name) ? '' : 'if (vSquare < 0.5) '}{ vec4 c = pv${index} * vec4(vPos, 1.0); vec2 uv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
     float facing = dot(n, normalize(eye${index} - vPos));
     if (facing > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && c.w <= texture2D(nearest, cell${index}.xy + min(uv, 0.9999) * cell${index}.zw).r + ${HIDDEN_BY.toFixed(3)}) {
-      float w = pow(facing, ${FACING_POWER.toFixed(1)}); colour += texture2D(picture${index}, uv).rgb * w; sum += w; } }`;
+      float w = pow(facing, ${FACING_POWER.toFixed(1)})${views[index].name === 'front' ? ` * mix(1.0, ${FRONT_FAVOUR.toFixed(1)}, step(0.5, vSquare))` : ''}; colour += texture2D(picture${index}, uv).rgb * w; sum += w; } }`;
   const indices = [...Array(count).keys()];
   return `uniform sampler2D nearest;
 ${indices.map(i => `uniform sampler2D picture${i}; uniform vec4 cell${i}; uniform mat4 pv${i}; uniform vec3 eye${i};`).join('\n')}
