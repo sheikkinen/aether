@@ -12,7 +12,7 @@ export const CHARACTER = {
   scale: 0.88,                                        // the figure's size against the Angel, about the floor
   reference: 'references/yasmina.png',                 // relative to the page; not part of the repository
   // Widths and depths of the body's segments, fitted to drawn front and side views (brief 947; dist/characters.js applyFit).
-  fit: {root: [1, 1, 0.03], spine: [1, 1, 0.06], head: [1, 1, 0.05], hip: [0.72, 1, 0.015], knee: [0.8, 1]},
+  fit: {root: [1, 1, 0.03], spine: [1, 1, 0.06], head: [1, 1, 0.05], hip: [0.72, 1, -0.02], knee: [0.8, 1]},
   // The textured look: drawn bare views (not part of the repository) and the capture cameras they were drawn
   // from (node capture.mjs yasmina); skin is the flat colour of the bare look and the last fallback.
   texture: {skin: [201, 179, 163], views: {
@@ -33,6 +33,7 @@ function addSidedParts(joints, addBlob, addLimb) {
     joints['shoulder' + side].position.x = 0.172 * sign;
     joints['shoulder' + side].position.y = 0.395 - CHEST_HEIGHT;   // on the chest joint, 0.395 above the spine joint
     joints['hip' + side].position.x = 0.096 * sign;
+    joints['hip' + side].position.z = 0.035;   // under the hips as drawn, forward of the spine, so a bent thigh's top stays in front of the buttocks (brief 947)
     addLimb(joints['shoulder' + side], 0.285, 0.05, 0.038);
     addLimb(joints['elbow' + side], 0.25, 0.04, 0.027);
     addBlob(joints['wrist' + side], [0, -0.07, 0], [0.036, 0.075, 0.022]);           // an open hand

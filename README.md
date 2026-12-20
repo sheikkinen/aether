@@ -180,11 +180,11 @@ that only a glancing view reaches:
 A character's `fit` entry (`{joint: [across, depth, forward]}`, side joints without L or R) scales and moves the skin
 on a joint, to match the body's width and depth to drawn front and side views.
 
-Every point of the body keeps its place in the capture pose, so the pictures move with the joints. Per pixel, each
-view counts by how squarely it faces the surface and not at all where another part hid the point in that view; a
-point no view reaches takes its part's average colour. The front picture is needed; a missing other view is left
-out. A head takes only the front, side and back views: the diagonal drawings put the face a little elsewhere and
-would double it. Hands are open, so the drawings paint their fingers. The look is unlit: the drawings carry their own shading. Folds and parts that move far from the capture pose
+Every point of the body keeps its place in the capture pose, so the pictures move with the joints. Per pixel, the
+view drawn from nearest the direction the figure is seen from now wins, so one render comes almost whole from one
+drawing and no eye or nipple shows twice; a view counts not at all where another part hid the point in it, and a
+point no view reaches takes the colour of the nearest point one did. The side views paint only the head: drawn from
+the side, arms held out hang down instead. The front picture is needed; a missing other view is left out. Hands are open, so the drawings paint their fingers. The look is unlit: the drawings carry their own shading. Folds and parts that move far from the capture pose
 (a raised arm's armpit, say) show stretched texture: the look is a reference for drawing, not a finished picture.
 
 ## Architecture

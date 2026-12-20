@@ -1,18 +1,16 @@
 // Looks of a character figure: mannequin (as built), bare (clothing hidden, flat skin) and textured (bare, wearing the
 // character's drawn views). The views were drawn from capture passes: the body in the capture pose seen by eight
 // cameras framed to it, every 45° around it. Each skin part keeps its capture-pose position, so every pixel can
-// find its place in each view; a view counts by how squarely it faces the surface and not at all where another part
-// hid the point. The parts are rigid, so the picture moves with the joint. A point no view reaches takes its part's
-// average colour (hair stays hair). Unlit: the drawings carry their own shading.
+// find its place in each view; a view counts by how near its direction is to the one the figure is seen from now (in
+// the part's capture-pose frame), so one render comes almost whole from one drawing and no eye or nipple shows twice
+// (brief 947), and not at all where another part hid the point. The parts are rigid, so the picture moves with the
+// joint. A point no view reaches takes the nearest reached point's colour. Unlit: the drawings carry their own shading.
 import * as T from './vendor/three.module.js';
 import {defaultState, JOINTS} from './rig.js';
 import {characterBounds} from './characters.js';
 
 export const LOOKS = ['mannequin', 'bare', 'textured'];
 export const VIEW_NAMES = ['front', 'frontLeft', 'left', 'backLeft', 'back', 'backRight', 'right', 'frontRight'];
-// The views a head takes: eyes, nose and mouth all lie within 40° of straight ahead, so the front drawing paints the
-// whole face; the diagonal drawings put the face a centimetre or two elsewhere and would double it (brief 947).
-export const SQUARE_VIEWS = ['front', 'left', 'back', 'right'];
 // The views only a head takes: seen exactly from the side, arms held out point at the camera, and drawings hang them
 // down with the hand on the thigh instead, so the body below the head takes the other six views (brief 947).
 export const HEAD_ONLY_VIEWS = ['left', 'right'];
@@ -20,14 +18,9 @@ const FRAME = [1024, 1536];         // every view's frame
 const CAPTURE_FOV = 28;
 const BUFFER_LONG = 768;           // the longer side of the depth buffer each view is tested against
 const HIDDEN_BY = 0.02;             // metres behind the nearest surface at which a point counts as hidden
-// A part far in front of a point hides it for a margin around its outline, since a drawing puts a hand or an arm a
-// few centimetres from where the mesh has it: else the thigh behind a side view's hand wears its fingers (brief 947).
-const FAR_IN_FRONT = 0.12;          // metres nearer the camera that counts as another part, not the surface's own curve
-const OCCLUSION_MARGIN = 16;        // depth-buffer pixels (about 4 cm on the body) the margin reaches
-const FRONT_FAVOUR = 100;           // the front view's head start on a head: it paints the face out to about 60°, so a side
-                                    // drawing's eye or shadow never lands on the cheek (brief 947)
-const FACING_POWER = 8;             // how strongly the view that faces a surface squarely wins: with eight views 45° apart,
-                                     // a neighbour adds 6% where it faces squarely, not a third, so faces are not doubled (brief 947)
+const FACING_POWER = 2;             // how strongly the view that faces a surface squarely wins over a glancing one
+const AGREE_SHARPNESS = 250;        // how fast a view loses to the one nearest the seeing direction: by e^(-250 x the cosine
+                                    // it trails by), so 5° from halfway the nearer drawing counts a thousand times
 
 /** The capture pose as a figure: arms 45° out from the sides, palms forward, legs 10° apart, at the centre. Of the
  * poses measured (brief 947: arms 30° to 135°, legs 7° to 25°, four and eight views), it left the least visible skin
@@ -94,25 +87,9 @@ function nearestDepths(parts, camera, [w, h]) {
       fillTriangle(buffer, w, h, corner.map(at => [screen[at], screen[at + 1], screen[at + 2]]));
     }
   }
-  return withMargin(buffer, w, h);
+  return buffer;
 }
 
-/** The depth buffer with each part's margin: a point counts as hidden when it is HIDDEN_BY behind the nearest surface
- * at its pixel, or FAR_IN_FRONT behind the nearest surface within OCCLUSION_MARGIN pixels (a running minimum). */
-function withMargin(buffer, w, h) {
-  const rows = new Float32Array(w * h), near = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let least = Infinity;
-    for (let k = Math.max(0, x - OCCLUSION_MARGIN); k <= Math.min(w - 1, x + OCCLUSION_MARGIN); k++) least = Math.min(least, buffer[y * w + k]);
-    rows[y * w + x] = least;
-  }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let least = Infinity;
-    for (let k = Math.max(0, y - OCCLUSION_MARGIN); k <= Math.min(h - 1, y + OCCLUSION_MARGIN); k++) least = Math.min(least, rows[k * w + x]);
-    near[y * w + x] = Math.min(buffer[y * w + x], least + FAR_IN_FRONT - HIDDEN_BY);
-  }
-  return near;
-}
 
 function fillTriangle(buffer, w, h, [[ax, ay, az], [bx, by, bz], [cx, cy, cz]]) {
   const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
@@ -130,8 +107,10 @@ function fillTriangle(buffer, w, h, [[ax, ay, az], [bx, by, bz], [cx, cy, cz]]) 
 
 const POINT = new T.Vector4();
 /** Where a capture-pose point falls in one view and how much that view counts there (0 when it faces away or is
- * hidden behind another part); `at` receives [u, v, weight]. */
-export function viewWeight(view, point, normal, at) {
+ * hidden behind another part), lowered by how far it trails the `best` agreement with the seeing eye `toward`
+ * (capture-pose frame) when given;
+ * `at` receives [u, v, weight]. */
+export function viewWeight(view, point, normal, at, toward = null, best = 1) {
   POINT.set(point.x, point.y, point.z, 1).applyMatrix4(view.pv);
   const u = (POINT.x / POINT.w + 1) / 2, v = (1 - POINT.y / POINT.w) / 2;
   at[0] = u; at[1] = v; at[2] = 0;
@@ -139,8 +118,17 @@ export function viewWeight(view, point, normal, at) {
   const facing = (normal.x * toEye + normal.y * toEyeY + normal.z * toEyeZ) / length;
   if (facing <= 0 || u < 0 || u > 1 || v < 0 || v > 1) return at;
   const [w, h] = view.buffer, cell = Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w));
-  if (POINT.w <= view.nearest[cell] + HIDDEN_BY) at[2] = facing ** FACING_POWER;
+  if (POINT.w > view.nearest[cell] + HIDDEN_BY) return at;
+  at[2] = facing ** FACING_POWER;
+  if (toward) at[2] *= Math.exp(AGREE_SHARPNESS * (agreement(view, point, toward) - best));
   return at;
+}
+
+/** The cosine between the directions from a capture-pose point to a view's camera and to the seeing eye `toward`. */
+function agreement(view, point, toward) {
+  const seenX = toward.x - point.x, seenY = toward.y - point.y, seenZ = toward.z - point.z;
+  const eyeX = view.eye.x - point.x, eyeY = view.eye.y - point.y, eyeZ = view.eye.z - point.z;
+  return (seenX * eyeX + seenY * eyeY + seenZ * eyeZ) / Math.hypot(seenX, seenY, seenZ) / Math.hypot(eyeX, eyeY, eyeZ);
 }
 
 /** Read one view's colour at (u, v), nearest pixel; pictures are {width, height, data} with rows from the top. */
@@ -151,24 +139,44 @@ function sample(picture, u, v, at) {
   at[0] = picture.data[i]; at[1] = picture.data[i + 1]; at[2] = picture.data[i + 2];
 }
 
-/** The colour the views give a capture-pose point (0–255, into `colour`), or false when no view reaches it; a head's
- * point (`squareOnly`) takes only the SQUARE_VIEWS, any other point all views but the HEAD_ONLY_VIEWS. */
-function blendViews(views, point, normal, colour, seen = [0, 0, 0], one = [0, 0, 0], squareOnly = false) {
-  let sum = 0; colour[0] = colour[1] = colour[2] = 0;
-  for (const view of views) {
-    if (squareOnly ? !SQUARE_VIEWS.includes(view.name) : HEAD_ONLY_VIEWS.includes(view.name)) continue;
-    const weight = viewWeight(view, point, normal, seen)[2] * (squareOnly && view.name === 'front' ? FRONT_FAVOUR : 1);
+/** The colour the views give a capture-pose point (0–255, into `colour`), or false when no view reaches it; only a
+ * head's point (`onHead`) takes the HEAD_ONLY_VIEWS. Seen from `toward`, the views near that direction win; where none
+ * of them reaches the point, the views count by facing alone. */
+function blendViews(views, point, normal, colour, seen = [0, 0, 0], one = [0, 0, 0], onHead = false, toward = null) {
+  let sum = 0, best = -1; colour[0] = colour[1] = colour[2] = 0;
+  const taken = views.filter(view => onHead || !HEAD_ONLY_VIEWS.includes(view.name));
+  if (toward) for (const view of taken) best = Math.max(best, agreement(view, point, toward));
+  for (const view of taken) {
+    const weight = viewWeight(view, point, normal, seen, toward, best)[2];
     if (!weight) continue;
     sample(view.picture, seen[0], seen[1], one);
     for (let k = 0; k < 3; k++) colour[k] += one[k] * weight;
     sum += weight;
   }
-  if (sum <= 1e-4) return false;
+  if (sum <= 1e-12) return toward ? blendViews(views, point, normal, colour, seen, one, onHead) : false;
   for (let k = 0; k < 3; k++) colour[k] /= sum;
   return true;
 }
 
-/** Pose the rig for capture and give every skin part its capture position, normal and average colour (attributes
+/** Each point's fallback colour (0–1): its own where a view reached it, else the nearest reached point's on the same
+ * part, so skin no drawing shows (under the buttocks, say) carries on the skin beside it; the flat skin when no view
+ * reached the part. `seen` holds -1 for points no view reached. */
+function nearestSeenColours(spots, seen, skin) {
+  const reached = [];
+  for (let i = 0; i < spots.count; i++) if (seen[i * 3] >= 0) reached.push(i);
+  const colours = new Float32Array(spots.count * 3);
+  for (let i = 0; i < spots.count; i++) {
+    let from = seen[i * 3] >= 0 ? i : -1, best = Infinity;
+    if (from < 0) for (const j of reached) {
+      const d = (spots.getX(i) - spots.getX(j)) ** 2 + (spots.getY(i) - spots.getY(j)) ** 2 + (spots.getZ(i) - spots.getZ(j)) ** 2;
+      if (d < best) { best = d; from = j; }
+    }
+    for (let k = 0; k < 3; k++) colours[i * 3 + k] = from < 0 ? skin[k] / 255 : seen[from * 3 + k];
+  }
+  return colours;
+}
+
+/** Pose the rig for capture and give every skin part its capture position, normal and fallback colour (attributes
  * `capturePos`, `captureNormal`, `fallbackColour`; the parts are rigid, so they hold for any pose). The first rig of a
  * character also sets its views' cameras and nearest-surface depths. The caller poses the rig again afterwards. */
 export function captureRig(rig, textures, place) {
@@ -182,43 +190,45 @@ export function captureRig(rig, textures, place) {
   }
   const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0];
   for (const part of parts) {
-    const squareOnly = part.parent === rig.joints.head;
+    const onHead = part.parent === rig.joints.head;
+    part.userData.captureMatrix = part.matrixWorld.clone();
     if (part.geometry.userData.owner !== part) { part.geometry = part.geometry.clone(); part.geometry.userData.owner = part; }
     const geometry = part.geometry, normalMatrix = new T.Matrix3().getNormalMatrix(part.matrixWorld);
     const spots = geometry.attributes.position.clone().applyMatrix4(part.matrixWorld), normals = geometry.attributes.normal.clone().applyNormalMatrix(normalMatrix);
-    const mean = [0, 0, 0]; let reached = 0;
+    const seen = new Float32Array(spots.count * 3).fill(-1);
     for (let i = 0; i < spots.count; i++) {
-      if (!blendViews(textures.views, point.fromBufferAttribute(spots, i), normal.fromBufferAttribute(normals, i).normalize(), colour, undefined, undefined, squareOnly)) continue;
-      for (let k = 0; k < 3; k++) mean[k] += colour[k];
-      reached++;
+      if (!blendViews(textures.views, point.fromBufferAttribute(spots, i), normal.fromBufferAttribute(normals, i).normalize(), colour, undefined, undefined, onHead)) continue;
+      for (let k = 0; k < 3; k++) seen[i * 3 + k] = colour[k] / 255;
     }
-    const own = reached ? mean.map(value => value / reached / 255) : textures.skin.map(value => value / 255);
     geometry.setAttribute('capturePos', spots);
     geometry.setAttribute('captureNormal', normals);
-    geometry.setAttribute('fallbackColour', new T.BufferAttribute(new Float32Array(spots.count * 3).map((_, i) => own[i % 3]), 3));
-    geometry.setAttribute('squareOnly', new T.BufferAttribute(new Float32Array(spots.count).fill(squareOnly ? 1 : 0), 1));
+    geometry.setAttribute('fallbackColour', new T.BufferAttribute(nearestSeenColours(spots, seen, textures.skin), 3));
+    geometry.setAttribute('onHead', new T.BufferAttribute(new Float32Array(spots.count).fill(onHead ? 1 : 0), 1));
   }
   rig.projected = true;
 }
 
-const VERTEX = `attribute vec3 capturePos; attribute vec3 captureNormal; attribute vec3 fallbackColour; attribute float squareOnly;
-varying vec3 vPos; varying vec3 vNormal; varying vec3 vFallback; varying float vSquare;
-void main(){ vPos = capturePos; vNormal = captureNormal; vFallback = fallbackColour; vSquare = squareOnly; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const VERTEX = `attribute vec3 capturePos; attribute vec3 captureNormal; attribute vec3 fallbackColour; attribute float onHead;
+varying vec3 vPos; varying vec3 vNormal; varying vec3 vFallback; varying float vHead;
+void main(){ vPos = capturePos; vNormal = captureNormal; vFallback = fallbackColour; vHead = onHead; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 /** The fragment shader for `views`: the same sum as blendViews. */
 function fragmentShader(views) {
   const count = views.length;
-  const each = index => `  ${HEAD_ONLY_VIEWS.includes(views[index].name) ? 'if (vSquare > 0.5) ' : SQUARE_VIEWS.includes(views[index].name) ? '' : 'if (vSquare < 0.5) '}{ vec4 c = pv${index} * vec4(vPos, 1.0); vec2 uv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
-    float facing = dot(n, normalize(eye${index} - vPos));
+  const each = index => `  ${HEAD_ONLY_VIEWS.includes(views[index].name) ? 'if (vHead > 0.5) ' : ''}{ vec4 c = pv${index} * vec4(vPos, 1.0); vec2 uv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+    vec3 toEye = normalize(eye${index} - vPos); float facing = dot(n, toEye);
     if (facing > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && c.w <= texture2D(nearest, cell${index}.xy + min(uv, 0.9999) * cell${index}.zw).r + ${HIDDEN_BY.toFixed(3)}) {
-      float w = pow(facing, ${FACING_POWER.toFixed(1)})${views[index].name === 'front' ? ` * mix(1.0, ${FRONT_FAVOUR.toFixed(1)}, step(0.5, vSquare))` : ''}; colour += texture2D(picture${index}, uv).rgb * w; sum += w; } }`;
+      vec3 drawn = texture2D(picture${index}, uv).rgb; float w = pow(facing, ${FACING_POWER.toFixed(1)});
+      plain += drawn * w; plainSum += w; w *= exp(${AGREE_SHARPNESS.toFixed(1)} * (dot(toward, toEye) - best)); colour += drawn * w; sum += w; } }`;
   const indices = [...Array(count).keys()];
-  return `uniform sampler2D nearest;
+  return `uniform sampler2D nearest; uniform vec3 renderEye;
 ${indices.map(i => `uniform sampler2D picture${i}; uniform vec4 cell${i}; uniform mat4 pv${i}; uniform vec3 eye${i};`).join('\n')}
-varying vec3 vPos; varying vec3 vNormal; varying vec3 vFallback; varying float vSquare;
-void main(){ vec3 n = normalize(vNormal); vec3 colour = vec3(0.0); float sum = 0.0;
+varying vec3 vPos; varying vec3 vNormal; varying vec3 vFallback; varying float vHead;
+void main(){ vec3 n = normalize(vNormal), toward = normalize(renderEye - vPos), colour = vec3(0.0), plain = vec3(0.0);
+  float sum = 0.0, plainSum = 0.0, best = -1.0;
+${indices.map(index => `  ${HEAD_ONLY_VIEWS.includes(views[index].name) ? 'if (vHead > 0.5) ' : ''}best = max(best, dot(toward, normalize(eye${index} - vPos)));`).join('\n')}
 ${indices.map(each).join('\n')}
-  gl_FragColor = vec4(sum > 0.0001 ? colour / sum : vFallback, 1.0); }`;
+  gl_FragColor = vec4(sum > 1e-12 ? colour / sum : plainSum > 1e-4 ? plain / plainSum : vFallback, 1.0); }`;
 }
 
 const ATLAS_COLUMNS = 4;
@@ -237,21 +247,38 @@ function depthAtlas(views) {
   return {map, cells};
 }
 
+/** Where the camera stands in a part's capture-pose frame (into `out`): its world place taken into the part as it is
+ * posed now, then out again as the part stood in the capture pose. */
+function seenEye(part, camera, out) {
+  out.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(new T.Matrix4().copy(part.matrixWorld).invert()).applyMatrix4(part.userData.captureMatrix);
+  return out;
+}
+
+/** Before a textured part is drawn on the GPU: hand its shader the seeing eye in its capture-pose frame. */
+function textureFacing(renderer, scene, camera, geometry, material) {
+  if (!material.uniforms?.renderEye) return;
+  seenEye(this, camera, material.uniforms.renderEye.value);
+  material.uniformsNeedUpdate = true;
+}
+
 /** The textured material of a character whose views are set: GPU shader, plus the same sum for the CPU renderer. */
 function texturedMaterial({views}) {
   const texture = picture => { const map = new T.DataTexture(picture.data, picture.width, picture.height, T.RGBAFormat); map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true; return map; };
-  const {map, cells} = depthAtlas(views), uniforms = {nearest: {value: map}};
+  const {map, cells} = depthAtlas(views), uniforms = {nearest: {value: map}, renderEye: {value: new T.Vector3()}};
   views.forEach((view, i) => Object.assign(uniforms, {[`picture${i}`]: {value: texture(view.picture)}, [`cell${i}`]: {value: cells[i]}, [`pv${i}`]: {value: view.pv}, [`eye${i}`]: {value: view.eye}}));
   const material = new T.ShaderMaterial({vertexShader: VERTEX, fragmentShader: fragmentShader(views), uniforms});
-  const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], seen = [0, 0, 0], one = [0, 0, 0];
-  /** The CPU renderer's paint, given the triangle's corner indices and perspective-correct corner weights. */
-  material.userData.paint = (geometry, corners, weights, pixels, j) => {
+  const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], seen = [0, 0, 0], one = [0, 0, 0], toward = new T.Vector3();
+  let seenPart = null, seenFrom = null;
+  /** The CPU renderer's paint, given the triangle's corner indices, perspective-correct corner weights, the mesh and
+   * the camera. */
+  material.userData.paint = (geometry, corners, weights, pixels, j, mesh, camera) => {
     const at = geometry.attributes.capturePos.array, normals = geometry.attributes.captureNormal.array, fallback = geometry.attributes.fallbackColour.array;
-    const squareOnly = geometry.attributes.squareOnly.array[corners[0]] > 0.5;
+    const onHead = geometry.attributes.onHead.array[corners[0]] > 0.5;
+    if (mesh !== seenPart || camera !== seenFrom) { seenEye(mesh, camera, toward); seenPart = mesh; seenFrom = camera; }
     point.set(0, 0, 0); normal.set(0, 0, 0);
     corners.forEach((corner, c) => { point.x += at[corner * 3] * weights[c]; point.y += at[corner * 3 + 1] * weights[c]; point.z += at[corner * 3 + 2] * weights[c];
       normal.x += normals[corner * 3] * weights[c]; normal.y += normals[corner * 3 + 1] * weights[c]; normal.z += normals[corner * 3 + 2] * weights[c]; });
-    if (!blendViews(views, point, normal.normalize(), colour, seen, one, squareOnly)) for (let k = 0; k < 3; k++) colour[k] = fallback[corners[0] * 3 + k] * 255;
+    if (!blendViews(views, point, normal.normalize(), colour, seen, one, onHead, toward)) for (let k = 0; k < 3; k++) colour[k] = corners.reduce((sum, corner, c) => sum + fallback[corner * 3 + k] * weights[c], 0) * 255;
     for (let k = 0; k < 3; k++) pixels[j + k] = Math.round(colour[k]);
   };
   return material;
@@ -264,7 +291,10 @@ export function setLook(rig, look, textures, place) {
   const wear = look === 'textured' && textures;
   if (wear && !rig.projected) captureRig(rig, textures, place);
   if (wear && !textures.material) textures.material = texturedMaterial(textures);
-  for (const part of parts) part.material = wear ? textures.material : part.userData.ownMaterial;
+  for (const part of parts) {
+    part.material = wear ? textures.material : part.userData.ownMaterial;
+    part.onBeforeRender = wear ? textureFacing : T.Object3D.prototype.onBeforeRender;
+  }
   rig.look = look;
 }
 
