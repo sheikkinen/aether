@@ -1,6 +1,7 @@
 import * as T from './dist/vendor/three.module.js';
 import {load,dump} from './dist/vendor/js-yaml.mjs';
-import {createRig, defaultState, JOINTS, PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
+import {defaultState, JOINTS, PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
+import {characterBounds, characterFor, createCharacterRig} from './dist/characters.js';
 import {SoftwareRenderer} from './dist/software.js';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
@@ -18,9 +19,9 @@ ensure(Number.isFinite(state.rootY)&&state.rootY>=0&&state.rootY<=3,'Invalid roo
 for(const [id] of JOINTS)ensure(vec(state.joints?.[id],3),'Invalid joint '+id);
 ensure(vec(state.resolution,2)&&state.resolution.every(n=>Number.isInteger(n)&&n>=64&&n<=4096),'Invalid resolution (64–4096)');
 const [w,h]=state.resolution;
-const rig=createRig();rig.apply(state);
+const rig=createCharacterRig(characterFor(state));rig.apply(state);
 const scene=new T.Scene();scene.add(rig.actor);
-const bbox=new T.Box3().setFromObject(rig.actor),center=bbox.getCenter(new T.Vector3()),size=bbox.getSize(new T.Vector3());
+const bbox=characterBounds(rig),center=bbox.getCenter(new T.Vector3()),size=bbox.getSize(new T.Vector3());
 if(Object.hasOwn(PRESETS,input)){
  const d=Math.max(size.x/(w/h),size.y,size.z)*1.45;
  state.camera.position=center.clone().add(new T.Vector3(d*.72,d*.42,d*.82)).toArray();

@@ -96,7 +96,7 @@ export function createRig(){
   for(const [id] of JOINTS)markerNodes[id].position.copy(wp(id));
  }
  function apply(state){root.position.y=state.rootY;for(const [id] of JOINTS){const a=state.joints[id]||[0,0,0];joints[id].rotation.set(...a.map(rad),'XYZ');}halo.visible=state.halo;refresh();}
- return {actor,joints,markers,halo,robe,apply,refresh};
+ return {actor,joints,markers,markerNodes,halo,robe,apply,refresh};
 }
 export function defaultState(preset='standing'){
  const p=PRESETS[preset]||PRESETS.standing;

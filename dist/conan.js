@@ -1,0 +1,128 @@
+// Conan's body on Aether's own joints (brief 925 addendum 2026-12-20 (11)): a broad, heavily muscled man with long hair
+// down his back, a sleeveless tunic whose hem hangs at mid-thigh, and a sword in its scabbard at his left hip. The
+// joints' lengths stay; the shoulders sit a little inward of Aether's armour.
+const TUNIC_AROUND = 40;
+const TUNIC_HALF_WIDTH = [0.165, 0.205, 0.215];   // waist, hips, hem
+const TUNIC_HALF_DEPTH = [0.125, 0.14, 0.15];
+const HEM_SHARE = 0.42;                            // how far down the thigh the hem hangs
+
+/** Add the heavy arms, legs, fists, feet and the chest muscles of both sides to their joints. */
+function addSidedParts(joints, addBlob, addLimb) {
+  for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {
+    joints['shoulder' + side].position.x = 0.2 * sign;
+    joints['shoulder' + side].position.y = 0.405;
+    joints['hip' + side].position.x = 0.1 * sign;
+    addLimb(joints['shoulder' + side], 0.285, 0.066, 0.05);
+    addBlob(joints['shoulder' + side], [0.012 * sign, -0.02, 0], [0.09, 0.095, 0.085]);   // deltoid
+    addBlob(joints['shoulder' + side], [0, -0.13, 0.025], [0.058, 0.085, 0.058]);         // biceps
+    addLimb(joints['elbow' + side], 0.25, 0.052, 0.038);
+    addBlob(joints['elbow' + side], [0, -0.07, 0], [0.058, 0.08, 0.05]);                  // forearm muscle
+    addBlob(joints['wrist' + side], [0, -0.07, 0.005], [0.05, 0.08, 0.04]);               // a hand
+    addLimb(joints['hip' + side], 0.41, 0.1, 0.062);
+    addLimb(joints['knee' + side], 0.41, 0.062, 0.042);
+    addBlob(joints['knee' + side], [0, -0.13, -0.018], [0.065, 0.13, 0.065]);             // calf
+    addBlob(joints['ankle' + side], [0, -0.035, 0.06], [0.048, 0.038, 0.12]);             // foot in a boot
+    addBlob(joints.spine, [0.085 * sign, 0.295, 0.075], [0.1, 0.075, 0.06]);              // chest muscle
+    addBlob(joints.spine, [0.12 * sign, 0.2, -0.02], [0.07, 0.13, 0.085]);                // the wide back
+  }
+}
+
+/** Add the trunk, the thick neck, the head and the long hair. */
+function addTrunkAndHead(THREE, joints, skin, addBlob) {
+  addBlob(joints.root, [0, -0.03, 0], [0.19, 0.13, 0.12]);           // pelvis
+  addBlob(joints.spine, [0, 0.05, 0.005], [0.165, 0.13, 0.115]);     // waist
+  addBlob(joints.spine, [0, 0.25, 0], [0.215, 0.19, 0.13]);          // ribcage
+  addBlob(joints.spine, [0, 0.43, -0.015], [0.2, 0.07, 0.095]);      // trapezius, neck to shoulders
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.08, 0.13, 18), skin);
+  neck.position.y = 0.05;
+  joints.neck.add(neck);
+  addBlob(joints.head, [0, 0.1, 0.005], [0.09, 0.118, 0.102]);       // skull
+  addBlob(joints.head, [0, 0.05, 0.03], [0.072, 0.075, 0.075]);      // heavy jaw
+  addBlob(joints.head, [0, 0.09, 0.104], [0.014, 0.024, 0.018]);     // nose
+  addBlob(joints.head, [0, 0.1, -0.04], [0.104, 0.13, 0.1]);         // hair over the crown
+  addBlob(joints.head, [0, -0.06, -0.075], [0.11, 0.15, 0.06]);      // hair falling to the shoulders
+}
+
+/** The sword in its scabbard, hung from the pelvis at the left hip, point down and back. */
+function addSword(THREE, joints, leather, steel) {
+  const sword = new THREE.Group();
+  sword.position.set(0.215, -0.02, -0.02);
+  sword.rotation.set(-0.22, 0, 0.1);
+  joints.root.add(sword);
+  const part = (shape, material, y) => { const mesh = new THREE.Mesh(shape, material); mesh.position.y = y; sword.add(mesh); };
+  part(new THREE.BoxGeometry(0.06, 0.8, 0.025), leather, -0.4);   // scabbard
+  part(new THREE.BoxGeometry(0.2, 0.025, 0.035), steel, 0.015);   // cross-guard
+  part(new THREE.CylinderGeometry(0.018, 0.018, 0.15, 10), leather, 0.1);   // grip
+  part(new THREE.SphereGeometry(0.03, 12, 8), steel, 0.19);       // pommel
+}
+
+/** An empty tunic skirt of three rings joined into a tube; `placeTunic` fills in its points. */
+function makeTunic(THREE, cloth) {
+  const rings = TUNIC_HALF_WIDTH.length, points = new Float32Array(rings * TUNIC_AROUND * 3), triangles = [];
+  for (let ring = 0; ring < rings - 1; ring++) {
+    for (let step = 0; step < TUNIC_AROUND; step++) {
+      const here = ring * TUNIC_AROUND + step, beside = ring * TUNIC_AROUND + (step + 1) % TUNIC_AROUND;
+      triangles.push(here, beside, here + TUNIC_AROUND, beside, beside + TUNIC_AROUND, here + TUNIC_AROUND);
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.BufferAttribute(points, 3));
+  shape.setIndex(triangles);
+  const tunic = new THREE.Mesh(shape, cloth);
+  tunic.name = 'Tunic';
+  tunic.frustumCulled = false;
+  return {tunic, shape, points};
+}
+
+/** Lay the tunic's rings from the waist to the hem so that it follows both thighs as they stand now. */
+function placeTunic(THREE, rig, shape, points) {
+  rig.actor.updateMatrixWorld(true);
+  const jointPlace = joint => rig.joints[joint].getWorldPosition(new THREE.Vector3());
+  const hemOf = side => jointPlace('hip' + side).lerp(jointPlace('knee' + side), HEM_SHARE);
+  const hips = jointPlace('hipL').lerp(jointPlace('hipR'), 0.5), hem = hemOf('L').lerp(hemOf('R'), 0.5);
+  const centres = [rig.joints.spine.localToWorld(new THREE.Vector3(0, 0.03, 0)), hips, hem];
+  const legGap = [0, 0, hemOf('L').distanceTo(hemOf('R')) / 2 - hips.distanceTo(jointPlace('hipL'))];
+  const across = jointPlace('hipL').sub(jointPlace('hipR')).normalize();
+  for (let ring = 0; ring < centres.length; ring++) {
+    const along = centres[Math.min(ring + 1, centres.length - 1)].clone().sub(centres[Math.max(ring - 1, 0)]).normalize();
+    let forward = across.clone().cross(along).normalize();
+    if (forward.lengthSq() < 0.5) forward = new THREE.Vector3(0, 0, 1);
+    for (let step = 0; step < TUNIC_AROUND; step++) {
+      const angle = step / TUNIC_AROUND * Math.PI * 2;
+      const point = centres[ring].clone()
+        .addScaledVector(across, Math.cos(angle) * (TUNIC_HALF_WIDTH[ring] + Math.max(legGap[ring], 0)))
+        .addScaledVector(forward, Math.sin(angle) * TUNIC_HALF_DEPTH[ring]);
+      points.set(rig.actor.worldToLocal(point).toArray(), (ring * TUNIC_AROUND + step) * 3);
+    }
+  }
+  shape.attributes.position.needsUpdate = true;
+  shape.computeVertexNormals();
+  shape.computeBoundingSphere();
+}
+
+/** Build Conan's body on the rig and return the tunic updater. */
+export function makeHeroBody(THREE, rig) {
+  const skin = new THREE.MeshStandardMaterial({color: 0xb08a6e, roughness: 0.8});
+  const cloth = new THREE.MeshStandardMaterial({color: 0x7a5a3c, roughness: 0.95, side: THREE.DoubleSide});
+  const leather = new THREE.MeshStandardMaterial({color: 0x4a3322, roughness: 0.9});
+  const steel = new THREE.MeshStandardMaterial({color: 0xb8bcc2, roughness: 0.4});
+  const sphere = new THREE.SphereGeometry(1, 28, 18);
+  const addBlob = (joint, position, radii) => {
+    const blob = new THREE.Mesh(sphere, skin);
+    blob.position.set(...position);
+    blob.scale.set(...radii);
+    joint.add(blob);
+  };
+  const addLimb = (joint, length, topRadius, bottomRadius) => {
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(topRadius, bottomRadius, length, 20), skin);
+    limb.position.set(0, -length / 2, 0);
+    joint.add(limb);
+    addBlob(joint, [0, 0, 0], [topRadius, topRadius, topRadius]);
+  };
+  addSidedParts(rig.joints, addBlob, addLimb);
+  addTrunkAndHead(THREE, rig.joints, skin, addBlob);
+  addSword(THREE, rig.joints, leather, steel);
+  const {tunic, shape, points} = makeTunic(THREE, cloth);
+  rig.actor.add(tunic);
+  return () => placeTunic(THREE, rig, shape, points);
+}
