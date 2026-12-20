@@ -29,9 +29,10 @@ try {
   for (const name of ['s1-step1.png', 's1-step1.api.json', 's1-step2.png', 's1-step2.api.json', 'job.yaml', 'passes']) assert.ok(files.includes(name), name);
   assert.equal(fake.prompts[0].graph.latent.inputs.width, 640);
   assert.equal(fake.prompts[1].graph.load0.inputs.image, 'aether-s1-step0.png');
+  assert.match(fake.prompts[0].graph.text.inputs.text, /^A huge, broad-shouldered barbarian.* a man carries a woman$/, 'Conan\'s own words come first');
   console.log('Command-line draw, z-image then klein, PASS');
 
-  const missing = await runNode(['draw.mjs', 'carrying', out, '--prompt', 'x', '--workflow', 'klein-edit.yaml', '--comfy', fake.url], root);
+  const missing = await runNode(['draw.mjs', 'standing', out, '--prompt', 'x', '--workflow', 'klein-edit.yaml', '--comfy', fake.url], root);
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /--reference/);
   console.log('A missing reference picture is named PASS');

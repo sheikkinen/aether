@@ -1,3 +1,18 @@
+// Conan: a massive barbarian with long black hair, a brown tunic and a sword.
+// The definition below is everything Aether knows about the character: the UI names, the size, the picture klein
+// copies the likeness from, and the words every drawing of it begins with. The body's shapes follow.
+
+/** Conan's definition. */
+export const CHARACTER = {
+  id: 'conan',
+  name: 'Conan',
+  description: 'Hero mannequin',
+  scale: 1.08,                                        // the figure's size against the Angel, about the floor
+  reference: 'references/conan.png',                 // relative to the page; not part of the repository
+  prompt: 'A huge, broad-shouldered barbarian with long straight black hair to his shoulders, a dark, scarred, clean-shaven face and blazing blue eyes, a bull neck and heavily muscled bare arms, in a rough brown tunic with a broad leather belt and a long blade at his hip.',
+  build: makeHeroBody,
+};
+
 // Conan's body on Aether's own joints (brief 925 addendum 2026-12-20 (11)): a broad, heavily muscled man with long hair
 // down his back, a sleeveless tunic whose hem hangs at mid-thigh, and a sword in its scabbard at his left hip. The
 // joints' lengths stay; the shoulders sit a little inward of Aether's armour.
@@ -9,11 +24,11 @@ const HEM_SHARE = 0.42;                            // how far down the thigh the
 /** Add the heavy arms, legs, fists, feet and the chest muscles of both sides to their joints. */
 function addSidedParts(joints, addBlob, addLimb) {
   for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {
-    joints['shoulder' + side].position.x = 0.215 * sign;
-    joints['shoulder' + side].position.y = 0.405;
+    joints['shoulder' + side].position.x = 0.205 * sign;
+    joints['shoulder' + side].position.y = 0.385;
     joints['hip' + side].position.x = 0.11 * sign;
     addLimb(joints['shoulder' + side], 0.285, 0.088, 0.068);
-    addBlob(joints['shoulder' + side], [0.02 * sign, -0.03, 0], [0.115, 0.115, 0.105]);   // deltoid
+    addBlob(joints['shoulder' + side], [0.015 * sign, -0.035, 0], [0.098, 0.1, 0.094]);  // deltoid
     addBlob(joints['shoulder' + side], [0, -0.13, 0.03], [0.075, 0.1, 0.072]);           // biceps
     addBlob(joints['shoulder' + side], [0, -0.12, -0.03], [0.068, 0.1, 0.062]);         // triceps
     addLimb(joints['elbow' + side], 0.25, 0.07, 0.05);
@@ -36,7 +51,7 @@ function addTrunkAndHead(THREE, joints, skin, addBlob) {
   addBlob(joints.spine, [0, 0.05, 0.01], [0.2, 0.15, 0.135]);       // waist
   addBlob(joints.spine, [0, 0.14, 0.035], [0.19, 0.12, 0.125]);      // stomach, waist to ribcage
   addBlob(joints.spine, [0, 0.25, 0], [0.255, 0.21, 0.15]);          // ribcage
-  addBlob(joints.spine, [0, 0.43, -0.02], [0.24, 0.09, 0.11]);       // trapezius, neck to shoulders
+  addBlob(joints.spine, [0, 0.415, -0.02], [0.22, 0.085, 0.105]);    // trapezius, neck to shoulders, sloping down
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.118, 0.12, 18), skin);
   neck.position.y = 0.05;
   joints.neck.add(neck);

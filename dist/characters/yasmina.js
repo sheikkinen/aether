@@ -1,4 +1,17 @@
-// Yasmine’s slender mannequin body from game-engine brief 925.
+// Yasmine: a tall, slender woman.
+// The definition below is everything Aether knows about the character: the UI names, the size, the picture klein
+// copies the likeness from, and the words every drawing of it begins with. The body's shapes follow.
+
+/** Yasmine's definition. */
+export const CHARACTER = {
+  id: 'yasmina',
+  name: 'Yasmine',
+  description: 'Slender mannequin',
+  scale: 0.88,                                        // the figure's size against the Angel, about the floor
+  reference: 'references/yasmina.png',                 // relative to the page; not part of the repository
+  prompt: 'A tall, slender young woman with a supple waist, dark eyes and a beautiful face, in light silken garments under gossamer robes, a filmy veil and a flowing headdress bound with a triple gold braid on her dark hair, soft slippers on her feet.',
+  build: makeYasminaBody,
+};
 
 function addSidedParts(joints, addBlob, addLimb) {
   for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {

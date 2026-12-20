@@ -16,6 +16,7 @@ const scene=new T.Scene();scene.add(new T.HemisphereLight(0xe0ebff,0x596473,2.1)
 for(const [color,power,pos] of [[0xffe6be,3.8,[2,4,3]],[0xb6d5ff,2.2,[-3,2,-3]],[0xd0e6ff,1.3,[0,3,-4]]]){let l=new T.DirectionalLight(color,power);l.position.set(...pos);scene.add(l);}
 const floor=new T.GridHelper(12,48,0x546579,0x2d3b4c);floor.position.y=-.018;scene.add(floor);
 const pictures={overlay:null,background:null};let backdrop=null;const overlayImage=$('overlay');
+for(const [id,character] of Object.entries(CHARACTERS))$('character').add(new Option(character.name,id));
 let rig=createCharacterRig('angel');scene.add(rig.actor,rig.markers);
 state.character='angel';
 const depthMat=new T.ShaderMaterial({uniforms:{low:{value:0},high:{value:10}},vertexShader:`varying float vD;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vD=-p.z;gl_Position=projectionMatrix*p;}`,fragmentShader:`uniform float low;uniform float high;varying float vD;void main(){float g=clamp(1.0-(vD-low)/(high-low),0.,1.);gl_FragColor=vec4(vec3(g),1.);}`,side:T.DoubleSide});

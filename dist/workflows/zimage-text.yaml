@@ -6,3 +6,4 @@ seed: [[sample, seed]]
 width: [[latent, width]]
 height: [[latent, height]]
 pictures: {}
+character_prompt: false   # a place: no character words

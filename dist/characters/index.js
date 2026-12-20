@@ -1,0 +1,6 @@
+// The characters Aether offers, in menu order. To add one: a file like conan.js exporting CHARACTER, listed here.
+import {CHARACTER as angel} from './angel.js';
+import {CHARACTER as conan} from './conan.js';
+import {CHARACTER as yasmina} from './yasmina.js';
+
+export const CHARACTER_LIST = [angel, conan, yasmina];

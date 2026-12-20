@@ -148,8 +148,11 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   naming the nodes Aether fills (`prompt`, `seed`, `width`, `height`, `pictures`, `numbers`); `index.yaml` lists the
   ones the panel offers. Tweak a workflow in ComfyUI, export it again over the `.api.json`, and Aether uses it. The
   bundled ones are z-image with depth control, klein edit with a reference picture, and z-image by text for places.
-- **Character references** are read from `dist/references/<character>.png` when present (not part of the
-  repository), or picked with *Reference…*.
+- **Characters** are one file each in `dist/characters/` (`angel.js`, `conan.js`, `yasmina.js`, listed in
+  `index.js`): the menu name, a description, the size against the Angel, the path of the reference picture klein
+  copies the likeness from (`references/<id>.png`, beside `index.html`, not part of the repository; *Reference…*
+  replaces it for the session), the base prompt every drawing of the character begins with (untick *Begin with the
+  character's prompt* to leave it out; place workflows leave it out), and the body's shapes.
 - **Command line:** `node draw.mjs <scene.yaml|preset> <out> --prompt "..." [--then klein-edit.yaml --reference conan.png] [--seeds 2] [--quick]`.
 
 ## Architecture

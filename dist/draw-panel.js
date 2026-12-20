@@ -3,6 +3,7 @@ import {load, dump} from './vendor/js-yaml.mjs';
 import {ComfyClient} from './comfy.js';
 import {drawSize, drawSteps, readWorkflow} from './workflows.js';
 import {zipStore} from './zip.js';
+import {CHARACTERS} from './characters.js';
 
 const SOURCES = {depth: 'Depth pass', pose: 'Pose pass', rgb: 'RGB pass', previous: 'Step before', character: 'Character reference', background: 'Background picture', overlay: 'Overlay picture', file: 'A file…'};
 const $ = id => document.getElementById(id);
@@ -76,13 +77,25 @@ export function setupDrawPanel(editor) {
     input.click();
   }
 
-  /** The character's reference: one the operator picked this session, else dist/references/<character>.png if present. */
+  /** The character's reference: one the operator picked this session, else the picture its definition names. */
   async function reference() {
-    const character = editor.state().character;
-    if (panel.references[character]) return panel.references[character];
-    const answer = await fetch(`references/${character}.png`);
-    if (!answer.ok) throw Error(`No reference picture for ${character}: use "Reference…" or put references/${character}.png beside index.html`);
+    const id = editor.state().character, path = CHARACTERS[id].reference;
+    if (panel.references[id]) return panel.references[id];
+    if (!path) throw Error(`${CHARACTERS[id].name} has no reference picture: use "Reference…"`);
+    const answer = await fetch(path);
+    if (!answer.ok) throw Error(`${CHARACTERS[id].name}'s reference ${path} is missing: put it beside index.html or use "Reference…"`);
     return answer.blob();
+  }
+
+  /** The prompt of the first step: the character's own words first when that is ticked. */
+  function firstPrompt() {
+    const action = $('drawPrompt').value.trim(), base = CHARACTERS[editor.state().character].prompt;
+    return $('drawCharacterPrompt').checked && base ? `${base} ${action}`.trim() : action;
+  }
+
+  function showCharacterPrompt() {
+    const character = CHARACTERS[editor.state().character];
+    $('drawCharacterNote').textContent = `${character.name}: ${character.prompt || '(no words)'}`;
   }
 
   async function picture(source, slot, {index}, size) {
@@ -117,7 +130,7 @@ export function setupDrawPanel(editor) {
     $('drawGo').disabled = true;
     try {
       const results = await drawSteps(client, job, {
-        prompt: $('drawPrompt').value.trim(), seeds: quick ? 1 : Number($('drawSeeds').value), firstSeed: Number($('drawSeed').value), size,
+        prompt: firstPrompt(), seeds: quick ? 1 : Number($('drawSeeds').value), firstSeed: Number($('drawSeed').value), size,
         picture: (source, slot, context) => picture(source, slot, context, size),
         onEvent: event => report(event, size), isCancelled: () => panel.cancelled,
       });
@@ -161,7 +174,7 @@ export function setupDrawPanel(editor) {
         if (name && !sentOnce.has(name)) { sentOnce.add(name); files.push({name, blob}); }
       }
     }
-    const note = {prompt: $('drawPrompt').value, size, steps: job.map(step => ({workflow: step.workflow.name, file: step.workflow.file, prompt: step.prompt, sources: step.sources, numbers: step.numbers})), scene: editor.state()};
+    const note = {prompt: firstPrompt(), size, steps: job.map(step => ({workflow: step.workflow.name, file: step.workflow.file, prompt: step.prompt, sources: step.sources, numbers: step.numbers})), scene: editor.state()};
     files.push({name: 'job.yaml', blob: new Blob([dump(note)])});
     if (panel.folder) {
       const folder = await panel.folder.getDirectoryHandle('aether-draw-' + stamp, {create: true});
@@ -172,7 +185,9 @@ export function setupDrawPanel(editor) {
     editor.download(zipStore(packed), `aether-draw-${stamp}.zip`);
   }
 
-  $('drawFirst').onchange = showSlots;
+  $('drawFirst').onchange = () => { showSlots(); const first = steps()[0]; if (first) $('drawCharacterPrompt').checked = first.workflow.character_prompt !== false; };
+  for (const id of ['character', 'preset']) $(id).addEventListener('change', showCharacterPrompt);
+  showCharacterPrompt();
   $('drawThen').onchange = showSlots;
   $('drawGo').onclick = run;
   $('drawCancel').onclick = () => { panel.cancelled = true; say('Cancelling after the picture being drawn…'); };
