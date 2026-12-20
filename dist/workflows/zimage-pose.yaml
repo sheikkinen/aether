@@ -1,9 +1,10 @@
 # z-image with OpenPose control: the figure drawn from Aether's pose pass (the coloured skeleton) and a prompt.
 # Same graph as depth: the Z-Image Fun ControlNet Union reads a pose skeleton as well as depth. It fixes where the
 # joints are and leaves the body's build to the prompt, where depth also fixes the silhouette.
-# Trial 2026-12-20 (Conan, Carrying, seeds 944-945): at 0.8, 1.0 and 1.3, with Aether's thin or a thickened
-# skeleton, z-image drew a frontal figure and not the pose; at 1.3 the picture breaks up. Depth held the pose.
-# Use depth for posing; this one is here to try other skeletons or a later control model.
+# Frame the figure to fill the picture, as a tall portrait. Trial 2026-12-20 (Conan, Carrying, seeds 944-945):
+# with the figure a third of a 1280x720 frame, z-image ignored the skeleton at every strength (0.8-1.3), line
+# width and drawing style, ComfyUI's own SDPose skeleton included; the same skeleton filling an 832x1248 frame
+# was followed (carrying pose on 3 of 4 draws). Depth holds a small figure; this one does not.
 name: z-image · OpenPose
 graph: zimage-pose.api.json
 prompt: [[text, text]]
