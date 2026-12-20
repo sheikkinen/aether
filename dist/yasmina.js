@@ -13,18 +13,22 @@ function addSidedParts(joints, addBlob, addLimb) {
     addLimb(joints['knee' + side], 0.41, 0.055, 0.032);
     addBlob(joints['knee' + side], [0, -0.13, -0.014], [0.057, 0.125, 0.056]);       // calf
     addBlob(joints['ankle' + side], [0, -0.045, 0.05], [0.04, 0.036, 0.105]);        // foot
-    addBlob(joints.spine, [0.07 * sign, 0.265, 0.075], [0.066, 0.068, 0.06]);        // breast
-    addBlob(joints.root, [0.078 * sign, -0.08, -0.05], [0.108, 0.112, 0.1]);         // buttock
+    addBlob(joints.spine, [0.068 * sign, 0.262, 0.07], [0.074, 0.077, 0.07]);         // breast
+    addBlob(joints.root, [0.072 * sign, -0.07, -0.045], [0.1, 0.11, 0.096]);          // buttock, blending into the hip
   }
 }
 
+// The torso's outline as [height above the spine joint, half width]: hips, a narrow waist, ribcage, shoulders, neck.
+const TORSO_PROFILE = [[-0.28, 0.12], [-0.23, 0.18], [-0.17, 0.2], [-0.1, 0.185], [-0.04, 0.145], [0.04, 0.112], [0.12, 0.118],
+  [0.2, 0.135], [0.27, 0.146], [0.34, 0.143], [0.4, 0.13], [0.45, 0.095], [0.49, 0.05], [0.51, 0]];
+const TORSO_DEPTH = 0.68;   // front-to-back size as a share of the width
+
 /** Add the trunk, neck and head. */
 function addTrunkAndHead(THREE, joints, skin, addBlob) {
-  addBlob(joints.root, [0, -0.03, 0], [0.205, 0.13, 0.12]);          // pelvis, wider than the waist
-  addBlob(joints.root, [0, 0.07, 0.01], [0.165, 0.1, 0.1]);          // lower belly, hips to waist
-  addBlob(joints.spine, [0, 0.04, 0.004], [0.112, 0.11, 0.085]);     // narrow waist
-  addBlob(joints.spine, [0, 0.14, 0.006], [0.125, 0.1, 0.088]);      // midriff, waist to ribcage
-  addBlob(joints.spine, [0, 0.255, 0], [0.145, 0.16, 0.1]);          // ribcage
+  addBlob(joints.root, [0, -0.05, -0.005], [0.165, 0.11, 0.11]);    // pelvis, inside the torso's hip line
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(TORSO_PROFILE.map(([y, r]) => new THREE.Vector2(r, y))).getPoints(60), 48), skin);
+  torso.scale.z = TORSO_DEPTH;                                       // one smooth shell from hips to neck
+  joints.spine.add(torso);
   addBlob(joints.spine, [0, 0.40, -0.005], [0.17, 0.05, 0.07]);      // shoulder line
   addBlob(joints.spine, [0, 0.445, -0.012], [0.115, 0.05, 0.06]);    // slope from neck to shoulders
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.13, 18), skin);
