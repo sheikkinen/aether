@@ -1,0 +1,25 @@
+# The Jack-o pose. description: prose for a drawing prompt (klein, z-image); rootY: the root joint's height
+# in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0). Fitted to the floor
+# with tools/pose-contacts.mjs (feet, knees, hands and chest at y = 0, nothing below it).
+name: Jack-o
+label: Jack-o · Yasmine
+character: yasmina
+description: >-
+  She lies with her chest and face down on the ground, both arms stretched straight forward flat along the ground
+  beyond her head, her back deeply arched so her hips are raised high, knees bent wide apart on the ground and
+  the shins and feet flat behind her.
+rootY: 0.3735
+joints:
+  root: [168, 0, 0]
+  spine: [-61, 0, 0]
+  head: [-37, 0, 0]
+  shoulderL: [178, 0, -15]
+  shoulderR: [178, 0, 15]
+  elbowL: [-8, 0, 0]
+  elbowR: [-8, 0, 0]
+  hipL: [-144, 0, 22]
+  hipR: [-144, 0, -22]
+  kneeL: [62, 0, 0]
+  kneeR: [62, 0, 0]
+  ankleL: [58.5, 0, 0]
+  ankleR: [58.5, 0, 0]

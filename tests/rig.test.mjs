@@ -4,7 +4,7 @@ import {dump,load} from '../dist/vendor/js-yaml.mjs';
 import {createRig,defaultState,JOINTS,PRESETS,posePoints,POSE_EDGES} from '../dist/rig.js';
 import {loadPosesFromDisk} from '../poses.mjs';
 await loadPosesFromDisk();
-assert.deepEqual(Object.keys(PRESETS),['standing','reclining','flight','carrying','fetus']);
+assert.deepEqual(Object.keys(PRESETS),['standing','reclining','flight','carrying','fetus','kneeling','on-fours','jack-o']);
 for(const [key,pose] of Object.entries(PRESETS)){assert.ok(pose.label&&pose.description.length>60,key+' has a label and a description');assert.equal(defaultState(key).description,pose.description);}
 console.log('Each pose file has a label and a prose description PASS');
 const rig=createRig();

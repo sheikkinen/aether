@@ -1,0 +1,21 @@
+# The Kneeling pose. description: prose for a drawing prompt (klein, z-image); rootY: the root joint's height
+# in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0). Fitted to the floor
+# with tools/pose-contacts.mjs (feet, knees, hands and chest at y = 0, nothing below it).
+name: Kneeling
+label: Kneeling · Yasmine
+character: yasmina
+description: >-
+  She kneels upright on both knees, back straight and head level, her shins and the tops of her feet flat on the
+  ground behind her, knees a little apart, arms hanging relaxed at her sides with the hands near her thighs.
+rootY: 0.515
+joints:
+  hipL: [0, 0, 5]
+  hipR: [0, 0, -5]
+  kneeL: [86, 0, 0]
+  kneeR: [86, 0, 0]
+  ankleL: [75, 0, 0]
+  ankleR: [75, 0, 0]
+  shoulderL: [-8, 0, 10]
+  shoulderR: [-8, 0, -10]
+  elbowL: [-12, 0, 0]
+  elbowR: [-12, 0, 0]
