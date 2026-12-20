@@ -30,7 +30,7 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
 - **Scene files:** export, import, edit and validate YAML scene specifications.
-- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images.
+- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size.
 
 Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.
 
@@ -164,6 +164,24 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   figure is doing: a carried person, say, that the depth pass cannot show. A saved scene keeps its description.
 - **Command line:** `node draw.mjs <scene.yaml|preset> <out> --prompt "..." [--then klein-edit.yaml --reference conan.png] [--seeds 2] [--quick]`.
 
+## Looks and textures
+
+Each character figure has a *Look* (figure panel; `look:` in the scene file): **Mannequin** as built, **Bare** with the
+clothing hidden and flat skin, and **Textured**, bare and wearing drawn pictures of the character. The pictures are
+drawn views of the body in a fixed capture pose (standing, arms a little out), seen by cameras framed to it from the
+front, the back, the left and the right:
+
+1. `node capture.mjs <character> <out>` writes `<out>/<view>.yaml` for each view and prints the cameras.
+2. Draw each view from its capture scene (`draw.mjs`, depth and klein with the character's reference), and put the
+   picked pictures in `dist/references/<character>-<view>.png`. They are not part of the repository.
+3. The character file's `texture` entry names each view's picture and camera (from step 1) and a flat skin colour.
+
+Every point of the body keeps its place in the capture pose, so the pictures move with the joints. Per pixel, each
+view counts by how squarely it faces the surface and not at all where another part hid the point in that view; a
+point no view reaches takes its part's average colour. The front picture is needed; a missing other view is left
+out. The look is unlit: the drawings carry their own shading. Folds and parts that move far from the capture pose
+(a raised arm's armpit, say) show stretched texture: the look is a reference for drawing, not a finished picture.
+
 ## Architecture
 
 ```text
@@ -174,12 +192,15 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
 │   ├── app.js              Editor, camera controls, YAML and exports
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── software.js         CPU triangle rasterizer and depth buffering
+│   ├── texture.js          Looks: bare and textured figures
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
 ├── examples/
 │   └── reclining.yaml     Complete reproducible example scene
 ├── tests/
 │   └── rig.test.mjs        Geometry tests
 ├── render.mjs              Headless rendering CLI and PNG writer
+├── capture.mjs             Capture scenes for a character's textured look
+├── png-read.mjs            PNG reader for the textures on the command line
 ├── serve.mjs               Local static HTTP server
 └── package.json
 ```

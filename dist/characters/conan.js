@@ -9,6 +9,13 @@ export const CHARACTER = {
   description: 'Hero mannequin',
   scale: 1.08,                                        // the figure's size against the Angel, about the floor
   reference: 'references/conan.png',                 // relative to the page; not part of the repository
+  // The textured look: drawn bare views (not part of the repository) and the capture cameras they were drawn
+  // from (node capture.mjs conan); skin is the flat colour of the bare look and the last fallback.
+  texture: {skin: [176, 138, 110], views: {
+    front: {picture: 'references/conan-front.png', camera: {position: [0, 1.0654, 4.4655], target: [0, 1.0654, 0.0236], fov: 28}},
+    back: {picture: 'references/conan-back.png', camera: {position: [0, 1.0654, -4.4183], target: [0, 1.0654, 0.0236], fov: 28}},
+    left: {picture: 'references/conan-left.png', camera: {position: [4.4419, 1.0654, 0.0236], target: [0, 1.0654, 0.0236], fov: 28}},
+    right: {picture: 'references/conan-right.png', camera: {position: [-4.4419, 1.0654, 0.0236], target: [0, 1.0654, 0.0236], fov: 28}}}},
   prompt: 'A huge, broad-shouldered barbarian with long straight black hair to his shoulders, a dark, scarred, clean-shaven face and blazing blue eyes, a bull neck and heavily muscled bare arms, in a rough brown tunic with a broad leather belt and a long blade at his hip.',
   build: makeHeroBody,
 };
@@ -132,6 +139,7 @@ export function makeHeroBody(THREE, rig) {
   const cloth = new THREE.MeshStandardMaterial({color: 0x7a5a3c, roughness: 0.95, side: THREE.DoubleSide});
   const leather = new THREE.MeshStandardMaterial({color: 0x4a3322, roughness: 0.9});
   const steel = new THREE.MeshStandardMaterial({color: 0xb8bcc2, roughness: 0.4});
+  for (const worn of [cloth, leather, steel]) worn.userData.clothing = true;   // hidden in the bare and textured looks
   const sphere = new THREE.SphereGeometry(1, 28, 18);
   const addBlob = (joint, position, radii) => {
     const blob = new THREE.Mesh(sphere, skin);

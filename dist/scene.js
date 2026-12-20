@@ -50,6 +50,13 @@ function readJoints(joints, who) {
   }));
 }
 
+/** A figure's look: absent means the mannequin, and is kept absent. */
+function readLook(look, who) {
+  if (look === undefined || look === 'mannequin') return {};
+  demand(look === 'bare' || look === 'textured', `${who}: look must be mannequin, bare or textured`);
+  return {look};
+}
+
 function readFigure(raw, index) {
   const who = `Figure ${index + 1}`;
   demand(raw && typeof raw === 'object', `${who}: not a figure`);
@@ -57,7 +64,7 @@ function readFigure(raw, index) {
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
   return {character: characterFor(raw), preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
-    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), position: position.slice(), joints: readJoints(raw.joints, who)};
+    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who)};
 }
 
 /** The figures of a version 1 or 2 scene object, unchecked shape aside. */

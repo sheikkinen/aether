@@ -3,6 +3,8 @@ import {load,dump} from './dist/vendor/js-yaml.mjs';
 import {PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
 import {createCharacterRig} from './dist/characters.js';
 import {newScene, placeFigure, readScene, sceneBounds} from './dist/scene.js';
+import {setLook} from './dist/texture.js';
+import {texturesFor} from './textures-node.mjs';
 import {SoftwareRenderer} from './dist/software.js';
 import {loadPosesFromDisk} from './poses.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -18,7 +20,7 @@ const state=Object.hasOwn(PRESETS,input)?newScene(input):readScene(load(await re
 function ensure(ok,message){if(!ok)throw new Error(message);}
 const vec=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite);
 const [w,h]=state.resolution;
-const rigs=state.figures.map(figure=>{const rig=createCharacterRig(figure.character);placeFigure(rig,figure,state.halo);return rig;});
+const rigs=[];for(const figure of state.figures){const rig=createCharacterRig(figure.character);if(figure.look)setLook(rig,figure.look,figure.look==='textured'?await texturesFor(figure.character):null,(r,f)=>placeFigure(r,f,false));placeFigure(rig,figure,state.halo);rigs.push(rig);}
 const scene=new T.Scene();for(const rig of rigs)scene.add(rig.actor);
 const bbox=sceneBounds(rigs),center=bbox.getCenter(new T.Vector3()),size=bbox.getSize(new T.Vector3());
 if(Object.hasOwn(PRESETS,input)){

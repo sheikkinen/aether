@@ -9,6 +9,13 @@ export const CHARACTER = {
   description: 'Slender mannequin',
   scale: 0.88,                                        // the figure's size against the Angel, about the floor
   reference: 'references/yasmina.png',                 // relative to the page; not part of the repository
+  // The textured look: drawn bare views (not part of the repository) and the capture cameras they were drawn
+  // from (node capture.mjs yasmina); skin is the flat colour of the bare look and the last fallback.
+  texture: {skin: [201, 179, 163], views: {
+    front: {picture: 'references/yasmina-front.png', camera: {position: [0, 0.8571, 3.5512], target: [0, 0.8571, 0.0062], fov: 28}},
+    back: {picture: 'references/yasmina-back.png', camera: {position: [0, 0.8571, -3.5389], target: [0, 0.8571, 0.0062], fov: 28}},
+    left: {picture: 'references/yasmina-left.png', camera: {position: [3.545, 0.8571, 0.0062], target: [0, 0.8571, 0.0062], fov: 28}},
+    right: {picture: 'references/yasmina-right.png', camera: {position: [-3.545, 0.8571, 0.0062], target: [0, 0.8571, 0.0062], fov: 28}}}},
   prompt: 'A tall, slender young woman with a supple waist, dark eyes and a beautiful face, in light silken garments under gossamer robes, a filmy veil and a flowing headdress bound with a triple gold braid on her dark hair, soft slippers on her feet.',
   build: makeYasminaBody,
 };

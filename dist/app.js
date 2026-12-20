@@ -5,6 +5,7 @@ import {load,dump} from './vendor/js-yaml.mjs';
 import {defaultState,JOINTS,loadPoses,PRESETS,POSE_EDGES,posePoints} from './rig.js';
 import {CHARACTERS,characterBounds,characterFor,createCharacterRig,disposeCharacterRig} from './characters.js';
 import {activeFigure,MAX_FIGURES,newScene,placeFigure,poseFigure,readScene,REACH,MAX_HEIGHT,sceneBounds} from './scene.js';
+import {characterTextures,setLook} from './texture.js';
 import {zipStore} from './zip.js';
 import {setupDrawPanel} from './draw-panel.js';
 const $=id=>document.getElementById(id);
@@ -36,8 +37,16 @@ function syncCamera(){state.camera.position=camera.position.toArray();state.came
 function bounds(){return sceneBounds(rigs);}
 /** One rig per figure, of the figure's character; rigs of removed figures are thrown away. */
 function syncRigs(){state.figures.forEach((f,i)=>{if(rigs[i]?.character===f.character)return;if(rigs[i])disposeCharacterRig(rigs[i]);rigs[i]=createCharacterRig(f.character);scene.add(rigs[i].actor,rigs[i].markers);});for(const extra of rigs.splice(state.figures.length))disposeCharacterRig(extra);}
-/** Place and pose every figure's rig. */
-function applyAll(){syncRigs();state.figures.forEach((f,i)=>placeFigure(rigs[i],f,state.halo));}
+/** Place, dress and pose every figure's rig. */
+function applyAll(){syncRigs();state.figures.forEach((f,i)=>{const look=CHARACTERS[f.character].build?f.look||'mannequin':'mannequin';setLook(rigs[i],look,look==='textured'?texturesOf(f.character):null,(r,fig)=>placeFigure(r,fig,false));placeFigure(rigs[i],f,state.halo);});}
+const textures={};
+/** A character's textured look once its drawn views are loaded; starts loading them the first time, then redraws. */
+function texturesOf(id){if(id in textures)return textures[id];const entry=CHARACTERS[id].texture;textures[id]=null;if(!entry)return null;
+ const read=async file=>{const answer=await fetch(file);if(!answer.ok)throw Error(`${CHARACTERS[id].name}'s ${file} is missing: put it beside index.html`);const bitmap=await createImageBitmap(await answer.blob());const c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;const g=c.getContext('2d');g.drawImage(bitmap,0,0);return g.getImageData(0,0,c.width,c.height);};
+ const names=Object.keys(entry.views);Promise.all(names.map(name=>read(entry.views[name].picture).catch(error=>name==='front'?Promise.reject(error):null))).then(found=>{const pictures={};names.forEach((name,i)=>{if(found[i])pictures[name]=found[i];});textures[id]=characterTextures(entry,pictures);refresh();status(CHARACTERS[id].name+': textured');},error=>{lookNote();status(error.message,true);});
+ return null;}
+function lookNote(){const f=F(),entry=CHARACTERS[f.character];$('look').value=entry.build?f.look||'mannequin':'mannequin';for(const o of $('look').options)o.disabled=o.value!=='mannequin'&&(!entry.build||(o.value==='textured'&&!entry.texture));
+ $('lookNote').textContent=f.look==='textured'?(textures[f.character]?'Wearing the drawn views ('+textures[f.character].views.map(v=>v.name).join(', ')+')':'Loading the drawn views… (bare until they arrive)'):f.look==='bare'?'Clothing hidden, flat skin':'';}
 function setCharacter(character){F().character=character;applyAll();if(character!=='angel'&&(selected==='wingL'||selected==='wingR'))selected='root';jointButtons();refresh();inspector();status('Character: '+$('character').selectedOptions[0].textContent);}
 function angelControls(){const angel=F().character==='angel';$('haloRow').hidden=!angel;$('attachmentHeading').hidden=!angel;$('attachmentList').hidden=!angel;$('wingsMetric').hidden=!angel;$('characterNote').textContent=CHARACTERS[F().character].description;}
 function depthRange(){const b=bounds();camera.updateMatrixWorld(true);let lo=Infinity,hi=-Infinity;for(let x of [b.min.x,b.max.x])for(let y of [b.min.y,b.max.y])for(let z of [b.min.z,b.max.z]){const d=-new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse).z;lo=Math.min(lo,d);hi=Math.max(hi,d);}return [Math.max(.01,lo-.05),Math.max(lo+.1,hi+.1)];}
@@ -66,7 +75,7 @@ function setPicture(kind,blob,file){pictures[kind]=blob;if(kind==='overlay'){if(
  pictureControls();draw();status(blob?(kind==='overlay'?'Overlay: ':'Background: ')+file:(kind==='overlay'?'Overlay cleared':'Background cleared'));}
 function pictureControls(){const o=state.overlay;$('overlayName').textContent=pictures.overlay?o.file:(o?o.file+' (load it again)':'none');$('overlayShown').checked=!!o?.shown;$('overlayOpacity').value=o?.opacity??0.5;$('backgroundName').textContent=pictures.background?state.background.file:(state.background?state.background.file+' (load it again)':'none');}
 async function passBlob(pass,[w,h]){if(exportBusy)throw Error('An export is running');exportBusy=true;try{syncCamera();renderPass(pass,w,h,true);return await toBlob(pass==='pose'?poseCanvas:canvas);}finally{exportBusy=false;draw();}}
-function refresh(){applyAll();$('character').value=F().character;angelControls();$('floor').checked=state.floor;$('halo').checked=state.halo;$('skeleton').checked=state.skeleton;$('sceneName').textContent=F().name+(state.figures.length>1?' · '+(state.active+1)+' of '+state.figures.length:'');$('outSize').textContent=state.resolution.join(' × ');$('preset').value=F().preset;$('resolution').value=state.resolution.join(',');$('projection').value=state.camera.projection;draw();}
+function refresh(){applyAll();$('character').value=F().character;angelControls();$('floor').checked=state.floor;$('halo').checked=state.halo;$('skeleton').checked=state.skeleton;$('sceneName').textContent=F().name+(state.figures.length>1?' · '+(state.active+1)+' of '+state.figures.length:'');$('outSize').textContent=state.resolution.join(' × ');$('preset').value=F().preset;lookNote();$('resolution').value=state.resolution.join(',');$('projection').value=state.camera.projection;draw();}
 function markCustom(){F().preset='custom';$('preset').value='custom';}
 function viewPreset(view){const b=bounds(),center=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3()),d=Math.max(size.x/ (state.resolution[0]/state.resolution[1]),size.y,size.z)*1.45;let pos;
  switch(view){case'front':pos=[0,0,d];break;case'side':pos=[d,0,0];break;case'back':pos=[0,0,-d];break;case'top':pos=[0,d,.001];break;case'head':pos=[0,Math.max(.43,d*.14),-d*.84];break;default:pos=[d*.72,d*.42,d*.82];}
@@ -119,6 +128,8 @@ function selectFigure(i){state.active=i;if(F().character!=='angel'&&selected.sta
 /** A new standing figure beside the others, of a character not yet the active one's. */
 function addFigure(){if(state.figures.length>=MAX_FIGURES)return;const b=bounds(),x=Math.min(REACH,Math.round((b.max.x+.45)*100)/100);const other=Object.keys(CHARACTERS).find(id=>id!=='angel'&&!state.figures.some(f=>f.character===id))||F().character;state.figures.push(poseFigure('standing',other,[x,0]));selectFigure(state.figures.length-1);}
 function removeFigure(){if(state.figures.length<2)return;state.figures.splice(state.active,1);selectFigure(Math.max(0,state.active-1));}
+$('look').onchange=e=>{if(e.target.value==='mannequin')delete F().look;else F().look=e.target.value;refresh();status('Look: '+e.target.value);};
+$('saveView').onclick=()=>exportImage(mode);
 $('figureAdd').onclick=addFigure;$('figureRemove').onclick=removeFigure;
 setupDrawPanel({state:()=>state,passBlob,picture:kind=>pictures[kind],setPicture,download:downloadBlob});pictureControls();
 applyAll();jointButtons();cameraFromState();viewPreset('studio');inspector();refresh();new ResizeObserver(draw).observe(viewport);if(software)status('Software renderer active · same 3D geometry');
