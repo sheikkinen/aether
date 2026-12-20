@@ -27,11 +27,16 @@ const HAIR_DARK = 70;        // off the head, a pixel darker than this (the brig
 const MIN_FACING = 0.08;     // a view seeing a surface more edge-on than this is not taken
 const HIDDEN_BY = 0.015;     // metres behind the nearest surface at which a point counts as hidden
 const MARGIN = 3;            // depth-buffer pixels a nearer surface hides around its outline (a drawn edge is not exact)
-const FACE_FRONT = 0.45;     // a head point this far forward (0 back of the head, 1 the nose tip) and facing forward takes one
-                             // drawing only (the close-up, else the front): drawings place a face each a little differently, and two
-                             // blended show two faces
-const HEAD_WEIGHT = 0.5;
-const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight'];   // close-up drawings of the head, each with its camera     // a point counts as the head when the head bone and the bones under it weigh this much
+const FACE_FRONT = 0.6;      // a head point this far forward (0 back of the head, 1 the nose tip) and facing forward by at least
+const FACE_FACING = 0.3;     // this much takes one drawing only (the close-up, else the front): drawings place a face each a little
+                             // differently, and two blended show two faces; the cheek behind the eyes is left to the side close-ups
+const LOW_HEAD = 0.35;       // below this share of the head's height (jaw, earlobes) dark hair in a drawing is not taken
+const HEAD_WEIGHT = 0.5;     // a point counts as the head when the head bone and the bones under it weigh this much
+const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight', 'chest'];   // close-up drawings, each with its camera
+const HEAD_CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight'];
+const FITTED = ['headLeft', 'headRight'];   // close-ups scaled and shifted onto the model's outline (a profile shows its fit)
+const CLOSE_UP_LEAD = 60;    // a body close-up outweighs the whole-body views this many times where it sees the point,
+const CLOSE_UP_FADE = 0.25;  // fading out over this share of its frame toward the frame's edge
 
 /** The posed body's points and smooth normals in the world, and which points are the head (`headBones`: the head
  * bone's index and its descendants'). */
@@ -116,6 +121,42 @@ function evenSkin(picture, target, reach = SHADE_REACH) {
   return {picture: {width: w, height: h, data: out, hair}, mean};
 }
 
+/** The picture scaled about its centre and shifted so its face profile (the figure's edge on the side the model's nose
+ * points to, row by row from the brow to the chin) lies on the model's (`depth` finite: the model's outline). */
+function fitted(picture, depth) {
+  const {width: w, height: h, data} = picture;
+  const isFigure = i => { const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2]; return !(Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= 120); };
+  const rows = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (depth[y * w + x] < Infinity) { rows.push(y); break; }
+  const top = rows[0], headRows = Math.round(0.45 * h), edgeOf = (y, row, left) => { for (let k = 0; k < w; k++) { const x = left ? k : w - 1 - k; if (row(y, x)) return x; } return -1; };
+  const model = (y, x) => depth[y * w + x] < Infinity;
+  const left = (() => { let l = w, r = 0; for (let y = top; y < top + headRows * 0.6; y++) { l = Math.min(l, edgeOf(y, model, true)); r = Math.max(r, edgeOf(y, model, false)); } return w / 2 - l > r - w / 2; })();
+  const from = Math.round(top + 0.25 * headRows), to = Math.round(top + 0.7 * headRows), wanted = [];
+  for (let y = from; y < to; y++) wanted.push(edgeOf(y, model, left));
+  const drawnEdge = new Float32Array(h); for (let y = 0; y < h; y++) drawnEdge[y] = edgeOf(y, (yy, x) => isFigure(yy * w + x), left);
+  const source = (x, y, [scale, dx, dy]) => [Math.round((x - w / 2 - dx) / scale + w / 2), Math.round((y - h / 2 - dy) / scale + h / 2)];
+  const miss = ([scale, dx, dy]) => {   // mean distance between the profiles, the drawn one moved by the fit
+    let sum = 0;
+    wanted.forEach((x, k) => { const sy = Math.round((from + k - h / 2 - dy) / scale + h / 2), e = sy >= 0 && sy < h ? drawnEdge[sy] : -1;
+      sum += e < 0 ? w : Math.abs((e - w / 2) * scale + w / 2 + dx - x); });
+    return sum / wanted.length;
+  };
+  let best = [1, 0, 0], score = miss(best);
+  for (const [scaleStep, shiftStep] of [[0.04, 32], [0.02, 16], [0.01, 8], [0.005, 4], [0.0025, 2]]) for (let again = true; again;) {
+    again = false;
+    for (const change of [[scaleStep, 0, 0], [-scaleStep, 0, 0], [0, shiftStep, 0], [0, -shiftStep, 0], [0, 0, shiftStep], [0, 0, -shiftStep]]) {
+      const fit = best.map((v, k) => v + change[k]), value = miss(fit);
+      if (value < score) { best = fit; score = value; again = true; }
+    }
+  }
+  const out = new Uint8ClampedArray(data.length).fill(200);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [sx, sy] = source(x, y, best);
+    if (sx >= 0 && sy >= 0 && sx < w && sy < h) out.set(data.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), (y * w + x) * 4);
+  }
+  console.log('fitted: scale', best[0].toFixed(3), 'shift', best[1], best[2], 'profile off by', score.toFixed(1), 'px');
+  return {width: w, height: h, data: out};
+}
+
 /** A view's camera, its picture and the body's nearest depth in its frame, grown by MARGIN. */
 function viewOf(name, spec, picture, body) {
   const {width: w, height: h} = picture, camera = new T.PerspectiveCamera(spec.fov, w / h, 0.01, 100);
@@ -140,7 +181,7 @@ function viewOf(name, spec, picture, body) {
     }
     grown[y * w + x] = low;
   }
-  return {name, pv, eye: camera.position.clone(), picture, depth: grown, headOnly: HEAD_ONLY_VIEWS.includes(name) || CLOSE_UPS.includes(name)};
+  return {name, pv, eye: camera.position.clone(), picture, depth: grown, headOnly: HEAD_ONLY_VIEWS.includes(name) || HEAD_CLOSE_UPS.includes(name), bodyOnly: name === 'chest'};
 }
 
 /** Call `each(x, y, s, t, r, A, B, C)` for every pixel inside every triangle, given 2D corners at stride 3 or 2. */
@@ -164,9 +205,9 @@ function triangles(index, corners, w, h, each, stride = 3) {
  * the point or (off the head) shows the backdrop or hair. `where` is 'face', 'head' or 'body'. */
 function sample(view, point, normal, where, p, toEye, faceView) {
   const onHead = where !== 'body';
-  if (view.headOnly && !onHead) return null;
+  if (view.headOnly && !onHead || view.bodyOnly && onHead) return null;
   if (where === 'face' ? view.name !== faceView : view.name === 'face') return null;
-  if (where === 'head' && view.headClosed) return null;
+  if ((where === 'head' || where === 'low') && view.headClosed) return null;
   const facing = normal.dot(toEye.copy(view.eye).sub(point).normalize());
   if (facing < MIN_FACING) return null;
   p.set(point.x, point.y, point.z, 1).applyMatrix4(view.pv);
@@ -174,8 +215,10 @@ function sample(view, point, normal, where, p, toEye, faceView) {
   if (x < 0 || y < 0 || x >= w || y >= h || p.w > view.depth[y * w + x] + HIDDEN_BY) return null;
   const i = (y * w + x) * 4, [r, g, b] = [data[i], data[i + 1], data[i + 2]];
   const grey = Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= HAIR_DARK;   // the backdrop, not black hair
+  if (where === 'low' && Math.max(r, g, b) < HAIR_DARK) return null;
   if (grey || (!onHead && (Math.max(r, g, b) - Math.min(r, g, b) < GREY || view.picture.hair[y * w + x]))) return null;
-  return {facing, r, g, b};
+  const edge = Math.min(x, y, w - 1 - x, h - 1 - y) / (CLOSE_UP_FADE * h);
+  return {facing, r, g, b, lead: view.bodyOnly ? CLOSE_UP_LEAD * Math.min(1, edge) + 1e-6 : 1};   // nothing at the frame's edge
 }
 
 /** The colour the views give a point with normal `normal` (into `out`, 0-255), led by the view facing it most
@@ -183,13 +226,13 @@ function sample(view, point, normal, where, p, toEye, faceView) {
 function colourAt(views, point, normal, where, out) {
   const p = new T.Vector4(), toEye = new T.Vector3();
   const faceView = views.some(view => view.name === 'face') ? 'face' : 'front';
-  for (const view of views) view.headClosed ??= !CLOSE_UPS.includes(view.name) && views.some(other => other.name.startsWith('head'));
+  for (const view of views) view.headClosed ??= !HEAD_CLOSE_UPS.includes(view.name) && views.some(other => other.name.startsWith('head'));
   const seen = views.map(view => sample(view, point, normal, where, p, toEye, faceView)).filter(Boolean);
   if (!seen.length) return false;
   const best = Math.max(...seen.map(one => one.facing));
   let sum = 0; out[0] = out[1] = out[2] = 0;
   for (const one of seen) {
-    const weight = Math.exp(-SHARPNESS * (best - one.facing));
+    const weight = one.lead * Math.exp(-SHARPNESS * (best - one.facing));
     out[0] += one.r * weight; out[1] += one.g * weight; out[2] += one.b * weight; sum += weight;
   }
   out[0] /= sum; out[1] /= sum; out[2] /= sum;
@@ -271,15 +314,18 @@ async function bake(id, folder, out, size) {
   for (const name of CLOSE_UPS) {
     const drawn = await readPng(path.join(folder, name + '.png')).catch(() => null);
     if (!drawn) continue;
-    const camera = JSON.parse(await readFile(path.join(folder, name + '.camera.json'), 'utf8'));
-    views.push(viewOf(name, camera, evenSkin(drawn, skinTone, FACE_SHADE_REACH).picture, body));
+    const camera = JSON.parse(await readFile(path.join(folder, name + '.camera.json'), 'utf8')), view = viewOf(name, camera, drawn, body);
+    view.picture = evenSkin(FITTED.includes(name) ? fitted(drawn, view.depth) : drawn, skinTone, FACE_SHADE_REACH).picture;
+    views.push(view);
   }
   const uv = mesh.geometry.attributes.uv.array, texels = new Float32Array(uv.length);
   for (let i = 0; i < uv.length; i += 2) { texels[i] = uv[i] * size; texels[i + 1] = (1 - uv[i + 1]) * size; }
   const pixels = new Uint8ClampedArray(size * size * 4).fill(255), filled = new Uint8Array(size * size);
   const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], {points, normals, head} = body;
   const headZ = points.filter((_, k) => k % 3 === 2 && head[(k - 2) / 3]), headBack = Math.min(...headZ), headFront = Math.max(...headZ);
-  const region = (onHead, at, facing) => !onHead ? 'body' : facing.z > 0 && (at.z - headBack) / (headFront - headBack) > FACE_FRONT ? 'face' : 'head';
+  const headY = points.filter((_, k) => k % 3 === 1 && head[(k - 1) / 3]), headLow = Math.min(...headY), headHigh = Math.max(...headY);
+  const region = (onHead, at, facing) => !onHead ? 'body' : facing.z > FACE_FACING && (at.z - headBack) / (headFront - headBack) > FACE_FRONT ? 'face'
+    : (at.y - headLow) / (headHigh - headLow) < LOW_HEAD ? 'low' : 'head';
   const fallback = pointColours(body, (i, at, facing) => region(head[i], at, facing), views);
   triangles(body.index, texels, size, size, (x, y, s, t, r, A, B, C) => {
     for (let d = 0; d < 3; d++) {
