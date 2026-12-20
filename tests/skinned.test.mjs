@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {createRig, defaultState, POSE_KEYS, posePoints} from '../dist/rig.js';
 import {loadPosesFromDisk} from '../poses.mjs';
-import {makeSkinnedBody, readModel} from '../dist/skinned.js';
+import {bakedMaterial, makeSkinnedBody, readModel} from '../dist/skinned.js';
 await loadPosesFromDisk();
 
 // A made-up skeleton in the exporter's shape (Y up, facing +Z, arms slanting down as a MakeHuman body rests), with
@@ -51,3 +51,14 @@ const keys = posePoints(rig);
 assert.ok(keys[POSE_KEYS.indexOf('wristL')].distanceTo(point('Hand.L')) < 1e-6, 'the wrist keypoint is the hand bone');
 assert.ok(keys[POSE_KEYS.indexOf('kneeR')].distanceTo(point('Shin.R')) < 1e-6, 'the knee keypoint is the shin bone');
 console.log('OpenPose keypoints on the skinned body PASS');
+
+// A model with UVs reads them after the triangles; the baked skin's CPU lookup reads the picture with v = 0 at the bottom.
+const uvs = new Float32Array(n * 2).map((_, i) => i % 2 ? .25 : .75);
+const withUv = new Uint8Array(bytes.byteLength + uvs.byteLength); withUv.set(bytes); withUv.set(new Uint8Array(uvs.buffer), bytes.byteLength);
+const uvModel = readModel(JSON.stringify({points: n, triangles, uv: true, bones}), withUv.buffer);
+assert.equal(uvModel.arrays.uv[0], .75); assert.equal(uvModel.arrays.uv[1], .25);
+const skin = {width: 2, height: 2, data: new Uint8ClampedArray([10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255])};   // rows from the top
+const geometry = new T.BufferGeometry(); geometry.setAttribute('uv', new T.BufferAttribute(new Float32Array([.75, .25, .75, .25, .75, .25]), 2));
+const pixels = new Uint8ClampedArray(4); bakedMaterial(T, skin).userData.paint(geometry, [0, 1, 2], [1 / 3, 1 / 3, 1 / 3], pixels, 0);
+assert.equal(pixels[0], 40, 'u .75, v .25 is the right pixel of the bottom row');
+console.log('UVs read, and the baked skin painted by the CPU renderer PASS');

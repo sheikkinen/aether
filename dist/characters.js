@@ -8,13 +8,15 @@ export const CHARACTERS = Object.freeze(Object.fromEntries(CHARACTER_LIST.map(ch
 
 const MODELS = {};   // loaded skinned-body models by character id
 
-/** Load each character's model (`model`: a path without .json/.bin) by `read(path, binary)`, which gives text, an
- * ArrayBuffer, or null when the file is missing; a character whose model is missing cannot be built. */
+/** Load each character's model (`model`: a path without .json/.bin) and its baked skin (`skin`: an image path) by
+ * `read(path, kind)`, kind 'text', 'binary' or 'image', which gives text, an ArrayBuffer or {width, height, data} (RGBA
+ * rows from the top), or null when the file is missing; a character whose model is missing cannot be built. */
 export async function loadModels(read) {
   for (const character of CHARACTER_LIST) {
     if (!character.model || MODELS[character.id]) continue;
-    const [json, bytes] = await Promise.all([read(character.model + '.json', false), read(character.model + '.bin', true)]);
-    if (json && bytes) MODELS[character.id] = readModel(json, bytes);
+    const [json, bytes, skin] = await Promise.all([read(character.model + '.json', 'text'), read(character.model + '.bin', 'binary'),
+      character.skin ? read(character.skin, 'image') : null]);
+    if (json && bytes) MODELS[character.id] = {...readModel(json, bytes), skin};
   }
 }
 

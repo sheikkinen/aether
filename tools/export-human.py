@@ -6,7 +6,8 @@ e.g. ... -- dist/models/human "POSE | Figure" "B10 | Controls" Inlay.L Inlay.R
 
 The meshes are taken in the armature's rest pose, Y up and facing +Z (Blender's -Y front), without shape keys or
 materials; each point keeps its four strongest bone weights, scaled to sum to one. The .bin holds, in order:
-positions and normals (float32 x3 a point), bone indices (uint16 x4), weights (float32 x4), triangles (uint32 x3).
+positions and normals (float32 x3 a point), bone indices (uint16 x4), weights (float32 x4), triangles (uint32 x3),
+UVs (float32 x2 a point; a vertex on a UV seam is one point per UV).
 """
 import bpy
 import json
@@ -29,19 +30,28 @@ def strongest_weights(vertex, group_bone):
 
 
 def mesh_arrays(obj, index, offset):
-    """Positions, normals, bone indices, weights and triangles of one mesh object, its triangles offset by `offset`."""
+    """Points, normals, bone indices, weights, UVs and triangles of one mesh object, triangles offset by `offset`.
+    A vertex on a UV seam becomes one point per UV it has, so every point carries one UV."""
     mesh, world = obj.data, obj.matrix_world
     mesh.calc_loop_triangles()
+    uv_layer = mesh.uv_layers.active
     group_bone = {g.index: index.get(g.name) for g in obj.vertex_groups}
-    pos, nor, bones, weights = [], [], [], []
-    for v in mesh.vertices:
-        pos += y_up(world @ v.co)
-        nor += y_up((world.to_3x3() @ v.normal).normalized())
-        b, w = strongest_weights(v, group_bone)
-        bones += b
-        weights += w
-    tris = [i + offset for t in mesh.loop_triangles for i in t.vertices]
-    return pos, nor, bones, weights, tris
+    pos, nor, bones, weights, uvs, tris, points = [], [], [], [], [], [], {}
+    for triangle in mesh.loop_triangles:
+        for loop in triangle.loops:
+            vertex = mesh.loops[loop].vertex_index
+            uv = tuple(round(c, 6) for c in uv_layer.data[loop].uv) if uv_layer else (0.0, 0.0)
+            if (vertex, uv) not in points:
+                points[(vertex, uv)] = len(points)
+                v = mesh.vertices[vertex]
+                pos += y_up(world @ v.co)
+                nor += y_up((world.to_3x3() @ v.normal).normalized())
+                b, w = strongest_weights(v, group_bone)
+                bones += b
+                weights += w
+                uvs += uv
+            tris.append(points[(vertex, uv)] + offset)
+    return pos, nor, bones, weights, tris, uvs
 
 
 def export(out, armature_name, mesh_names):
@@ -50,20 +60,20 @@ def export(out, armature_name, mesh_names):
     arm.data.pose_position = 'REST'
     bpy.context.view_layer.update()
     index = {b.name: i for i, b in enumerate(arm.data.bones)}
-    arrays = [[], [], [], [], []]
+    arrays = [[], [], [], [], [], []]
     for name in mesh_names:
         part = mesh_arrays(bpy.data.objects[name], index, len(arrays[0]) // 3)
         for into, more in zip(arrays, part):
             into += more
-    pos, nor, bones, weights, tris = arrays
+    pos, nor, bones, weights, tris, uvs = arrays
     with open(out + '.bin', 'wb') as f:
-        for kind, values in (('f', pos), ('f', nor), ('H', bones), ('f', weights), ('I', tris)):
+        for kind, values in (('f', pos), ('f', nor), ('H', bones), ('f', weights), ('I', tris), ('f', uvs)):
             f.write(struct.pack(f'<{len(values)}{kind}', *values))
     skeleton = [{'name': b.name, 'parent': index[b.parent.name] if b.parent else -1,
                  'head': [round(x, 5) for x in y_up(arm.matrix_world @ b.head_local)],
                  'tail': [round(x, 5) for x in y_up(arm.matrix_world @ b.tail_local)]} for b in arm.data.bones]
     with open(out + '.json', 'w', encoding='utf-8') as f:
-        json.dump({'points': len(pos) // 3, 'triangles': len(tris) // 3, 'bones': skeleton}, f, indent=1)
+        json.dump({'points': len(pos) // 3, 'triangles': len(tris) // 3, 'uv': True, 'bones': skeleton}, f, indent=1)
     print('WROTE', out, len(pos) // 3, 'points', len(tris) // 3, 'triangles')
 
 

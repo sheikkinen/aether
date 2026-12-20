@@ -3,15 +3,17 @@ import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadModels} from './dist/characters.js';
+import {readPng} from './png-read.mjs';
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
 
 /** Load every character's model that is present in dist/models/. */
 export async function loadModelsFromDisk() {
-  await loadModels(async (file, binary) => {
+  await loadModels(async (file, kind) => {
     try {
+      if (kind === 'image') return await readPng(path.join(DIST, file));
       const bytes = await readFile(path.join(DIST, file));
-      return binary ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes.toString('utf8');
+      return kind === 'binary' ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes.toString('utf8');
     } catch (error) {
       if (error.code === 'ENOENT') return null;
       throw error;

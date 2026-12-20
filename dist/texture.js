@@ -288,11 +288,12 @@ function texturedMaterial({views}) {
 export function setLook(rig, look, textures, place) {
   const parts = skinParts(rig), bare = look === 'bare' || look === 'textured';
   for (const piece of rig.clothing) piece.visible = !bare;
-  const wear = look === 'textured' && textures;
+  const baked = look === 'textured' && rig.bakedMaterial;   // a skinned body's skin baked from its drawings (skinned.js)
+  const wear = look === 'textured' && textures && !baked;
   if (wear && !rig.projected) captureRig(rig, textures, place);
   if (wear && !textures.material) textures.material = texturedMaterial(textures);
   for (const part of parts) {
-    part.material = wear ? textures.material : part.userData.ownMaterial;
+    part.material = baked ? rig.bakedMaterial : wear ? textures.material : part.userData.ownMaterial;
     part.onBeforeRender = wear ? textureFacing : T.Object3D.prototype.onBeforeRender;
   }
   rig.look = look;

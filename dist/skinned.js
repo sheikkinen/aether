@@ -14,6 +14,24 @@ for (const side of ['L', 'R']) {
 }
 const STRAIGHT_ON = {Hand: 'Forearm'};   // a hand goes on straight from its forearm
 
+/** An unlit material wearing a baked skin ({width, height, data}, RGBA rows from the top) in the body's UV map, with
+ * the CPU renderer's lookup of it. */
+export function bakedMaterial(T, skin) {
+  const {width: w, height: h, data} = skin, rows = new Uint8Array(data.length);
+  for (let y = 0; y < h; y++) rows.set(data.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);   // the texture's first row is v = 0
+  const map = new T.DataTexture(rows, w, h, T.RGBAFormat);
+  map.colorSpace = T.SRGBColorSpace; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
+  const material = new T.MeshBasicMaterial({map});
+  material.userData.paint = (geometry, corners, weights, pixels, j) => {
+    const uv = geometry.attributes.uv.array;
+    let u = 0, v = 0;
+    corners.forEach((corner, c) => { u += uv[corner * 2] * weights[c]; v += uv[corner * 2 + 1] * weights[c]; });
+    const x = Math.min(w - 1, Math.max(0, Math.floor(u * w))), y = Math.min(h - 1, Math.max(0, Math.floor((1 - v) * h))), i = (y * w + x) * 4;
+    pixels[j] = data[i]; pixels[j + 1] = data[i + 1]; pixels[j + 2] = data[i + 2];
+  };
+  return material;
+}
+
 /** A model read from its .json text and .bin bytes (an ArrayBuffer). */
 export function readModel(json, bytes) {
   const info = typeof json === 'string' ? JSON.parse(json) : json, n = info.points;
@@ -21,6 +39,7 @@ export function readModel(json, bytes) {
   const take = (Kind, count) => { const a = new Kind(bytes.slice(at, at + count * Kind.BYTES_PER_ELEMENT)); at += count * Kind.BYTES_PER_ELEMENT; return a; };
   const arrays = {position: take(Float32Array, n * 3), normal: take(Float32Array, n * 3), skinIndex: take(Uint16Array, n * 4),
     skinWeight: take(Float32Array, n * 4), index: take(Uint32Array, info.triangles * 3)};
+  if (info.uv) arrays.uv = take(Float32Array, n * 2);
   if (at !== bytes.byteLength) throw Error(`The model's arrays (${at} bytes) do not match its .bin (${bytes.byteLength} bytes)`);
   return {bones: info.bones, arrays};
 }
@@ -60,6 +79,7 @@ export function makeSkinnedBody(T, rig, model, material) {
   geometry.setAttribute('normal', new T.BufferAttribute(arrays.normal, 3));
   geometry.setAttribute('skinIndex', new T.BufferAttribute(arrays.skinIndex, 4));
   geometry.setAttribute('skinWeight', new T.BufferAttribute(arrays.skinWeight, 4));
+  if (arrays.uv) geometry.setAttribute('uv', new T.BufferAttribute(arrays.uv, 2));
   geometry.setIndex(new T.BufferAttribute(arrays.index, 1));
   const bones = info.map(b => Object.assign(new T.Bone(), {name: b.name}));
   info.forEach((b, i) => {

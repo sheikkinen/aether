@@ -10,7 +10,7 @@ import {zipStore} from './zip.js';
 import {setupDrawPanel} from './draw-panel.js';
 const $=id=>document.getElementById(id);
 await loadPoses(async name=>{const answer=await fetch('poses/'+name);if(!answer.ok)throw Error('Missing poses/'+name);return answer.text();},load);
-await loadModels(async(file,binary)=>{const answer=await fetch(file);return answer.ok?(binary?answer.arrayBuffer():answer.text()):null;});
+await loadModels(async(file,kind)=>{const answer=await fetch(file);if(!answer.ok)return null;if(kind==='binary')return answer.arrayBuffer();if(kind==='text')return answer.text();const bitmap=await createImageBitmap(await answer.blob()),c=new OffscreenCanvas(bitmap.width,bitmap.height),g=c.getContext('2d');g.drawImage(bitmap,0,0);return g.getImageData(0,0,bitmap.width,bitmap.height);});
 $('preset').replaceChildren(...Object.entries(PRESETS).map(([key,pose])=>new Option(pose.label||pose.name,key)),new Option('Custom','custom'));
 let state=newScene(), selected='root', mode='rgb', camera, controls, applying=false, exportBusy=false;
 let canvas=$('render'); const poseCanvas=$('poseCanvas'), viewport=$('viewport');
@@ -53,7 +53,7 @@ function texturesOf(id){if(id in textures)return textures[id];const entry=CHARAC
  const read=async file=>{const answer=await fetch(file);if(!answer.ok)throw Error(`${CHARACTERS[id].name}'s ${file} is missing: put it beside index.html`);const bitmap=await createImageBitmap(await answer.blob());const c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;const g=c.getContext('2d');g.drawImage(bitmap,0,0);return g.getImageData(0,0,c.width,c.height);};
  const names=Object.keys(entry.views);Promise.all(names.map(name=>read(entry.views[name].picture).catch(error=>name==='front'?Promise.reject(error):null))).then(found=>{const pictures={};names.forEach((name,i)=>{if(found[i])pictures[name]=found[i];});textures[id]=characterTextures(entry,pictures);refresh();status(CHARACTERS[id].name+': textured');},error=>{lookNote();status(error.message,true);});
  return null;}
-function lookNote(){const f=F(),entry=CHARACTERS[f.character];$('look').value=entry.build?f.look||'mannequin':'mannequin';for(const o of $('look').options)o.disabled=o.value!=='mannequin'&&(!entry.build||(o.value==='textured'&&!entry.texture));
+function lookNote(){const f=F(),entry=CHARACTERS[f.character];$('look').value=entry.build?f.look||'mannequin':'mannequin';for(const o of $('look').options)o.disabled=o.value!=='mannequin'&&(!entry.build||(o.value==='textured'&&!entry.texture&&!entry.skin));
  $('lookNote').textContent=f.look==='textured'?(textures[f.character]?'Wearing the drawn views ('+textures[f.character].views.map(v=>v.name).join(', ')+')':'Loading the drawn views… (bare until they arrive)'):f.look==='bare'?'Clothing hidden, flat skin':'';}
 function setCharacter(character){F().character=character;applyAll();if(character!=='angel'&&(selected==='wingL'||selected==='wingR'))selected='root';jointButtons();refresh();inspector();status('Character: '+$('character').selectedOptions[0].textContent);}
 function angelControls(){const angel=F().character==='angel';$('haloRow').hidden=!angel;$('attachmentHeading').hidden=!angel;$('attachmentList').hidden=!angel;$('wingsMetric').hidden=!angel;$('characterNote').textContent=CHARACTERS[F().character].description;}
