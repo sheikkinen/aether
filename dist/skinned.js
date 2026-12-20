@@ -1,0 +1,97 @@
+// A skinned body (brief 947, 2026-12-20): a rigged mesh made in Blender (tools/export-human.py) and posed by Aether's
+// own joints. Each named bone takes its joint's turn from rest, after one fixed turn that lays the bone along Aether's
+// segment at rest (the model's arms hang at another angle than Aether's); its skin follows by the weights painted in
+// Blender, so hips, waist and shoulders bend as one surface. Bones without a joint (fingers) follow their parent.
+
+/** Aether's joint for each model bone; a side's names end in .L or .R in the model and L or R in Aether. */
+const BONE_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head'};
+const SEGMENT_END = {};   // a bone laid along its joint's segment at rest: the joint at the segment's end
+for (const side of ['L', 'R']) {
+  Object.assign(BONE_JOINT, {[`UpperArm.${side}`]: 'shoulder' + side, [`Forearm.${side}`]: 'elbow' + side, [`Hand.${side}`]: 'wrist' + side,
+    [`Thigh.${side}`]: 'hip' + side, [`Shin.${side}`]: 'knee' + side, [`Foot.${side}`]: 'ankle' + side});
+  Object.assign(SEGMENT_END, {[`UpperArm.${side}`]: 'elbow' + side, [`Forearm.${side}`]: 'wrist' + side,
+    [`Thigh.${side}`]: 'knee' + side, [`Shin.${side}`]: 'ankle' + side});
+}
+const STRAIGHT_ON = {Hand: 'Forearm'};   // a hand goes on straight from its forearm
+
+/** A model read from its .json text and .bin bytes (an ArrayBuffer). */
+export function readModel(json, bytes) {
+  const info = typeof json === 'string' ? JSON.parse(json) : json, n = info.points;
+  let at = 0;
+  const take = (Kind, count) => { const a = new Kind(bytes.slice(at, at + count * Kind.BYTES_PER_ELEMENT)); at += count * Kind.BYTES_PER_ELEMENT; return a; };
+  const arrays = {position: take(Float32Array, n * 3), normal: take(Float32Array, n * 3), skinIndex: take(Uint16Array, n * 4),
+    skinWeight: take(Float32Array, n * 4), index: take(Uint32Array, info.triangles * 3)};
+  if (at !== bytes.byteLength) throw Error(`The model's arrays (${at} bytes) do not match its .bin (${bytes.byteLength} bytes)`);
+  return {bones: info.bones, arrays};
+}
+
+/** Each joint's turn and place in the actor's own frame. */
+function jointFrames(T, rig) {
+  rig.actor.updateMatrixWorld(true);
+  const toActor = rig.actor.matrixWorld.clone().invert(), m = new T.Matrix4(), out = {};
+  for (const [id, joint] of Object.entries(rig.joints)) {
+    const q = new T.Quaternion(), p = new T.Vector3();
+    m.multiplyMatrices(toActor, joint.matrixWorld).decompose(p, q, new T.Vector3());
+    out[id] = {q, p};
+  }
+  return out;
+}
+
+/** The fixed rest turn of each bone: laying it along its Aether segment, or none. */
+function restTurns(T, bones, rest) {
+  const byName = Object.fromEntries(bones.map((b, i) => [b.name, i]));
+  const head = name => new T.Vector3(...bones[byName[name]].head);
+  const turns = bones.map(b => {
+    const end = SEGMENT_END[b.name];
+    if (!end) return new T.Quaternion();
+    const next = bones.find(c => BONE_JOINT[c.name] === end);
+    const from = head(next.name).sub(head(b.name)).normalize(), to = rest[end].p.clone().sub(rest[BONE_JOINT[b.name]].p).normalize();
+    return new T.Quaternion().setFromUnitVectors(from, to);
+  });
+  bones.forEach((b, i) => { const [kind, side] = b.name.split('.'); if (STRAIGHT_ON[kind]) turns[i] = turns[byName[`${STRAIGHT_ON[kind]}.${side}`]]; });
+  return turns;
+}
+
+/** Build the model's skinned mesh on a rig; returns the function that poses it after the rig's joints move. */
+export function makeSkinnedBody(T, rig, model, material) {
+  const {bones: info, arrays} = model, byName = Object.fromEntries(info.map((b, i) => [b.name, i]));
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.BufferAttribute(arrays.position, 3));
+  geometry.setAttribute('normal', new T.BufferAttribute(arrays.normal, 3));
+  geometry.setAttribute('skinIndex', new T.BufferAttribute(arrays.skinIndex, 4));
+  geometry.setAttribute('skinWeight', new T.BufferAttribute(arrays.skinWeight, 4));
+  geometry.setIndex(new T.BufferAttribute(arrays.index, 1));
+  const bones = info.map(b => Object.assign(new T.Bone(), {name: b.name}));
+  info.forEach((b, i) => {
+    const parent = b.parent >= 0 ? info[b.parent].head : [0, 0, 0];
+    bones[i].position.set(b.head[0] - parent[0], b.head[1] - parent[1], b.head[2] - parent[2]);
+    if (b.parent >= 0) bones[b.parent].add(bones[i]);
+  });
+  const body = new T.Group(), mesh = new T.SkinnedMesh(geometry, material);
+  body.name = 'Skinned body'; mesh.name = 'Skin'; mesh.frustumCulled = false;
+  body.add(bones[0], mesh);
+  body.updateMatrixWorld(true);
+  mesh.bind(new T.Skeleton(bones));
+  rig.actor.add(body);
+  const rest = jointFrames(T, rig), turns = restTurns(T, info, rest);
+  const head = name => new T.Vector3(...info[byName[name]].head);
+  const scale = rest.hipL.p.distanceTo(rest.ankleL.p) / head('Thigh.L').distanceTo(head('Foot.L'));
+  const thighs = head('Thigh.L').add(head('Thigh.R')).multiplyScalar(0.5), hips = rest.hipL.p.clone().add(rest.hipR.p).multiplyScalar(0.5);
+  const pelvisFromRoot = head('Pelvis').sub(thighs).multiplyScalar(scale).add(hips).sub(rest.root.p);   // where the pelvis sits against the root joint
+  body.scale.setScalar(scale);
+  const fromRest = id => now => now[id].q.clone().multiply(rest[id].q.clone().invert());
+  const boneOf = Object.fromEntries(Object.entries(BONE_JOINT).map(([bone, joint]) => [joint, bones[byName[bone]]]));
+  // OpenPose keypoints on the skin, not on Aether's joints: a joint's bone, or a face point (`offset`, in Aether's head
+  // frame) from the head bone.
+  rig.keypoint = (id, offset) => offset ? boneOf.head.localToWorld(new T.Vector3(...offset).divideScalar(scale)) : boneOf[id].getWorldPosition(new T.Vector3());
+  return function poseSkinnedBody() {
+    const now = jointFrames(T, rig), world = [];
+    info.forEach((b, i) => {
+      const joint = BONE_JOINT[b.name] ?? (b.name.startsWith('Clavicle.') ? 'chest' : null);   // a collarbone rides on the chest
+      world[i] = joint ? fromRest(joint)(now).multiply(turns[i]) : world[b.parent].clone();
+      bones[i].quaternion.copy(b.parent >= 0 ? world[b.parent].clone().invert().multiply(world[i]) : world[i]);
+    });
+    bones[0].position.copy(pelvisFromRoot.clone().applyQuaternion(fromRest('root')(now)).add(now.root.p).divideScalar(scale));
+    body.updateMatrixWorld(true);
+  };
+}

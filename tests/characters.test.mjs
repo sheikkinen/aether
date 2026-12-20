@@ -4,7 +4,7 @@ import {dump,load} from '../dist/vendor/js-yaml.mjs';
 import {defaultState,JOINTS,posePoints} from '../dist/rig.js';
 import {loadPosesFromDisk} from '../poses.mjs';
 await loadPosesFromDisk();
-import {CHARACTERS,characterBounds,characterFor,createCharacterRig,disposeCharacterRig} from '../dist/characters.js';
+import {CHARACTERS,characterBounds,characterFor,characterReady,createCharacterRig,disposeCharacterRig} from '../dist/characters.js';
 
 // The scene's character: absent means Angel, an unknown name is refused.
 assert.equal(characterFor(defaultState()),'angel');
@@ -13,11 +13,13 @@ assert.throws(()=>characterFor({character:'zeus'}),/Unknown character/);
 assert.throws(()=>characterFor({character:7}),/Unknown character/);
 for(const [id,character] of Object.entries(CHARACTERS)){assert.equal(character.id,id);assert.ok(character.name&&character.prompt&&character.scale>0,id+' is fully defined');assert.ok(character.reference===null||/^references\/[a-z]+\.png$/.test(character.reference),id+' names its reference under references/');}
 console.log('Each character file defines name, size, reference and prompt PASS');
-assert.deepEqual(Object.keys(CHARACTERS),['angel','conan','yasmina']);
+assert.deepEqual(Object.keys(CHARACTERS),['angel','conan','yasmina','human']);
+assert.equal(characterReady('human'),false,'the human body needs its model, not part of the repository');
+assert.throws(()=>createCharacterRig('human'),/model models\/human\.json\/\.bin is missing/);
 
 // Each character builds on the same joints, holds a pose, and stands on the floor at its own height.
 const heights={};
-for(const id of Object.keys(CHARACTERS)){
+for(const id of Object.keys(CHARACTERS).filter(characterReady)){
  const rig=createCharacterRig(id),state=defaultState('standing');state.character=id;
  const scene=new T.Scene();scene.add(rig.actor,rig.markers);rig.apply(state);rig.actor.updateMatrixWorld(true);
  for(const [joint] of JOINTS)assert.ok(rig.joints[joint],id+' has '+joint);

@@ -1,6 +1,8 @@
 import * as T from './vendor/three.module.js';
 // Deterministic opaque triangle rasterizer. Three.js supplies scene graph, matrices,
 // geometry and camera projection; the fallback performs z-buffered CPU rendering.
+/** A skinned mesh's points as posed now, in the mesh's own frame. */
+function skinnedPoints(mesh){const n=mesh.geometry.attributes.position.count,out=new Float32Array(n*3),v=new T.Vector3();for(let i=0;i<n;i++)mesh.getVertexPosition(i,v).toArray(out,i*3);return new T.BufferAttribute(out,3);}
 export class SoftwareRenderer{
  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});if(!this.ctx)throw Error('Canvas 2D unavailable');this.clear=0x161e29;}
  setPixelRatio(){}
@@ -14,7 +16,7 @@ export class SoftwareRenderer{
   const light=new T.Vector3(.5,.8,.65).normalize(),light2=new T.Vector3(-.6,.25,-.6).normalize(),normal=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
   const lineJobs=[];
   function shadeMesh(mesh){
-   const geo=mesh.geometry, pos=geo.attributes.position;if(!pos)return;
+   const geo=mesh.geometry, pos=mesh.isSkinnedMesh?skinnedPoints(mesh):geo.attributes.position;if(!pos)return;
    const mv=new T.Matrix4().multiplyMatrices(view,mesh.matrixWorld),mvp=new T.Matrix4().multiplyMatrices(pv,mesh.matrixWorld),normalMatrix=new T.Matrix3().getNormalMatrix(mesh.matrixWorld),p=new T.Vector4(),q=new T.Vector4(),coords=new Float32Array(pos.count*4);
    for(let i=0;i<pos.count;i++){p.set(pos.getX(i),pos.getY(i),pos.getZ(i),1);q.copy(p).applyMatrix4(mv);p.applyMatrix4(mvp);const j=i*4;coords[j]=(p.x/p.w+1)*w/2;coords[j+1]=(1-p.y/p.w)*h/2;coords[j+2]=p.z/p.w;coords[j+3]=-q.z;}
    if(mesh.isLineSegments){if(!depth)lineJobs.push({coords,color:'#394858'});return;}

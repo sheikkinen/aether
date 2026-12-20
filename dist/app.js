@@ -3,13 +3,14 @@ import {SoftwareRenderer} from './software.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {load,dump} from './vendor/js-yaml.mjs';
 import {defaultState,JOINTS,loadPoses,PRESETS,POSE_EDGES,posePoints} from './rig.js';
-import {CHARACTERS,characterBounds,characterFor,createCharacterRig,disposeCharacterRig} from './characters.js';
+import {CHARACTERS,characterBounds,characterFor,characterReady,createCharacterRig,disposeCharacterRig,loadModels} from './characters.js';
 import {activeFigure,MAX_FIGURES,newScene,placeFigure,poseFigure,readScene,REACH,MAX_HEIGHT,sceneBounds} from './scene.js';
 import {characterTextures,setLook} from './texture.js';
 import {zipStore} from './zip.js';
 import {setupDrawPanel} from './draw-panel.js';
 const $=id=>document.getElementById(id);
 await loadPoses(async name=>{const answer=await fetch('poses/'+name);if(!answer.ok)throw Error('Missing poses/'+name);return answer.text();},load);
+await loadModels(async(file,binary)=>{const answer=await fetch(file);return answer.ok?(binary?answer.arrayBuffer():answer.text()):null;});
 $('preset').replaceChildren(...Object.entries(PRESETS).map(([key,pose])=>new Option(pose.label||pose.name,key)),new Option('Custom','custom'));
 let state=newScene(), selected='root', mode='rgb', camera, controls, applying=false, exportBusy=false;
 let canvas=$('render'); const poseCanvas=$('poseCanvas'), viewport=$('viewport');
@@ -20,9 +21,16 @@ const scene=new T.Scene();scene.add(new T.HemisphereLight(0xe0ebff,0x596473,2.1)
 for(const [color,power,pos] of [[0xffe6be,3.8,[2,4,3]],[0xb6d5ff,2.2,[-3,2,-3]],[0xd0e6ff,1.3,[0,3,-4]]]){let l=new T.DirectionalLight(color,power);l.position.set(...pos);scene.add(l);}
 const floor=new T.GridHelper(12,48,0x546579,0x2d3b4c);floor.position.y=-.018;scene.add(floor);
 const pictures={overlay:null,background:null};let backdrop=null;const overlayImage=$('overlay');
-for(const [id,character] of Object.entries(CHARACTERS))$('character').add(new Option(character.name,id));
+for(const [id,character] of Object.entries(CHARACTERS)){const o=new Option(character.name+(characterReady(id)?'':' (model missing)'),id);o.disabled=!characterReady(id);$('character').add(o);}
 let rigs=[];const F=()=>activeFigure(state);
-const depthMat=new T.ShaderMaterial({uniforms:{low:{value:0},high:{value:10}},vertexShader:`varying float vD;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vD=-p.z;gl_Position=projectionMatrix*p;}`,fragmentShader:`uniform float low;uniform float high;varying float vD;void main(){float g=clamp(1.0-(vD-low)/(high-low),0.,1.);gl_FragColor=vec4(vec3(g),1.);}`,side:T.DoubleSide});
+const depthMat=new T.ShaderMaterial({uniforms:{low:{value:0},high:{value:10}},vertexShader:`#include <common>
+#include <skinning_pars_vertex>
+varying float vD;void main(){
+#include <skinbase_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+#include <project_vertex>
+vD=-mvPosition.z;}`,fragmentShader:`uniform float low;uniform float high;varying float vD;void main(){float g=clamp(1.0-(vD-low)/(high-low),0.,1.);gl_FragColor=vec4(vec3(g),1.);}`,side:T.DoubleSide});
 const V=a=>new T.Vector3(...a);
 const status=(msg,err=false)=>{$('status').textContent=msg;$('status').style.color=err?'#e99d94':'#a3cdaf'};
 function cameraFromState(){

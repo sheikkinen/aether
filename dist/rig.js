@@ -116,4 +116,4 @@ export function defaultState(preset='standing'){
 }
 export const POSE_KEYS=['nose','neck','shoulderR','elbowR','wristR','shoulderL','elbowL','wristL','hipR','kneeR','ankleR','hipL','kneeL','ankleL','eyeR','eyeL','earR','earL'];
 export const POSE_EDGES=[[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[6,7],[1,8],[8,9],[9,10],[1,11],[11,12],[12,13],[0,14],[14,16],[0,15],[15,17]];
-export function posePoints(rig){const head=rig.joints.head;const off={nose:[0,.085,.14],eyeL:[.042,.103,.114],eyeR:[-.042,.103,.114],earL:[.109,.083,0],earR:[-.109,.083,0]};return POSE_KEYS.map(k=>off[k]?head.localToWorld(V(...off[k])):rig.joints[k].getWorldPosition(V()));}
+export function posePoints(rig){const head=rig.joints.head;const off={nose:[0,.085,.14],eyeL:[.042,.103,.114],eyeR:[-.042,.103,.114],earL:[.109,.083,0],earR:[-.109,.083,0]};return POSE_KEYS.map(k=>rig.keypoint?rig.keypoint(k,off[k]):off[k]?head.localToWorld(V(...off[k])):rig.joints[k].getWorldPosition(V()));}   // a skinned body gives its own points (skinned.js)

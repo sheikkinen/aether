@@ -1,9 +1,25 @@
 import * as T from './vendor/three.module.js';
 import {createRig} from './rig.js';
 import {CHARACTER_LIST} from './characters/index.js';
+import {readModel} from './skinned.js';
 
 /** Every character by id, from its own file in characters/. */
 export const CHARACTERS = Object.freeze(Object.fromEntries(CHARACTER_LIST.map(character => [character.id, Object.freeze(character)])));
+
+const MODELS = {};   // loaded skinned-body models by character id
+
+/** Load each character's model (`model`: a path without .json/.bin) by `read(path, binary)`, which gives text, an
+ * ArrayBuffer, or null when the file is missing; a character whose model is missing cannot be built. */
+export async function loadModels(read) {
+  for (const character of CHARACTER_LIST) {
+    if (!character.model || MODELS[character.id]) continue;
+    const [json, bytes] = await Promise.all([read(character.model + '.json', false), read(character.model + '.bin', true)]);
+    if (json && bytes) MODELS[character.id] = readModel(json, bytes);
+  }
+}
+
+/** Whether a character can be built: it needs no model, or its model is loaded. */
+export const characterReady = id => !CHARACTERS[id].model || Boolean(MODELS[id]);
 
 export function characterFor(scene) {
   if (!Object.hasOwn(scene, 'character')) return 'angel';
@@ -20,11 +36,12 @@ export function createCharacterRig(character) {
   rig.character = character;
   const {build, scale} = CHARACTERS[character];
   if (!build) return rig;
+  if (!characterReady(character)) throw Error(`${CHARACTERS[character].name}'s model ${CHARACTERS[character].model}.json/.bin is missing: put it in dist/models/`);
   rig.actor.traverse(node => { if (node.isMesh) node.visible = false; });
   rig.markerNodes.wingL.visible = false;
   rig.markerNodes.wingR.visible = false;
   rig.actor.scale.setScalar(scale);
-  const refreshBody = build(T, rig);
+  const refreshBody = build(T, rig, MODELS[character]);
   applyFit(rig, CHARACTERS[character].fit);
   const applyAngelPose = rig.apply;
   rig.apply = state => {
@@ -55,7 +72,10 @@ export function characterBounds(rig) {
   const bounds = new T.Box3();
   const meshBounds = new T.Box3();
   rig.actor.traverseVisible(node => {
-    if (node.isMesh) {
+    if (node.isSkinnedMesh) {
+      node.computeBoundingBox();   // the posed skin's box, in the mesh's frame
+      bounds.union(meshBounds.copy(node.boundingBox).applyMatrix4(node.matrixWorld));
+    } else if (node.isMesh) {
       meshBounds.setFromBufferAttribute(node.geometry.attributes.position);
       bounds.union(meshBounds.applyMatrix4(node.matrixWorld));
     }

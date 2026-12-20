@@ -7,11 +7,13 @@ import {setLook} from './dist/texture.js';
 import {texturesFor} from './textures-node.mjs';
 import {SoftwareRenderer} from './dist/software.js';
 import {loadPosesFromDisk} from './poses.mjs';
+import {loadModelsFromDisk} from './models-node.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
 import path from 'node:path';
 const colors=['ff0000','ff5500','ffaa00','ffff00','aaff00','55ff00','00ff00','00ff55','00ffaa','00ffff','00aaff','0055ff','0000ff','5500ff','aa00ff','ff00ff','ff00aa','ff0055'];
 await loadPosesFromDisk();
+await loadModelsFromDisk();
 const args=process.argv.slice(2);
 if(args.includes('--help')||args.length===0){console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]');process.exit(0);}
 const out=args[1]||'output';

@@ -187,6 +187,25 @@ point no view reaches takes the colour of the nearest point one did. The side vi
 the side, arms held out hang down instead. The front picture is needed; a missing other view is left out. Hands are open, so the drawings paint their fingers. The look is unlit: the drawings carry their own shading. Folds and parts that move far from the capture pose
 (a raised arm's armpit, say) show stretched texture: the look is a reference for drawing, not a finished picture.
 
+## The skinned human body
+
+The **Human** character is a rigged body made in Blender rather than built from spheres and cylinders: one skin
+with bone weights, so hips, waist and shoulders bend as one surface. Aether poses it with its own joints, so every
+pose file and scene works unchanged. Each named bone (Pelvis, Spine, Chest, Neck, Head, and UpperArm, Forearm, Hand,
+Thigh, Shin, Foot on each side) takes its joint's turn from rest, after one fixed turn that lays the limb along
+Aether's segment. The body keeps its own proportions and is sized to Aether's legs (`dist/skinned.js`). Depth, pose
+and the CPU renderer all follow the posed skin.
+
+The model is not part of the repository. Export one from a rigged .blend whose bones carry those names, such as a
+MakeHuman/MPFB body (CC0), into `dist/models/`:
+
+```powershell
+blender -b --factory-startup --disable-autoexec body.blend --python tools/export-human.py -- dist/models/human "<armature>" "<body mesh>" [<more meshes>]
+```
+
+Without `dist/models/human.json` and `human.bin` the character shows in the menu as "(model missing)" and cannot be
+chosen. It has the mannequin and bare looks; the textured look is not yet available for it.
+
 ## Architecture
 
 ```text

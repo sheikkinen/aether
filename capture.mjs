@@ -8,10 +8,12 @@ import {CHARACTERS, createCharacterRig} from './dist/characters.js';
 import {newScene, placeFigure} from './dist/scene.js';
 import {captureCameras, captureFigure, setLook, VIEW_NAMES} from './dist/texture.js';
 import {loadPosesFromDisk} from './poses.mjs';
+import {loadModelsFromDisk} from './models-node.mjs';
 
 const [id, out] = process.argv.slice(2);
 if (!id || !out || !CHARACTERS[id]?.build) { console.log('Usage: node capture.mjs <character with a body> <output-directory>'); process.exit(2); }
 await loadPosesFromDisk();
+await loadModelsFromDisk();
 const figure = captureFigure(id), rig = createCharacterRig(id);
 setLook(rig, 'bare'); placeFigure(rig, figure, false);
 const cameras = captureCameras(rig);
