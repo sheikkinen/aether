@@ -1,0 +1,16 @@
+# z-image with OpenPose control: the figure drawn from Aether's pose pass (the coloured skeleton) and a prompt.
+# Same graph as depth: the Z-Image Fun ControlNet Union reads a pose skeleton as well as depth. It fixes where the
+# joints are and leaves the body's build to the prompt, where depth also fixes the silhouette.
+# Trial 2026-12-20 (Conan, Carrying, seeds 944-945): at 0.8, 1.0 and 1.3, with Aether's thin or a thickened
+# skeleton, z-image drew a frontal figure and not the pose; at 1.3 the picture breaks up. Depth held the pose.
+# Use depth for posing; this one is here to try other skeletons or a later control model.
+name: z-image · OpenPose
+graph: zimage-pose.api.json
+prompt: [[text, text]]
+seed: [[sample, seed]]
+width: [[latent, width], [control_scale, width]]
+height: [[latent, height], [control_scale, height]]
+pictures:
+  pose: {label: Pose control, fields: [[control_load, image]], source: pose}
+numbers:
+  strength: {label: Pose strength, fields: [[controlled, strength]], value: 0.8, min: 0, max: 1.5, step: 0.05}

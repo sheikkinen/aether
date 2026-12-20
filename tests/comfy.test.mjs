@@ -26,6 +26,9 @@ assert.throws(() => checkWorkflow({...zimage, seed: [['nope', 'seed']]}, zimage.
 assert.throws(() => checkWorkflow({...zimage, seed: [['sample', 'nope']]}, zimage.graph, 'bad.yaml'), /no input "nope"/);
 assert.deepEqual(drawSize([1280, 720]), [1280, 720]);
 assert.deepEqual(drawSize([1280, 720], true), [640, 368]);
+const posed = fillGraph(await read('zimage-pose.yaml'), {prompt: 'a man', seed: 3, width: 640, height: 368, pictures: {pose: 'p.png'}});
+assert.equal(posed.control_load.inputs.image, 'p.png');
+assert.equal(posed.controlled.inputs.strength, 0.8);
 console.log('Filling and checking workflows PASS');
 
 const fake = await startFakeComfy({pollsBeforeDone: 2});
