@@ -11,6 +11,8 @@ export const JOINTS = [
 export const PRESETS = {
  standing:{name:'Guardian',rootY:0.99,joints:{shoulderL:[0,0,24],shoulderR:[0,0,-24],elbowL:[-14,0,0],elbowR:[-14,0,0],wingL:[0,-10,8],wingR:[0,10,-8]}},
  reclining:{name:'Reclining',rootY:0.45,joints:{root:[-90,0,0],head:[-25,42,0],shoulderL:[0,0,80],shoulderR:[0,0,-80],elbowL:[0,0,5],elbowR:[0,0,-5],hipL:[-30,0,3],hipR:[-30,0,-3],kneeL:[58,0,0],kneeR:[58,0,0],wingL:[0,0,-8],wingR:[0,0,8]}},
+ carrying:{name:'Carrying',character:'conan',rootY:0.924,joints:{spine:[12,19,-23],neck:[42,0,0],head:[-80.2,56.7,50.9],shoulderL:[-56.6,11.2,-20.6],elbowL:[26.7,-12.5,-49.5],shoulderR:[-1.5,0.3,-24.5],elbowR:[-36.1,15.3,-44.7],hipL:[-3.3,-0.4,14.5],kneeL:[3.3,-0.3,-11.1],ankleL:[0,0,-3.4],hipR:[2.2,-0.3,-14.6],kneeR:[-2.2,-0.2,11.1],ankleR:[0,0,3.4]}},
+ fetus:{name:'Fetus',character:'yasmina',rootY:0.317,joints:{root:[-114.9,-52.2,-85.2],spine:[-13,9,-5],neck:[59,0,0],head:[-0.2,14.9,-29.8],shoulderL:[-85,-2,24],elbowL:[31,9,-49],wristL:[16,78,-35],shoulderR:[21.4,-12.3,-59.4],elbowR:[-55.2,-4.4,8.4],hipL:[-71.2,-11.4,15.8],kneeL:[70.2,-27.7,-38.7],ankleL:[21.2,-3.2,-17],hipR:[-73.7,-7,9.3],kneeR:[65.4,-25.4,-38.7],ankleR:[24.5,-3.6,-16.6]}},
  flight:{name:'Flight',rootY:1.55,joints:{root:[12,0,0],shoulderL:[0,0,95],shoulderR:[0,0,-95],elbowL:[-8,0,12],elbowR:[-8,0,-12],hipL:[8,0,8],hipR:[-8,0,-8],kneeL:[15,0,0],kneeR:[22,0,0],wingL:[-12,-15,18],wingR:[-12,15,-18]}}
 };
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -100,7 +102,7 @@ export function createRig(){
 }
 export function defaultState(preset='standing'){
  const p=PRESETS[preset]||PRESETS.standing;
- return {version:1,preset,name:p.name,rootY:p.rootY,joints:Object.fromEntries(JOINTS.map(([id])=>[id,p.joints[id]?.slice()||[0,0,0]])),halo:true,floor:true,skeleton:false,resolution:[1280,720],camera:{position:[3.8,2.5,4.2],target:[0,1,0],fov:42,projection:'perspective',orthoScale:3.6}};
+ return {version:1,preset,name:p.name,...(p.character?{character:p.character}:{}),rootY:p.rootY,joints:Object.fromEntries(JOINTS.map(([id])=>[id,p.joints[id]?.slice()||[0,0,0]])),halo:true,floor:true,skeleton:false,resolution:[1280,720],camera:{position:[3.8,2.5,4.2],target:[0,1,0],fov:42,projection:'perspective',orthoScale:3.6}};
 }
 export const POSE_KEYS=['nose','neck','shoulderR','elbowR','wristR','shoulderL','elbowL','wristL','hipR','kneeR','ankleR','hipL','kneeL','ankleL','eyeR','eyeL','earR','earL'];
 export const POSE_EDGES=[[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[6,7],[1,8],[8,9],[9,10],[1,11],[11,12],[12,13],[0,14],[14,16],[0,15],[15,17]];
