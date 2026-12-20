@@ -1,3 +1,4 @@
+import {CHEST_HEIGHT} from '../bend.js';
 // Yasmine: a tall, slender woman.
 // The definition below is everything Aether knows about the character: the UI names, the size, the picture klein
 // copies the likeness from, and the words every drawing of it begins with. The body's shapes follow.
@@ -23,7 +24,7 @@ export const CHARACTER = {
 function addSidedParts(joints, addBlob, addLimb) {
   for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {
     joints['shoulder' + side].position.x = 0.172 * sign;
-    joints['shoulder' + side].position.y = 0.395;
+    joints['shoulder' + side].position.y = 0.395 - CHEST_HEIGHT;   // on the chest joint, 0.395 above the spine joint
     joints['hip' + side].position.x = 0.096 * sign;
     addLimb(joints['shoulder' + side], 0.285, 0.05, 0.038);
     addLimb(joints['elbow' + side], 0.25, 0.04, 0.027);
@@ -51,7 +52,7 @@ function addTrunkAndHead(THREE, joints, skin, addBlob) {
   joints.spine.add(torso);
   addBlob(joints.spine, [0, 0.395, -0.005], [0.182, 0.05, 0.07]);    // shoulder line
   addBlob(joints.spine, [0, 0.445, -0.012], [0.115, 0.05, 0.06]);    // slope from neck to shoulders
-  joints.neck.position.y = 0.47;   // a shorter neck than the Angel's, as the bare portraits drew her
+  joints.neck.position.y = 0.47 - CHEST_HEIGHT;   // a shorter neck than the Angel's, as the bare portraits drew her
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.055, 0.13, 18), skin);
   neck.position.y = 0.045;
   joints.neck.add(neck);

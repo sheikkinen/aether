@@ -27,4 +27,4 @@ for(const key of Object.keys(PRESETS)){
  }
  console.log(key,'PASS',b.min.toArray().map(n=>n.toFixed(2)),b.max.toArray().map(n=>n.toFixed(2)));
 }
-const state=defaultState();rig.apply(state);const old=w('wingL');state.joints.spine=[15,25,10];rig.apply(state);assert.ok(w('wingL').distanceTo(old)>.05);assert.equal(rig.joints.wingL.parent,rig.joints.spine);console.log('Wing inheritance and YAML round trip PASS');
+const state=defaultState();rig.apply(state);const old=w('wingL');state.joints.spine=[15,25,10];rig.apply(state);assert.ok(w('wingL').distanceTo(old)>.05);assert.equal(rig.joints.wingL.parent,rig.joints.chest);console.log('Wing inheritance and YAML round trip PASS');

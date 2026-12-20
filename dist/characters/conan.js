@@ -1,3 +1,4 @@
+import {CHEST_HEIGHT} from '../bend.js';
 // Conan: a massive barbarian with long black hair, a brown tunic and a sword.
 // The definition below is everything Aether knows about the character: the UI names, the size, the picture klein
 // copies the likeness from, and the words every drawing of it begins with. The body's shapes follow.
@@ -32,7 +33,7 @@ const HEM_SHARE = 0.42;                            // how far down the thigh the
 function addSidedParts(joints, addBlob, addLimb) {
   for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {
     joints['shoulder' + side].position.x = 0.205 * sign;
-    joints['shoulder' + side].position.y = 0.385;
+    joints['shoulder' + side].position.y = 0.385 - CHEST_HEIGHT;   // on the chest joint, 0.385 above the spine joint
     joints['hip' + side].position.x = 0.11 * sign;
     addLimb(joints['shoulder' + side], 0.285, 0.088, 0.068);
     addBlob(joints['shoulder' + side], [0.012 * sign, -0.035, 0], [0.092, 0.098, 0.092]);  // deltoid

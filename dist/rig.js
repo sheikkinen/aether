@@ -1,12 +1,14 @@
 import * as T from './vendor/three.module.js';
+import {bendSpine, CHEST_HEIGHT} from './bend.js';
+export {CHEST_HEIGHT};
 export const rad = n => T.MathUtils.degToRad(n);
 export const JOINTS = [
- ['root','Root',null,0],['spine','Spine','root',1],['neck','Neck','spine',2],['head','Head','neck',3],
- ['shoulderL','Left shoulder','spine',2],['elbowL','Left elbow','shoulderL',3],['wristL','Left wrist','elbowL',4],
- ['shoulderR','Right shoulder','spine',2],['elbowR','Right elbow','shoulderR',3],['wristR','Right wrist','elbowR',4],
+ ['root','Root',null,0],['spine','Spine','root',1],['chest','Chest','spine',2],['neck','Neck','chest',3],['head','Head','neck',4],
+ ['shoulderL','Left shoulder','chest',3],['elbowL','Left elbow','shoulderL',4],['wristL','Left wrist','elbowL',5],
+ ['shoulderR','Right shoulder','chest',3],['elbowR','Right elbow','shoulderR',4],['wristR','Right wrist','elbowR',5],
  ['hipL','Left hip','root',1],['kneeL','Left knee','hipL',2],['ankleL','Left ankle','kneeL',3],
  ['hipR','Right hip','root',1],['kneeR','Right knee','hipR',2],['ankleR','Right ankle','kneeR',3],
- ['wingL','Left wing','spine',2],['wingR','Right wing','spine',2]
+ ['wingL','Left wing','chest',3],['wingR','Right wing','chest',3]
 ];
 // The poses, one file each in poses/ (poses/index.yaml lists them in menu order); loadPoses fills this before use.
 export const PRESETS = {};
@@ -36,7 +38,9 @@ export function createRig(){
  ell(spine,cloth,0,.22,0,.225,.255,.145);ell(spine,steel,0,.275,.035,.23,.22,.15);
  ell(spine,edge,0,.23,.167,.016,.105,.016);ell(spine,edge,0,.30,.15,.105,.012,.02);
  for(let i=0;i<3;i++){ell(spine,steel,0,.025+i*.06,.047,.18+i*.012,.065,.115);ell(spine,edge,0,.025+i*.06,.15,.16,.008,.009);}
- let neck=j('neck',spine,0,.49,0);link(neck,[0,0,0],[0,.105,0],.073,.066,cloth);
+ // The chest joint (brief 948) carries the neck, shoulders and wings; the parts on the spine bend toward it (bend.js).
+ let chest=j('chest',spine,0,CHEST_HEIGHT,0);
+ let neck=j('neck',chest,0,.49-CHEST_HEIGHT,0);link(neck,[0,0,0],[0,.105,0],.073,.066,cloth);
  ell(neck,steel,0,.012,0,.10,.045,.095);
  let head=j('head',neck,0,.105,0);
  ell(head,face,0,.092,0,.105,.139,.11);ell(head,face,0,.060,.065,.073,.082,.065);
@@ -48,7 +52,7 @@ export function createRig(){
  for(const [a,len] of [[.13,2.77],[3.23,2.68]]){const r=mesh(halo,new T.TorusGeometry(.164,.011,10,64,len),edge,0,.19,-.04);r.rotation.z=a;}
  for(const s of [-1,1]){
  const side=s===1?'L':'R';
- const shoulder=j('shoulder'+side,spine,.218*s,.395,0);
+ const shoulder=j('shoulder'+side,chest,.218*s,.395-CHEST_HEIGHT,0);
  ell(shoulder,cloth,0,-.05,0,.085,.14,.08);ell(shoulder,steel,.025*s,-.035,0,.115,.098,.105);ell(shoulder,edge,.035*s,-.09,.005,.089,.018,.088);
  link(shoulder,[0,-.045,0],[0,-.285,0],.072,.061,steel);
  const elbow=j('elbow'+side,shoulder,0,-.285,0);
@@ -64,7 +68,7 @@ export function createRig(){
  link(knee,[0,-.045,0],[0,-.41,0],.075,.047,cloth);ell(knee,steel,0,-.20,.029,.064,.18,.057);
  const ankle=j('ankle'+side,knee,0,-.41,0);
  ell(ankle,dark,0,0,0,.054,.06,.055);ell(ankle,steel,0,-.055,.064,.066,.059,.125);ell(ankle,edge,0,-.044,.15,.057,.015,.025);
- const wing=j('wing'+side,spine,.14*s,.32,-.13);
+ const wing=j('wing'+side,chest,.14*s,.32-CHEST_HEIGHT,-.13);
  // Paired sculptural wing geometry, feather rows follow a common scapular origin.
  const f=(a,b,w,th,m)=>{const start=V(...a),end=V(...b),d=end.clone().sub(start);const o=ell(wing,m,0,0,0,w,d.length()/2,th,featherGeo);o.position.copy(start).lerp(end,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o;};
  f([0,0,0],[s*.52,.24,-.12],.15,.095,feather2);
@@ -86,6 +90,7 @@ export function createRig(){
  const markerMat=new T.MeshBasicMaterial({color:0xe9b86f,depthTest:false});const markerNodes={};
  for(const [id] of JOINTS){markerNodes[id]=ell(markers,markerMat,0,0,0,.025,.025,.025);markerNodes[id].renderOrder=10}
  function refresh(){
+  bendSpine(spine,chest);
   actor.updateMatrixWorld(true);
   const wp=(id)=>joints[id].getWorldPosition(V());
   const mid=(a,b)=>a.clone().lerp(b,.5);

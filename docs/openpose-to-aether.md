@@ -93,13 +93,22 @@ mocap.cs.cmu.edu and the cgspeed BVH release notes.
 
 ## 3. New floor poses (same brief)
 
-Kneeling, On all fours and Jack-o were added to `dist/poses/`. Jack-o was redone on the operator's word ("jack-o
-challenge looks wrong") as the Jack-O challenge crouch: chin on the floor with the face forward, arms forward beside
-the head, knees 74 cm apart, and the hips the highest point. Their angles were iterated with
-`tools/pose-contacts.mjs`, which gives the lowest point of each body part per character, and checked with
-`tools/pose-views.mjs`, which renders front, side and three-quarter views on a floor. Each pose fits its own
-character. The others land within about 3 cm, because the characters share one root height but have different limb
-thickness. Two limits stay:
+Kneeling, On all fours and Jack-o were added to `dist/poses/`. Jack-o was redone twice on the operator's word ("jack-o
+challenge looks wrong", then a reference picture). It is now the Jack-O challenge crouch as in that picture: feet on
+the floor behind, legs nearly straight, hips the highest point, the back curved down through the new `chest` joint
+to the chest and chin on the floor, arms flat forward. Its hip height is 0.64 of the leg length (the reference's is
+about 0.67). With the chest on the floor, the length of the lower trunk caps the hip height. Their angles were iterated
+with `tools/pose-contacts.mjs`, which gives the lowest point of each body part per character, and checked with
+`tools/pose-views.mjs`, which renders front, side and three-quarter views on a floor. Each pose fits its own character;
+the others land within about 3 cm, because the characters share one root height but have different limb thickness.
+
+**The chest joint** (`dist/bend.js`): a joint 0.2 m above the spine joint. The neck, shoulders and wings hang from it.
+Every body part on the spine bends toward it, blended smoothly across the waist (±0.12 m), so the trunk curves without
+a gap. At zero chest rotation nothing moves. All 147 renders of the poses that did not change (five older poses plus
+kneeling and on all fours; three characters; mannequin and bare looks) are byte for byte as before. Old scene and pose
+files read the chest as 0.
+
+Two limits stay:
 - The Angel's robe passes into the floor in all three poses.
 - Conan's scabbard, which hangs from the pelvis, goes 31 cm into the floor when he kneels. His bare and textured looks
   hide it.
