@@ -1,7 +1,8 @@
 import * as T from './dist/vendor/three.module.js';
 import {load,dump} from './dist/vendor/js-yaml.mjs';
-import {defaultState, JOINTS, PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
-import {characterBounds, characterFor, createCharacterRig} from './dist/characters.js';
+import {PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
+import {createCharacterRig} from './dist/characters.js';
+import {newScene, placeFigure, readScene, sceneBounds} from './dist/scene.js';
 import {SoftwareRenderer} from './dist/software.js';
 import {loadPosesFromDisk} from './poses.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -13,17 +14,13 @@ const args=process.argv.slice(2);
 if(args.includes('--help')||args.length===0){console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]');process.exit(0);}
 const out=args[1]||'output';
 const input=args[0];
-const state=Object.hasOwn(PRESETS,input)?defaultState(input):load(await readFile(input,'utf8'));
+const state=Object.hasOwn(PRESETS,input)?newScene(input):readScene(load(await readFile(input,'utf8')),size=>size.every(n=>Number.isInteger(n)&&n>=64&&n<=4096));
 function ensure(ok,message){if(!ok)throw new Error(message);}
 const vec=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite);
-ensure(state?.version===1,'Expected scene YAML version 1');
-ensure(Number.isFinite(state.rootY)&&state.rootY>=0&&state.rootY<=3,'Invalid root height');
-for(const [id] of JOINTS)ensure(vec(state.joints?.[id],3),'Invalid joint '+id);
-ensure(vec(state.resolution,2)&&state.resolution.every(n=>Number.isInteger(n)&&n>=64&&n<=4096),'Invalid resolution (64–4096)');
 const [w,h]=state.resolution;
-const rig=createCharacterRig(characterFor(state));rig.apply(state);
-const scene=new T.Scene();scene.add(rig.actor);
-const bbox=characterBounds(rig),center=bbox.getCenter(new T.Vector3()),size=bbox.getSize(new T.Vector3());
+const rigs=state.figures.map(figure=>{const rig=createCharacterRig(figure.character);placeFigure(rig,figure,state.halo);return rig;});
+const scene=new T.Scene();for(const rig of rigs)scene.add(rig.actor);
+const bbox=sceneBounds(rigs),center=bbox.getCenter(new T.Vector3()),size=bbox.getSize(new T.Vector3());
 if(Object.hasOwn(PRESETS,input)){
  const d=Math.max(size.x/(w/h),size.y,size.z)*1.45;
  state.camera.position=center.clone().add(new T.Vector3(d*.72,d*.42,d*.82)).toArray();
@@ -49,11 +46,11 @@ let low=Infinity,high=-Infinity;for(let x of [bbox.min.x,bbox.max.x])for(let y o
 scene.overrideMaterial={uniforms:{low:{value:Math.max(.01,low-.05)},high:{value:Math.max(low+.1,high+.1)}}};
 renderer.setClearColor(0);renderer.render(scene,camera);await writeFile(path.join(out,'aether-depth.png'),png(image.data));
 const data=new Uint8ClampedArray(w*h*4);for(let i=3;i<data.length;i+=4)data[i]=255;
-const pts=posePoints(rig).map(p=>{const q=p.project(camera);return [(q.x+1)*w/2,(1-q.y)*h/2,q.z]});
 function dot(x,y,r,hex){const val=parseInt(hex,16);for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(h-1,Math.ceil(y+r));j++)for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(w-1,Math.ceil(x+r));i++){if((i-x)**2+(j-y)**2>r*r)continue;const at=(j*w+i)*4;data[at]=val>>16;data[at+1]=(val>>8)&255;data[at+2]=val&255;}}
 const radius=Math.max(1.5,Math.min(w,h)*.0045);
+for(const rig of rigs){const pts=posePoints(rig).map(p=>{const q=p.project(camera);return [(q.x+1)*w/2,(1-q.y)*h/2,q.z]});
 POSE_EDGES.forEach(([a,b],i)=>{const [x,y,z]=pts[a],[xx,yy,zz]=pts[b];if(Math.abs(z)>1||Math.abs(zz)>1)return;const steps=Math.min(10000,Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y))));for(let j=0;j<=steps;j++){const t=j/steps;dot(x+(xx-x)*t,y+(yy-y)*t,radius,colors[i]);}});
-pts.forEach(([x,y,z],i)=>{if(Math.abs(z)<=1)dot(x,y,Math.max(2,Math.min(w,h)*.006),colors[i]);});
+pts.forEach(([x,y,z],i)=>{if(Math.abs(z)<=1)dot(x,y,Math.max(2,Math.min(w,h)*.006),colors[i]);});}
 await writeFile(path.join(out,'aether-pose.png'),png(data));
 await writeFile(path.join(out,'scene.yaml'),dump(state));
 console.log(JSON.stringify({output:path.resolve(out),resolution:[w,h],passes:['rgb','depth','pose'],renderer:'cpu'},null,2));

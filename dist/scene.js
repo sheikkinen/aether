@@ -1,0 +1,120 @@
+// The scene, version 2: up to four figures placed in x, y, z, one of them edited at a time (`active`), with the
+// camera, output size and pictures. A version 1 file (one figure: character, rootY and joints at the top) reads as
+// one figure at x = 0, z = 0.
+import * as T from './vendor/three.module.js';
+import {defaultState, JOINTS, PRESETS} from './rig.js';
+import {CHARACTERS, characterBounds, characterFor} from './characters.js';
+
+export const MAX_FIGURES = 4;
+export const REACH = 5;           // metres from the centre a figure may stand, on x and z
+export const MAX_HEIGHT = 3;      // the root's height above the floor, as version 1's rootY
+
+/** A figure in the pose `key` (a pose file's id), as `character` (else the pose's own or the Angel), standing at x, z. */
+export function poseFigure(key, character, [x, z] = [0, 0]) {
+  const pose = defaultState(key);
+  return {character: character ?? pose.character ?? 'angel', preset: pose.preset, name: pose.name,
+    ...(pose.description ? {description: pose.description} : {}), position: [x, pose.rootY, z], joints: pose.joints};
+}
+
+/** A new scene holding one figure in the pose `key`. */
+export function newScene(key = 'standing', character) {
+  const {version, preset, name, character: own, description, rootY, joints, ...rest} = defaultState(key);
+  return {version: 2, figures: [poseFigure(key, character ?? own)], active: 0, ...rest};
+}
+
+/** The figure being edited. */
+export const activeFigure = scene => scene.figures[scene.active];
+
+/** Place a character rig where its figure stands and pose it. */
+export function placeFigure(rig, figure, halo) {
+  rig.actor.position.set(figure.position[0], 0, figure.position[2]);
+  rig.apply({rootY: figure.position[1], joints: figure.joints, halo});
+}
+
+/** The box around every figure's rig. */
+export function sceneBounds(rigs) {
+  const box = new T.Box3();
+  for (const rig of rigs) box.union(characterBounds(rig));
+  return box;
+}
+
+const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+function demand(ok, message) { if (!ok) throw Error(message); }
+
+function readJoints(joints, who) {
+  demand(joints && typeof joints === 'object', `${who}: missing joints`);
+  return Object.fromEntries(JOINTS.map(([id]) => {
+    const angles = joints[id] ?? [0, 0, 0];
+    demand(Array.isArray(angles) && angles.length === 3 && angles.every(angle => number(angle, -180, 180)), `${who}: invalid rotation for ${id}`);
+    return [id, angles.slice()];
+  }));
+}
+
+function readFigure(raw, index) {
+  const who = `Figure ${index + 1}`;
+  demand(raw && typeof raw === 'object', `${who}: not a figure`);
+  const position = raw.position;
+  demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
+    && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
+  return {character: characterFor(raw), preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
+    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), position: position.slice(), joints: readJoints(raw.joints, who)};
+}
+
+/** The figures of a version 1 or 2 scene object, unchecked shape aside. */
+function rawFigures(raw) {
+  if (raw.version === 2) return raw.figures;
+  demand(number(raw.rootY, 0, MAX_HEIGHT), `rootY must be 0–${MAX_HEIGHT}`);
+  return [{...raw, position: [0, raw.rootY, 0]}];
+}
+
+/** Check a parsed scene (version 1 or 2) and return it as version 2; `resolutionOk([w, h])` judges the output size. */
+export function readScene(raw, resolutionOk) {
+  demand(raw && (raw.version === 1 || raw.version === 2), 'Expected scene version: 1 or 2');
+  const list = rawFigures(raw);
+  demand(Array.isArray(list) && list.length >= 1 && list.length <= MAX_FIGURES, `A scene holds 1 to ${MAX_FIGURES} figures`);
+  const figures = list.map(readFigure);
+  const active = raw.version === 2 ? raw.active : 0;
+  demand(Number.isInteger(active) && active >= 0 && active < figures.length, 'active must name one of the figures');
+  const scene = {version: 2, figures, active};
+  for (const key of ['halo', 'floor', 'skeleton']) { demand(typeof raw[key] === 'boolean', 'Expected boolean for ' + key); scene[key] = raw[key]; }
+  demand(Array.isArray(raw.resolution) && raw.resolution.length === 2 && resolutionOk(raw.resolution.map(Number)), 'Unsupported output dimensions');
+  scene.resolution = raw.resolution.map(Number);
+  const camera = raw.camera;
+  demand(camera && ['perspective', 'orthographic'].includes(camera.projection) && number(camera.fov, 15, 95) && number(camera.orthoScale, .6, 12), 'Invalid camera settings');
+  for (const key of ['position', 'target']) demand(Array.isArray(camera[key]) && camera[key].length === 3 && camera[key].every(value => number(value, -30, 30)), 'Invalid camera ' + key);
+  demand(new T.Vector3(...camera.position).distanceTo(new T.Vector3(...camera.target)) >= .1, 'Camera and target overlap');
+  scene.camera = {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov, orthoScale: camera.orthoScale, projection: camera.projection};
+  if (raw.overlay !== undefined) {
+    const overlay = raw.overlay;
+    demand(overlay && typeof overlay.file === 'string' && number(overlay.opacity, 0, 1) && typeof overlay.shown === 'boolean', 'overlay needs file, opacity 0–1 and shown');
+    scene.overlay = {file: overlay.file.slice(0, 200), opacity: overlay.opacity, shown: overlay.shown};
+  }
+  if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
+  return scene;
+}
+
+/** The figures of any scene object, version 1 included, without checking it. */
+export const sceneFigures = scene => scene.version === 2 ? scene.figures : [{character: characterFor(scene), description: scene.description}];
+
+function figureWords(figure, {character, pose}, named) {
+  const own = CHARACTERS[figure.character], said = [character ? own.prompt : '', pose ? figure.description : ''].filter(Boolean);
+  return said.length && named ? [own.name + ':', ...said].join(' ') : said.join(' ');   // a figure with nothing to say adds nothing
+}
+
+/** The first step's prompt: one figure gives its words, the action, then its pose; several give each figure's words
+ * and pose, led by its name, then the action. */
+export function firstStepPrompt(scene, action, words) {
+  const figures = sceneFigures(scene);
+  if (figures.length === 1) {
+    const [figure] = figures;
+    return [words.character ? CHARACTERS[figure.character].prompt : '', action, words.pose ? figure.description : ''].filter(Boolean).join(' ');
+  }
+  return [...figures.map(figure => figureWords(figure, words, true)), action].filter(Boolean).join(' ');
+}
+
+/** A later step's own prompt followed by the pose of each figure (named when there are several). */
+export function laterStepPrompt(scene, prompt, {pose}) {
+  const figures = sceneFigures(scene);
+  if (!pose) return prompt;
+  return [prompt, ...figures.map(figure => figureWords(figure, {character: false, pose}, figures.length > 1))].filter(Boolean).join(' ');
+}

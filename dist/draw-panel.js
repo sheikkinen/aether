@@ -4,6 +4,7 @@ import {ComfyClient} from './comfy.js';
 import {drawSize, drawSteps, readWorkflow} from './workflows.js';
 import {zipStore} from './zip.js';
 import {CHARACTERS} from './characters.js';
+import {activeFigure, firstStepPrompt, laterStepPrompt} from './scene.js';
 
 const SOURCES = {depth: 'Depth pass', pose: 'Pose pass', rgb: 'RGB pass', previous: 'Step before', character: 'Character reference', background: 'Background picture', overlay: 'Overlay picture', file: 'A file…'};
 const $ = id => document.getElementById(id);
@@ -77,9 +78,9 @@ export function setupDrawPanel(editor) {
     input.click();
   }
 
-  /** The character's reference: one the operator picked this session, else the picture its definition names. */
+  /** The edited figure's reference: one the operator picked this session, else the picture its character names. */
   async function reference() {
-    const id = editor.state().character, path = CHARACTERS[id].reference;
+    const id = activeFigure(editor.state()).character, path = CHARACTERS[id].reference;
     if (panel.references[id]) return panel.references[id];
     if (!path) throw Error(`${CHARACTERS[id].name} has no reference picture: use "Reference…"`);
     const answer = await fetch(path);
@@ -87,22 +88,20 @@ export function setupDrawPanel(editor) {
     return answer.blob();
   }
 
-  /** The prompt of the first step: the character's own words first when that is ticked. */
+  /** The prompt of the first step: each figure's words and pose, as ticked, with the action (scene.js). */
   function firstPrompt() {
-    const action = $('drawPrompt').value.trim(), base = CHARACTERS[editor.state().character].prompt;
-    return withPose($('drawCharacterPrompt').checked && base ? `${base} ${action}`.trim() : action);
+    return firstStepPrompt(editor.state(), $('drawPrompt').value.trim(), {character: $('drawCharacterPrompt').checked, pose: $('drawPosePrompt').checked});
   }
 
-  /** A step's prompt with the pose's prose description after it, when that is ticked and the pose has one. */
+  /** A later step's own prompt with every figure's pose after it, when that is ticked. */
   function withPose(prompt) {
-    const words = editor.state().description;
-    return $('drawPosePrompt').checked && words ? `${prompt} ${words}`.trim() : prompt;
+    return laterStepPrompt(editor.state(), prompt, {pose: $('drawPosePrompt').checked});
   }
 
   function showCharacterPrompt() {
-    const character = CHARACTERS[editor.state().character];
-    $('drawCharacterNote').textContent = `${character.name}: ${character.prompt || '(no words)'}`;
-    $('drawPoseNote').textContent = `Pose: ${editor.state().description || '(no description)'}`;
+    const figures = editor.state().figures;
+    $('drawCharacterNote').textContent = figures.map(figure => `${CHARACTERS[figure.character].name}: ${CHARACTERS[figure.character].prompt || '(no words)'}`).join(' · ');
+    $('drawPoseNote').textContent = 'Pose: ' + figures.map(figure => figure.description || '(no description)').join(' · ');
   }
 
   async function picture(source, slot, {index}, size) {
@@ -194,6 +193,7 @@ export function setupDrawPanel(editor) {
 
   $('drawFirst').onchange = () => { showSlots(); const first = steps()[0]; if (first) $('drawCharacterPrompt').checked = first.workflow.character_prompt !== false; };
   for (const id of ['character', 'preset']) $(id).addEventListener('change', showCharacterPrompt);
+  for (const id of ['figureList', 'figureAdd', 'figureRemove']) $(id).addEventListener('click', showCharacterPrompt);
   showCharacterPrompt();
   $('drawThen').onchange = showSlots;
   $('drawGo').onclick = run;
@@ -204,7 +204,7 @@ export function setupDrawPanel(editor) {
   };
   $('drawReference').onclick = () => {
     const input = Object.assign(document.createElement('input'), {type: 'file', accept: 'image/*'});
-    input.onchange = () => { const character = editor.state().character; if (input.files[0]) { panel.references[character] = input.files[0]; say(`Reference for ${character}: ${input.files[0].name}`); } };
+    input.onchange = () => { const character = activeFigure(editor.state()).character; if (input.files[0]) { panel.references[character] = input.files[0]; say(`Reference for ${character}: ${input.files[0].name}`); } };
     input.click();
   };
   loadWorkflows().catch(error => say(error.message, true));

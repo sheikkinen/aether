@@ -7,14 +7,15 @@ import {fileURLToPath} from 'node:url';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
 import {ComfyClient} from './dist/comfy.js';
 import {drawSize, drawSteps, readWorkflow} from './dist/workflows.js';
-import {CHARACTERS, characterFor} from './dist/characters.js';
+import {CHARACTERS} from './dist/characters.js';
+import {activeFigure, firstStepPrompt, laterStepPrompt} from './dist/scene.js';
 
 const USAGE = `Usage: node draw.mjs <scene.yaml|preset> <output-directory> --prompt "<text>" [--workflow zimage-depth.yaml]
   [--then klein-edit.yaml] [--then-prompt "<text>"] [--seeds 2] [--first-seed 1] [--quick]
   [--reference <picture>] [--no-character-prompt] [--no-pose-prompt] [--background <picture>] [--overlay <picture>] [--comfy http://127.0.0.1:8199]
 Workflows are read from dist/workflows/ unless a path is given. ComfyUI must already be running.
-The reference defaults to the one the scene's character names; the prompt begins with the character's own words,
-and every step's prompt ends with the pose's description when the scene has one.`;
+The reference defaults to the one the edited figure's character names; the prompt carries each figure's own words
+and pose description (led by the character's name when there are several).`;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const {values: options, positionals} = parseArgs({allowPositionals: true, options: {
   prompt: {type: 'string'}, workflow: {type: 'string', default: 'zimage-depth.yaml'}, then: {type: 'string'}, 'then-prompt': {type: 'string'},
@@ -37,7 +38,7 @@ const rendered = spawnSync(process.execPath, [path.join(here, 'render.mjs'), sce
 if (rendered.status !== 0) { console.error(rendered.stderr || rendered.stdout); process.exit(1); }
 const scene = load(await readFile(path.join(passes, 'scene.yaml'), 'utf8'));
 const size = drawSize(scene.resolution, options.quick);
-const character = CHARACTERS[characterFor(scene)];
+const character = CHARACTERS[activeFigure(scene).character];   // the reference is the edited figure's
 const ownReference = character.reference ? path.join(here, 'dist', character.reference) : undefined;
 const files = {depth: path.join(passes, 'aether-depth.png'), pose: path.join(passes, 'aether-pose.png'), rgb: path.join(passes, 'aether-rgb.png'),
   character: options.reference || ownReference, background: options.background, overlay: options.overlay};
@@ -46,9 +47,8 @@ const picture = async source => {
   return new Blob([await readFile(files[source])], {type: 'image/png'});
 };
 const steps = [{workflow: await workflowFile(options.workflow)}];
-const withPose = words => options['pose-prompt'] && scene.description ? `${words} ${scene.description}` : words;
-const prompt = withPose(options['character-prompt'] && steps[0].workflow.character_prompt !== false && character.prompt ? `${character.prompt} ${options.prompt}` : options.prompt);
-if (options.then) steps.push({workflow: await workflowFile(options.then), prompt: options['then-prompt'] && withPose(options['then-prompt'])});
+const prompt = firstStepPrompt(scene, options.prompt, {character: options['character-prompt'] && steps[0].workflow.character_prompt !== false, pose: options['pose-prompt']});
+if (options.then) steps.push({workflow: await workflowFile(options.then), prompt: options['then-prompt'] && laterStepPrompt(scene, options['then-prompt'], {pose: options['pose-prompt']})});
 const client = new ComfyClient(options.comfy);
 const results = await drawSteps(client, steps, {
   prompt, seeds: options.quick ? 1 : Number(options.seeds), firstSeed: Number(options['first-seed']), size, picture,

@@ -153,6 +153,11 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   copies the likeness from (`references/<id>.png`, beside `index.html`, not part of the repository; *Reference…*
   replaces it for the session), the base prompt every drawing of the character begins with (untick *Begin with the
   character's prompt* to leave it out; place workflows leave it out), and the body's shapes.
+- **Figures:** a scene holds up to four (*Add figure*, *Remove*; scene YAML version 2, `figures` and `active`;
+  version 1 files open as one figure). Click a figure in the list to edit it: the joints, X/Y/Z position (metres),
+  character and pose menus act on that one alone, the others stay as they are. Every pass shows all figures, the
+  pose pass one skeleton each. Draw's prompt names each figure with its words and pose; klein's reference is the
+  edited figure's.
 - **Poses** are one YAML file each in `dist/poses/` (listed in menu order in `dist/poses/index.yaml`): name, menu
   label, optional character, joint rotations and a `description` in prose. Draw adds the description to the end of
   every step's prompt ("Describe the pose"; `--no-pose-prompt` on the command line), which tells klein what the
