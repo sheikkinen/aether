@@ -52,9 +52,11 @@ function addTrunkAndHead(THREE, joints, skin, addBlob) {
   addBlob(joints.spine, [0, 0.14, 0.035], [0.19, 0.12, 0.125]);      // stomach, waist to ribcage
   addBlob(joints.spine, [0, 0.25, 0], [0.255, 0.21, 0.15]);          // ribcage
   addBlob(joints.spine, [0, 0.415, -0.02], [0.22, 0.085, 0.105]);    // trapezius, neck to shoulders, sloping down
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.118, 0.12, 18), skin);
-  neck.position.y = 0.05;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.125, 0.22, 24), skin);   // tapers into the jaw, its foot sunk in the torso
+  neck.position.set(0, 0.005, -0.022);
   joints.neck.add(neck);
+  addBlob(joints.neck, [0, 0.112, -0.022], [0.088, 0.045, 0.088]);   // rounds the neck's top edge under the skull
+  addBlob(joints.spine, [0, 0.47, -0.015], [0.15, 0.09, 0.105]);   // the bull neck's base, climbing the neck and sloping out to the shoulders
   addBlob(joints.head, [0, 0.1, 0.005], [0.1, 0.125, 0.11]);         // skull
   addBlob(joints.head, [0, 0.05, 0.03], [0.088, 0.08, 0.085]);       // heavy jaw
   addBlob(joints.head, [0, 0.09, 0.104], [0.014, 0.024, 0.018]);     // nose
