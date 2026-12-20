@@ -14,7 +14,7 @@ for (const side of ['L', 'R']) {
 }
 const STRAIGHT_ON = {Hand: 'Forearm'};   // a hand goes on straight from its forearm
 
-/** An unlit material wearing a baked skin ({width, height, data}, RGBA rows from the top) in the body's UV map, with
+/** A lit (Lambert) material wearing a baked skin ({width, height, data}, RGBA rows from the top) in the body's UV map, with
  * the CPU renderer's lookup of it. */
 export function bakedMaterial(T, skin) {
   const {width: w, height: h, data} = skin, rows = new Uint8Array(data.length);
