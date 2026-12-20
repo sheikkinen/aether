@@ -5,21 +5,23 @@ name: Jack-o
 label: Jack-o · Yasmine
 character: yasmina
 description: >-
-  She lies with her chest and face down on the ground, both arms stretched straight forward flat along the ground
-  beyond her head, her back deeply arched so her hips are raised high, knees bent wide apart on the ground and
-  the shins and feet flat behind her.
-rootY: 0.3735
+  The Jack-O crouch: she lies with her chest pressed flat on the ground and her chin resting on it, face looking
+  forward, both arms stretched forward along the ground on either side of her head, her back deeply arched so her
+  hips are the highest point, legs spread wide with the knees bent and apart on the ground and the feet far apart
+  behind her.
+rootY: 0.2715
 joints:
-  root: [168, 0, 0]
-  spine: [-61, 0, 0]
-  head: [-37, 0, 0]
-  shoulderL: [178, 0, -15]
-  shoulderR: [178, 0, 15]
-  elbowL: [-8, 0, 0]
-  elbowR: [-8, 0, 0]
-  hipL: [-144, 0, 22]
-  hipR: [-144, 0, -22]
-  kneeL: [62, 0, 0]
-  kneeR: [62, 0, 0]
-  ankleL: [58.5, 0, 0]
-  ankleR: [58.5, 0, 0]
+  root: [160, 0, 0]
+  spine: [-65, 0, 0]
+  neck: [15, 0, 0]
+  head: [-75, 0, 0]
+  shoulderL: [180, 0, 0]
+  shoulderR: [180, 0, 0]
+  elbowL: [6.5, 0, 0]
+  elbowR: [6.5, 0, 0]
+  hipL: [-136, -16, 55]
+  hipR: [-136, 16, -55]
+  kneeL: [56, 0, 0]
+  kneeR: [56, 0, 0]
+  ankleL: [55, 0, 0]
+  ankleR: [55, 0, 0]

@@ -93,7 +93,9 @@ mocap.cs.cmu.edu and the cgspeed BVH release notes.
 
 ## 3. New floor poses (same brief)
 
-Kneeling, On all fours and Jack-o were added to `dist/poses/`. Their angles were iterated with
+Kneeling, On all fours and Jack-o were added to `dist/poses/`. Jack-o was redone on the operator's word ("jack-o
+challenge looks wrong") as the Jack-O challenge crouch: chin on the floor with the face forward, arms forward beside
+the head, knees 74 cm apart, and the hips the highest point. Their angles were iterated with
 `tools/pose-contacts.mjs`, which gives the lowest point of each body part per character, and checked with
 `tools/pose-views.mjs`, which renders front, side and three-quarter views on a floor. Each pose fits its own
 character. The others land within about 3 cm, because the characters share one root height but have different limb
