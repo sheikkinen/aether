@@ -28,13 +28,12 @@ const MIN_FACING = 0.08;     // a view seeing a surface more edge-on than this i
 const HIDDEN_BY = 0.015;     // metres behind the nearest surface at which a point counts as hidden
 const MARGIN = 3;            // depth-buffer pixels a nearer surface hides around its outline (a drawn edge is not exact)
 const FACE_FRONT = 0.6;      // a head point this far forward (0 back of the head, 1 the nose tip) and facing forward by at least
-const FACE_FACING = 0.3;     // this much takes one drawing only (the close-up, else the front): drawings place a face each a little
+const FACE_FACING = 0.3;  // this much takes one drawing only (the close-up, else the front): drawings place a face each a little
                              // differently, and two blended show two faces; the cheek behind the eyes is left to the side close-ups
 const LOW_HEAD = 0.35;       // below this share of the head's height (jaw, earlobes) dark hair in a drawing is not taken
 const HEAD_WEIGHT = 0.5;     // a point counts as the head when the head bone and the bones under it weigh this much
 const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight', 'chest'];   // close-up drawings, each with its camera
 const HEAD_CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight'];
-const FITTED = ['headLeft', 'headRight'];   // close-ups scaled and shifted onto the model's outline (a profile shows its fit)
 const CLOSE_UP_LEAD = 60;    // a body close-up outweighs the whole-body views this many times where it sees the point,
 const CLOSE_UP_FADE = 0.25;  // fading out over this share of its frame toward the frame's edge
 
@@ -115,46 +114,10 @@ function evenSkin(picture, target, reach = SHADE_REACH) {
   for (let c = 0; c < 3; c++) mean[c] /= count || 1;
   const level = (mean[0] + mean[1] + mean[2]) / 3, out = new Uint8ClampedArray(data);
   for (let i = 0; i < w * h; i++) {
-    if (!mask[i] || broad[i] < 1) continue;
+    if (!mask[i] || broad[i] < HAIR_DARK || light[i] < HAIR_DARK) continue;   // hair stays as drawn: evening it speckles it
     for (let c = 0; c < 3; c++) out[i * 4 + c] = data[i * 4 + c] * (level / broad[i]) * ((target ?? mean)[c] / mean[c]);
   }
   return {picture: {width: w, height: h, data: out, hair}, mean};
-}
-
-/** The picture scaled about its centre and shifted so its face profile (the figure's edge on the side the model's nose
- * points to, row by row from the brow to the chin) lies on the model's (`depth` finite: the model's outline). */
-function fitted(picture, depth) {
-  const {width: w, height: h, data} = picture;
-  const isFigure = i => { const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2]; return !(Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= 120); };
-  const rows = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (depth[y * w + x] < Infinity) { rows.push(y); break; }
-  const top = rows[0], headRows = Math.round(0.45 * h), edgeOf = (y, row, left) => { for (let k = 0; k < w; k++) { const x = left ? k : w - 1 - k; if (row(y, x)) return x; } return -1; };
-  const model = (y, x) => depth[y * w + x] < Infinity;
-  const left = (() => { let l = w, r = 0; for (let y = top; y < top + headRows * 0.6; y++) { l = Math.min(l, edgeOf(y, model, true)); r = Math.max(r, edgeOf(y, model, false)); } return w / 2 - l > r - w / 2; })();
-  const from = Math.round(top + 0.25 * headRows), to = Math.round(top + 0.7 * headRows), wanted = [];
-  for (let y = from; y < to; y++) wanted.push(edgeOf(y, model, left));
-  const drawnEdge = new Float32Array(h); for (let y = 0; y < h; y++) drawnEdge[y] = edgeOf(y, (yy, x) => isFigure(yy * w + x), left);
-  const source = (x, y, [scale, dx, dy]) => [Math.round((x - w / 2 - dx) / scale + w / 2), Math.round((y - h / 2 - dy) / scale + h / 2)];
-  const miss = ([scale, dx, dy]) => {   // mean distance between the profiles, the drawn one moved by the fit
-    let sum = 0;
-    wanted.forEach((x, k) => { const sy = Math.round((from + k - h / 2 - dy) / scale + h / 2), e = sy >= 0 && sy < h ? drawnEdge[sy] : -1;
-      sum += e < 0 ? w : Math.abs((e - w / 2) * scale + w / 2 + dx - x); });
-    return sum / wanted.length;
-  };
-  let best = [1, 0, 0], score = miss(best);
-  for (const [scaleStep, shiftStep] of [[0.04, 32], [0.02, 16], [0.01, 8], [0.005, 4], [0.0025, 2]]) for (let again = true; again;) {
-    again = false;
-    for (const change of [[scaleStep, 0, 0], [-scaleStep, 0, 0], [0, shiftStep, 0], [0, -shiftStep, 0], [0, 0, shiftStep], [0, 0, -shiftStep]]) {
-      const fit = best.map((v, k) => v + change[k]), value = miss(fit);
-      if (value < score) { best = fit; score = value; again = true; }
-    }
-  }
-  const out = new Uint8ClampedArray(data.length).fill(200);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const [sx, sy] = source(x, y, best);
-    if (sx >= 0 && sy >= 0 && sx < w && sy < h) out.set(data.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), (y * w + x) * 4);
-  }
-  console.log('fitted: scale', best[0].toFixed(3), 'shift', best[1], best[2], 'profile off by', score.toFixed(1), 'px');
-  return {width: w, height: h, data: out};
 }
 
 /** A view's camera, its picture and the body's nearest depth in its frame, grown by MARGIN. */
@@ -315,7 +278,7 @@ async function bake(id, folder, out, size) {
     const drawn = await readPng(path.join(folder, name + '.png')).catch(() => null);
     if (!drawn) continue;
     const camera = JSON.parse(await readFile(path.join(folder, name + '.camera.json'), 'utf8')), view = viewOf(name, camera, drawn, body);
-    view.picture = evenSkin(FITTED.includes(name) ? fitted(drawn, view.depth) : drawn, skinTone, FACE_SHADE_REACH).picture;
+    view.picture = evenSkin(drawn, skinTone, FACE_SHADE_REACH).picture;
     views.push(view);
   }
   const uv = mesh.geometry.attributes.uv.array, texels = new Float32Array(uv.length);
