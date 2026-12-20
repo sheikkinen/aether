@@ -2,42 +2,46 @@
 // down his back, a sleeveless tunic whose hem hangs at mid-thigh, and a sword in its scabbard at his left hip. The
 // joints' lengths stay; the shoulders sit a little inward of Aether's armour.
 const TUNIC_AROUND = 40;
-const TUNIC_HALF_WIDTH = [0.165, 0.205, 0.215];   // waist, hips, hem
-const TUNIC_HALF_DEPTH = [0.125, 0.14, 0.15];
+const TUNIC_HALF_WIDTH = [0.2, 0.235, 0.25];   // waist, hips, hem
+const TUNIC_HALF_DEPTH = [0.15, 0.165, 0.175];
 const HEM_SHARE = 0.42;                            // how far down the thigh the hem hangs
 
 /** Add the heavy arms, legs, fists, feet and the chest muscles of both sides to their joints. */
 function addSidedParts(joints, addBlob, addLimb) {
   for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {
-    joints['shoulder' + side].position.x = 0.2 * sign;
+    joints['shoulder' + side].position.x = 0.215 * sign;
     joints['shoulder' + side].position.y = 0.405;
-    joints['hip' + side].position.x = 0.1 * sign;
-    addLimb(joints['shoulder' + side], 0.285, 0.066, 0.05);
-    addBlob(joints['shoulder' + side], [0.012 * sign, -0.02, 0], [0.09, 0.095, 0.085]);   // deltoid
-    addBlob(joints['shoulder' + side], [0, -0.13, 0.025], [0.058, 0.085, 0.058]);         // biceps
-    addLimb(joints['elbow' + side], 0.25, 0.052, 0.038);
-    addBlob(joints['elbow' + side], [0, -0.07, 0], [0.058, 0.08, 0.05]);                  // forearm muscle
-    addBlob(joints['wrist' + side], [0, -0.07, 0.005], [0.05, 0.08, 0.04]);               // a hand
-    addLimb(joints['hip' + side], 0.41, 0.1, 0.062);
-    addLimb(joints['knee' + side], 0.41, 0.062, 0.042);
-    addBlob(joints['knee' + side], [0, -0.13, -0.018], [0.065, 0.13, 0.065]);             // calf
-    addBlob(joints['ankle' + side], [0, -0.035, 0.06], [0.048, 0.038, 0.12]);             // foot in a boot
-    addBlob(joints.spine, [0.085 * sign, 0.295, 0.075], [0.1, 0.075, 0.06]);              // chest muscle
-    addBlob(joints.spine, [0.12 * sign, 0.2, -0.02], [0.07, 0.13, 0.085]);                // the wide back
+    joints['hip' + side].position.x = 0.11 * sign;
+    addLimb(joints['shoulder' + side], 0.285, 0.088, 0.068);
+    addBlob(joints['shoulder' + side], [0.02 * sign, -0.03, 0], [0.115, 0.115, 0.105]);   // deltoid
+    addBlob(joints['shoulder' + side], [0, -0.13, 0.03], [0.075, 0.1, 0.072]);           // biceps
+    addBlob(joints['shoulder' + side], [0, -0.12, -0.03], [0.068, 0.1, 0.062]);         // triceps
+    addLimb(joints['elbow' + side], 0.25, 0.07, 0.05);
+    addBlob(joints['elbow' + side], [0, -0.075, 0], [0.078, 0.1, 0.066]);                 // forearm muscle
+    addBlob(joints['wrist' + side], [0, -0.07, 0.005], [0.062, 0.088, 0.052]);           // a fist
+    addLimb(joints['hip' + side], 0.41, 0.125, 0.08);
+    addBlob(joints['hip' + side], [0, -0.17, 0.02], [0.115, 0.17, 0.105]);             // thigh muscle
+    addLimb(joints['knee' + side], 0.41, 0.08, 0.055);
+    addBlob(joints['knee' + side], [0, -0.13, -0.02], [0.088, 0.15, 0.088]);             // calf
+    addBlob(joints['ankle' + side], [0, -0.04, 0.06], [0.062, 0.048, 0.14]);              // foot in a boot
+    addBlob(joints.spine, [0.095 * sign, 0.29, 0.08], [0.12, 0.09, 0.075]);              // chest muscle
+    addBlob(joints.spine, [0.135 * sign, 0.2, -0.03], [0.095, 0.16, 0.1]);                // the wide back
   }
 }
 
 /** Add the trunk, the thick neck, the head and the long hair. */
 function addTrunkAndHead(THREE, joints, skin, addBlob) {
-  addBlob(joints.root, [0, -0.03, 0], [0.19, 0.13, 0.12]);           // pelvis
-  addBlob(joints.spine, [0, 0.05, 0.005], [0.165, 0.13, 0.115]);     // waist
-  addBlob(joints.spine, [0, 0.25, 0], [0.215, 0.19, 0.13]);          // ribcage
-  addBlob(joints.spine, [0, 0.43, -0.015], [0.2, 0.07, 0.095]);      // trapezius, neck to shoulders
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.08, 0.13, 18), skin);
+  addBlob(joints.root, [0, -0.03, 0], [0.21, 0.14, 0.135]);          // pelvis
+  addBlob(joints.root, [0, 0.07, 0.01], [0.195, 0.11, 0.13]);        // lower belly, pelvis to waist
+  addBlob(joints.spine, [0, 0.05, 0.01], [0.2, 0.15, 0.135]);       // waist
+  addBlob(joints.spine, [0, 0.14, 0.035], [0.19, 0.12, 0.125]);      // stomach, waist to ribcage
+  addBlob(joints.spine, [0, 0.25, 0], [0.255, 0.21, 0.15]);          // ribcage
+  addBlob(joints.spine, [0, 0.43, -0.02], [0.24, 0.09, 0.11]);       // trapezius, neck to shoulders
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.118, 0.12, 18), skin);
   neck.position.y = 0.05;
   joints.neck.add(neck);
-  addBlob(joints.head, [0, 0.1, 0.005], [0.09, 0.118, 0.102]);       // skull
-  addBlob(joints.head, [0, 0.05, 0.03], [0.072, 0.075, 0.075]);      // heavy jaw
+  addBlob(joints.head, [0, 0.1, 0.005], [0.1, 0.125, 0.11]);         // skull
+  addBlob(joints.head, [0, 0.05, 0.03], [0.088, 0.08, 0.085]);       // heavy jaw
   addBlob(joints.head, [0, 0.09, 0.104], [0.014, 0.024, 0.018]);     // nose
   addBlob(joints.head, [0, 0.1, -0.04], [0.104, 0.13, 0.1]);         // hair over the crown
   addBlob(joints.head, [0, -0.06, -0.075], [0.11, 0.15, 0.06]);      // hair falling to the shoulders

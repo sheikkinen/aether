@@ -2,35 +2,38 @@
 
 function addSidedParts(joints, addBlob, addLimb) {
   for (const [sign, side] of [[1, 'L'], [-1, 'R']]) {
-    joints['shoulder' + side].position.x = 0.168 * sign;
+    joints['shoulder' + side].position.x = 0.16 * sign;
     joints['shoulder' + side].position.y = 0.40;
-    joints['hip' + side].position.x = 0.088 * sign;
-    addLimb(joints['shoulder' + side], 0.285, 0.042, 0.034);
-    addLimb(joints['elbow' + side], 0.25, 0.034, 0.025);
-    addBlob(joints['wrist' + side], [0, -0.075, 0], [0.042, 0.088, 0.026]);          // an open hand
-    addLimb(joints['hip' + side], 0.41, 0.078, 0.048);
-    addLimb(joints['knee' + side], 0.41, 0.05, 0.03);
-    addBlob(joints['knee' + side], [0, -0.13, -0.012], [0.05, 0.12, 0.05]);          // calf
-    addBlob(joints['ankle' + side], [0, -0.035, 0.055], [0.04, 0.032, 0.105]);       // foot
-    addBlob(joints.spine, [0.068 * sign, 0.285, 0.07], [0.05, 0.054, 0.042]);        // breast
-    addBlob(joints.root, [0.07 * sign, -0.07, -0.045], [0.095, 0.10, 0.085]);        // buttock
+    joints['hip' + side].position.x = 0.096 * sign;
+    addLimb(joints['shoulder' + side], 0.285, 0.046, 0.036);
+    addLimb(joints['elbow' + side], 0.25, 0.037, 0.026);
+    addBlob(joints['wrist' + side], [0, -0.07, 0], [0.036, 0.075, 0.022]);           // an open hand
+    addLimb(joints['hip' + side], 0.41, 0.098, 0.055);
+    addBlob(joints['hip' + side], [0.006 * sign, -0.12, 0.005], [0.098, 0.16, 0.092]);  // full thigh
+    addLimb(joints['knee' + side], 0.41, 0.055, 0.032);
+    addBlob(joints['knee' + side], [0, -0.13, -0.014], [0.057, 0.125, 0.056]);       // calf
+    addBlob(joints['ankle' + side], [0, -0.045, 0.05], [0.04, 0.036, 0.105]);        // foot
+    addBlob(joints.spine, [0.07 * sign, 0.265, 0.075], [0.066, 0.068, 0.06]);        // breast
+    addBlob(joints.root, [0.078 * sign, -0.08, -0.05], [0.108, 0.112, 0.1]);         // buttock
   }
 }
 
 /** Add the trunk, neck and head. */
 function addTrunkAndHead(THREE, joints, skin, addBlob) {
-  addBlob(joints.root, [0, -0.03, 0], [0.178, 0.125, 0.105]);        // pelvis
-  addBlob(joints.spine, [0, 0.035, 0.004], [0.128, 0.12, 0.088]);    // waist
-  addBlob(joints.spine, [0, 0.255, 0], [0.152, 0.165, 0.098]);       // ribcage
+  addBlob(joints.root, [0, -0.03, 0], [0.205, 0.13, 0.12]);          // pelvis, wider than the waist
+  addBlob(joints.root, [0, 0.07, 0.01], [0.165, 0.1, 0.1]);          // lower belly, hips to waist
+  addBlob(joints.spine, [0, 0.04, 0.004], [0.112, 0.11, 0.085]);     // narrow waist
+  addBlob(joints.spine, [0, 0.14, 0.006], [0.125, 0.1, 0.088]);      // midriff, waist to ribcage
+  addBlob(joints.spine, [0, 0.255, 0], [0.145, 0.16, 0.1]);          // ribcage
   addBlob(joints.spine, [0, 0.40, -0.005], [0.17, 0.05, 0.07]);      // shoulder line
   addBlob(joints.spine, [0, 0.445, -0.012], [0.115, 0.05, 0.06]);    // slope from neck to shoulders
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.054, 0.13, 18), skin);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.13, 18), skin);
   neck.position.y = 0.055;
   joints.neck.add(neck);
-  addBlob(joints.head, [0, 0.10, 0.005], [0.083, 0.112, 0.095]);     // skull
-  addBlob(joints.head, [0, 0.055, 0.03], [0.06, 0.07, 0.065]);       // jaw
+  addBlob(joints.head, [0, 0.10, 0.005], [0.078, 0.104, 0.09]);      // skull
+  addBlob(joints.head, [0, 0.055, 0.028], [0.054, 0.064, 0.058]);    // jaw
   addBlob(joints.head, [0, 0.09, 0.098], [0.012, 0.022, 0.016]);     // nose
-  addBlob(joints.head, [0, 0.11, -0.035], [0.098, 0.12, 0.10]);      // hair mass behind the crown
+  addBlob(joints.head, [0, 0.11, -0.035], [0.092, 0.112, 0.096]);   // hair mass behind the crown
 }
 
 /** An empty skirt mesh of rings joined into a tube; `placeSkirt` fills in its points. */

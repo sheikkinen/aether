@@ -6,7 +6,7 @@ import {makeYasminaBody} from './yasmina.js';
 export const CHARACTERS = Object.freeze({
   angel: {name: 'Angel', description: 'Articulated armor & paired wings', scale: 1},
   conan: {name: 'Conan', description: 'Hero mannequin', scale: 1.08, build: makeHeroBody},
-  yasmina: {name: 'Yasmine', description: 'Slender mannequin', scale: 0.95, build: makeYasminaBody},
+  yasmina: {name: 'Yasmine', description: 'Slender mannequin', scale: 0.88, build: makeYasminaBody},
 });
 
 export function characterFor(scene) {
