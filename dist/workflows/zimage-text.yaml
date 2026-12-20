@@ -1,0 +1,8 @@
+# z-image by text alone: a place drawn with no figure, for the background.
+name: z-image · text (place)
+graph: zimage-text.api.json
+prompt: [[text, text]]
+seed: [[sample, seed]]
+width: [[latent, width]]
+height: [[latent, height]]
+pictures: {}

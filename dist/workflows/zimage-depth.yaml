@@ -1,0 +1,11 @@
+# z-image with depth control: the posed figure drawn from Aether's depth pass and a prompt.
+name: z-image · depth
+graph: zimage-depth.api.json
+prompt: [[text, text]]
+seed: [[sample, seed]]
+width: [[latent, width], [control_scale, width]]
+height: [[latent, height], [control_scale, height]]
+pictures:
+  depth: {label: Depth control, fields: [[control_load, image]], source: depth}
+numbers:
+  strength: {label: Depth strength, fields: [[controlled, strength]], value: 0.9, min: 0, max: 1.5, step: 0.05}

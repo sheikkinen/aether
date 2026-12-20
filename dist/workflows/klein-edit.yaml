@@ -1,0 +1,10 @@
+# klein edit: redraws the first picture as the character in the reference picture.
+name: klein · reference
+graph: klein-edit.api.json
+prompt: [[text, text]]
+seed: [[noise, noise_seed]]
+width: [[latent, width], [sigmas, width]]
+height: [[latent, height], [sigmas, height]]
+pictures:
+  first: {label: First picture, fields: [[load0, image]], source: previous}
+  reference: {label: Reference, fields: [[load1, image]], source: character}

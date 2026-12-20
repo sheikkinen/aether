@@ -126,6 +126,32 @@ For example, a YAMLGraph workflow can write a scene specification, execute Aethe
 
 Not every image model supports the same conditioning inputs. RGB references can work with image editing or image-to-image generation; depth and pose require compatible model conditioning. The pose image is a direct projection of the mannequin's joints, not the output of the OpenPose detector, and does not encode wings.
 
+## Drawing through ComfyUI
+
+Aether can send its passes to a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) that is already running and show
+what comes back. It never starts, stops or reconfigures ComfyUI and takes no lock on the graphics card: its jobs wait
+in ComfyUI's own queue like any other.
+
+```bash
+COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI through /comfy/, no CORS change needed
+```
+
+- **Pictures** (left panel): load any picture as an **overlay** over the viewport with a fade slider, to see which
+  joint a drawing missed, or as the **background** behind the mannequin. Scene YAML keeps their file names and the
+  overlay's fade (`overlay: {file, opacity, shown}`, `background: {file}`); the pictures themselves are loaded again.
+- **Draw** (right panel): choose a workflow and optionally a second one to run on its result; set each picture
+  slot's source (depth, pose or RGB pass, the step before, the character's reference, the background, the overlay,
+  a file); write the prompt; choose seeds or *Quick* (one seed, half size). Results appear as a strip: click one to
+  lay it over the mannequin, or make it the background. Each job is saved with the pictures sent and the exact graph
+  for every result (`*.api.json`, which ComfyUI opens), into a folder you pick, else as one zip download.
+- **Workflows** are files in `dist/workflows/`: a ComfyUI graph saved with *Export (API)* and a small YAML sidecar
+  naming the nodes Aether fills (`prompt`, `seed`, `width`, `height`, `pictures`, `numbers`); `index.yaml` lists the
+  ones the panel offers. Tweak a workflow in ComfyUI, export it again over the `.api.json`, and Aether uses it. The
+  bundled ones are z-image with depth control, klein edit with a reference picture, and z-image by text for places.
+- **Character references** are read from `dist/references/<character>.png` when present (not part of the
+  repository), or picked with *Reference…*.
+- **Command line:** `node draw.mjs <scene.yaml|preset> <out> --prompt "..." [--then klein-edit.yaml --reference conan.png] [--seeds 2] [--quick]`.
+
 ## Architecture
 
 ```text

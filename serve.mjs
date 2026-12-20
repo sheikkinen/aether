@@ -4,13 +4,24 @@ import {fileURLToPath} from 'node:url';
 import {readFile} from 'node:fs/promises';
 const root=fileURLToPath(new URL('./dist/',import.meta.url));
 const port=Number(process.env.PORT||8080);
-const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.txt':'text/plain;charset=utf-8'};
+// The ComfyUI the Draw panel talks to, forwarded under /comfy/ so the page needs no CORS change in ComfyUI.
+const comfy=new URL(process.env.COMFY_URL||'http://127.0.0.1:8199');
+const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.txt':'text/plain;charset=utf-8','.yaml':'text/yaml;charset=utf-8','.json':'application/json','.png':'image/png'};
+/** Forward one request to ComfyUI and stream its answer back; a refused connection answers 502. */
+function forward(req,res,name){
+ const target=new URL(name.slice('/comfy'.length)+new URL(req.url,'http://localhost').search,comfy);
+ const headers={...req.headers,host:comfy.host};delete headers.origin;delete headers.referer;
+ const upstream=http.request(target,{method:req.method,headers},answer=>{res.writeHead(answer.statusCode,answer.headers);answer.pipe(res);});
+ upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502,{'Content-Type':'text/plain'});res.end('ComfyUI is not reachable at '+comfy.origin);});
+ req.pipe(upstream);
+}
 http.createServer(async(req,res)=>{
  try {
   const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  if(name==='/comfy'||name.startsWith('/comfy/')){forward(req,res,name);return;}
   const target=path.resolve(root,'.'+(name==='/'?'/index.html':name));
   if(!target.startsWith(root)){res.writeHead(403).end();return;}
   const bytes=await readFile(target);
   res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream'}).end(bytes);
  } catch {res.writeHead(404).end('Not found');}
-}).listen(port,'127.0.0.1',()=>console.log('Aether at http://127.0.0.1:'+port));
+}).listen(port,'127.0.0.1',()=>console.log('Aether at http://127.0.0.1:'+port+' · ComfyUI at '+comfy.origin));

@@ -1,0 +1,4 @@
+# The workflows the Draw panel offers; each sidecar names its ComfyUI API graph and the fields Aether fills.
+- zimage-depth.yaml
+- klein-edit.yaml
+- zimage-text.yaml
