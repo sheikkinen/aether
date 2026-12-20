@@ -28,20 +28,25 @@ const FACE_SHADE_REACH = 0.06;   // the same for the close-up face, whose featur
 const HAIR_EDGE = 6;         // pixels next to hair (within this many) are its soft edge and count as hair too
 const HAIR_DARK = 70;        // off the head, a pixel darker than this (the brightest channel) is hair hanging down
 const MIN_FACING = 0.08;     // a view seeing a surface more edge-on than this is not taken
+const HEAD_MIN_FACING = 0.3;   // the same for a head close-up: its edge-on pixels (jaw underside, ear rims) smear
 const HIDDEN_BY = 0.015;     // metres behind the nearest surface at which a point counts as hidden
 const MARGIN = 3;            // depth-buffer pixels a nearer surface hides around its outline (a drawn edge is not exact)
 const FACE_FRONT = 0.6;      // a head point this far forward (0 back of the head, 1 the nose tip) and facing forward by at least
 const FACE_FACING = 0.3;  // this much takes one drawing only (the close-up, else the front): drawings place a face each a little
                              // differently, and two blended show two faces; the cheek behind the eyes is left to the side close-ups
 const LOW_HEAD = 0.35;       // below this share of the head's height (jaw, earlobes) dark hair in a drawing is not taken
-const HEAD_WEIGHT = 0.5;     // a point counts as the head when the head bone and the bones under it weigh this much
+const HEAD_WEIGHT = 0.15;     // a point counts as the head when the head bone and the bones under it weigh this much
 const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight', 'chest'];   // close-up drawings, each with its camera
 const HEAD_CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight'];
 const CLOSE_UP_LEAD = 60;    // a body close-up outweighs the whole-body views this many times where it sees the point,
 const CLOSE_UP_FADE = 0.25;  // fading out over this share of its frame toward the frame's edge
 const FACE_BONUS = 0.5, FACE_FROM = 0.3, FACE_TO = 0.75;   // with head close-ups: the face drawing counts as
                              // facing this much more squarely where the surface faces forward (normal z from FACE_FROM, all from FACE_TO)
-const NECK_LOW = HEAD_WEIGHT, NECK_HIGH = 1;   // with a base skin: the head bone's weight where the drawings start and where they take over
+const EAR_SIDE = 0.072, EAR_BELOW_TOP = [0.12, 0.175], EAR_BEHIND_NOSE = [0.1, 0.15];   // with a base skin: head points farther than
+                             // EAR_SIDE (metres) to the side of the head's middle, in this band below its top and behind its nose tip (the Human's
+                             // ears, measured 2026-12-20; the scan's ribbon lies outside the band), are
+                             // the ears, which keep the model's own skin: drawn ears speckle where hair lies behind them
+const NECK_LOW = HEAD_WEIGHT, NECK_HIGH = 0.8;   // with a base skin: the head bone's weight where the drawings start and where they take over
 
 /** The posed body's points and smooth normals in the world, and which points are the head (`headBones`: the head
  * bone's index and its descendants'). */
@@ -178,7 +183,7 @@ function sample(view, point, normal, where, p, toEye, faceView) {
   if (where === 'face' ? view.name !== faceView : view.name === 'face' && !view.withHead) return null;   // with head close-ups, all drawn on the head's own depth, the face blends with them
   if ((where === 'head' || where === 'low') && view.headClosed) return null;
   let facing = normal.dot(toEye.copy(view.eye).sub(point).normalize());
-  if (facing < MIN_FACING) return null;
+  if (facing < (HEAD_CLOSE_UPS.includes(view.name) ? HEAD_MIN_FACING : MIN_FACING)) return null;
   if (view.withHead) { const k = Math.min(1, Math.max(0, (normal.z - FACE_FROM) / (FACE_TO - FACE_FROM))); facing += FACE_BONUS * k * k * (3 - 2 * k); }
   p.set(point.x, point.y, point.z, 1).applyMatrix4(view.pv);
   const {width: w, height: h, data} = view.picture, x = Math.floor((p.x / p.w + 1) * w / 2), y = Math.floor((1 - p.y / p.w) * h / 2);
@@ -330,6 +335,7 @@ async function bake(id, folder, out, size, basePath) {
   const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], {points, normals, head, headShare} = body;
   const base = basePath && await baseSkin(basePath, skinTone, size);
   const headZ = points.filter((_, k) => k % 3 === 2 && head[(k - 2) / 3]), headBack = Math.min(...headZ), headFront = Math.max(...headZ);
+  const headX = points.filter((_, k) => k % 3 === 0 && head[k / 3]), headMiddle = (Math.min(...headX) + Math.max(...headX)) / 2;
   const headY = points.filter((_, k) => k % 3 === 1 && head[(k - 1) / 3]), headLow = Math.min(...headY), headHigh = Math.max(...headY);
   const faceFacing = views.some(view => view.name.startsWith('head')) ? Infinity : FACE_FACING;   // close-ups drawn on the head's own depth blend (FACE_BONUS)
   const region = (onHead, at, facing) => !onHead ? 'body' : facing.z > faceFacing && (at.z - headBack) / (headFront - headBack) > FACE_FRONT ? 'face'
@@ -342,9 +348,12 @@ async function bake(id, folder, out, size, basePath) {
     }
     const onHead = head[A / 3] && head[B / 3] && head[C / 3];
     const i = y * size + x, seen = colourAt(views, point, normal.normalize(), region(onHead, point, normal), colour);
-    const filledIn = !seen && (!base || onHead);   // unseen on the head (specks in the hair, ear rims): its neighbours' colour; on the body: the model's own skin
+    const near = !seen && base && Math.max(s * fallback[A] + t * fallback[B] + r * fallback[C], s * fallback[A + 1] + t * fallback[B + 1] + r * fallback[C + 1]) < HAIR_DARK * 1.5;
+    const filledIn = !seen && (!base || (onHead && near));   // unseen among hair: its neighbours' colour; elsewhere: the model's own skin
     if (filledIn) for (let d = 0; d < 3; d++) colour[d] = s * fallback[A + d] + t * fallback[B + d] + r * fallback[C + d];
-    share[i] = !base ? 1 : seen || filledIn ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
+    const ear = onHead && Math.abs(point.x - headMiddle) > EAR_SIDE && headHigh - point.y > EAR_BELOW_TOP[0] && headHigh - point.y < EAR_BELOW_TOP[1]
+      && headFront - point.z > EAR_BEHIND_NOSE[0] && headFront - point.z < EAR_BEHIND_NOSE[1];
+    share[i] = !base ? 1 : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
     pixels[i * 4] = colour[0]; pixels[i * 4 + 1] = colour[1]; pixels[i * 4 + 2] = colour[2]; filled[i] = 1;
   }, 2);
   if (base) overBase(pixels, share, base, filled);
