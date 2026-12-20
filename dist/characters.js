@@ -25,12 +25,28 @@ export function createCharacterRig(character) {
   rig.markerNodes.wingR.visible = false;
   rig.actor.scale.setScalar(scale);
   const refreshBody = build(T, rig);
+  applyFit(rig, CHARACTERS[character].fit);
   const applyAngelPose = rig.apply;
   rig.apply = state => {
     applyAngelPose({...state, halo: false});   // the figure scales about the floor: the scene's root height is the Angel's, so feet that touch the floor on the Angel touch it on every character
     refreshBody?.();
   };
   return rig;
+}
+
+/** Reshape a built body by a character's `fit` ({joint: [across, depth, forward]}; a side's joints are named without
+ * L or R): each skin part on those joints is scaled across (its joint's x) and in depth (z) about the bone, its offset
+ * with it, then moved forward by `forward` (a real spine runs along the back, the body in front of it). The numbers
+ * come from measuring the mesh against drawn views (brief 947). */
+export function applyFit(rig, fit = {}) {
+  for (const [name, joint] of Object.entries(rig.joints)) {
+    const [across, depth, forward = 0] = fit[name.replace(/[LR]$/, '')] || [];
+    if (!across) continue;
+    for (const part of joint.children) {
+      if (!part.isMesh || !part.visible || part.material.userData.clothing) continue;
+      part.scale.x *= across; part.scale.z *= depth; part.position.x *= across; part.position.z = part.position.z * depth + forward;
+    }
+  }
 }
 
 export function characterBounds(rig) {

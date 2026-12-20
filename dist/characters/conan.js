@@ -1,4 +1,5 @@
 // Conan: a massive barbarian with long black hair, a brown tunic and a sword.
+import {bendShell} from './shape.js';
 // The definition below is everything Aether knows about the character: the UI names, the size, the picture klein
 // copies the likeness from, and the words every drawing of it begins with. The body's shapes follow.
 
@@ -9,13 +10,19 @@ export const CHARACTER = {
   description: 'Hero mannequin',
   scale: 1.08,                                        // the figure's size against the Angel, about the floor
   reference: 'references/conan.png',                 // relative to the page; not part of the repository
+  // Widths and depths of the body's segments, fitted to drawn front and side views (brief 947; dist/characters.js applyFit).
+  fit: {head: [1, 1, 0.055], hip: [0.82, 1.15, 0.02], knee: [0.82, 1]},
   // The textured look: drawn bare views (not part of the repository) and the capture cameras they were drawn
   // from (node capture.mjs conan); skin is the flat colour of the bare look and the last fallback.
   texture: {skin: [176, 138, 110], views: {
-    front: {picture: 'references/conan-front.png', camera: {position: [0, 1.0654, 4.4655], target: [0, 1.0654, 0.0236], fov: 28}},
-    back: {picture: 'references/conan-back.png', camera: {position: [0, 1.0654, -4.4183], target: [0, 1.0654, 0.0236], fov: 28}},
-    left: {picture: 'references/conan-left.png', camera: {position: [4.4419, 1.0654, 0.0236], target: [0, 1.0654, 0.0236], fov: 28}},
-    right: {picture: 'references/conan-right.png', camera: {position: [-4.4419, 1.0654, 0.0236], target: [0, 1.0654, 0.0236], fov: 28}}}},
+    front: {picture: 'references/conan-front.png', camera: {position: [0, 1.0671, 5.2252], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    frontLeft: {picture: 'references/conan-frontLeft.png', camera: {position: [3.2558, 1.0671, 3.2714], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    left: {picture: 'references/conan-left.png', camera: {position: [4.4348, 1.0671, 0.0156], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    backLeft: {picture: 'references/conan-backLeft.png', camera: {position: [3.2558, 1.0671, -3.2402], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    back: {picture: 'references/conan-back.png', camera: {position: [0, 1.0671, -5.194], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    backRight: {picture: 'references/conan-backRight.png', camera: {position: [-3.2558, 1.0671, -3.2402], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    right: {picture: 'references/conan-right.png', camera: {position: [-4.4348, 1.0671, 0.0156], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
+    frontRight: {picture: 'references/conan-frontRight.png', camera: {position: [-3.2558, 1.0671, 3.2714], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}}}},
   prompt: 'A huge, broad-shouldered barbarian with long straight black hair to his shoulders, a dark, scarred, clean-shaven face and blazing blue eyes, a bull neck and heavily muscled bare arms, in a rough brown tunic with a broad leather belt and a long blade at his hip.',
   build: makeHeroBody,
 };
@@ -40,7 +47,7 @@ function addSidedParts(joints, addBlob, addLimb) {
     addBlob(joints['shoulder' + side], [0, -0.12, -0.03], [0.068, 0.1, 0.062]);         // triceps
     addLimb(joints['elbow' + side], 0.25, 0.074, 0.05);
     addBlob(joints['elbow' + side], [0, -0.075, 0], [0.086, 0.105, 0.072]);                // forearm muscle
-    addBlob(joints['wrist' + side], [0, -0.065, 0.005], [0.054, 0.078, 0.046]);          // a fist
+    addBlob(joints['wrist' + side], [0, -0.08, 0.005], [0.05, 0.095, 0.03]);            // an open hand, palm forward
     addLimb(joints['hip' + side], 0.41, 0.125, 0.08);
     addBlob(joints['hip' + side], [0, -0.17, 0.02], [0.115, 0.17, 0.105]);             // thigh muscle
     addLimb(joints['knee' + side], 0.41, 0.075, 0.042);   // the shin tapers to a slim ankle
@@ -53,15 +60,19 @@ function addSidedParts(joints, addBlob, addLimb) {
 
 // The torso's outline as [height above the spine joint, half width]: hips, a firm waist, the ribcage widening to a
 // broad chest, then in to the neck. Drawn bare portraits showed the stacked belly balls read as a gut.
-const TORSO_PROFILE = [[-0.24, 0.15], [-0.19, 0.2], [-0.12, 0.2], [-0.04, 0.182], [0.04, 0.172], [0.12, 0.188],
+const TORSO_PROFILE = [[-0.285, 0.04], [-0.27, 0.11], [-0.25, 0.155], [-0.21, 0.192], [-0.19, 0.2], [-0.12, 0.2], [-0.04, 0.182], [0.04, 0.172], [0.12, 0.188],
   [0.2, 0.222], [0.27, 0.248], [0.34, 0.25], [0.4, 0.228], [0.45, 0.17], [0.49, 0.09], [0.51, 0]];
-const TORSO_DEPTH = 0.62;   // front-to-back size as a share of the width
+const TORSO_DEPTH = 0.72;   // front-to-back size as a share of the width; drawn profiles are deep in chest and back (brief 947)
+// The torso's curve from the side as [height above the spine joint, forward shift], from drawn profiles (brief 947):
+// the chest forward, the belly a little (the drawings' bigger belly is the model's bulk, not Conan's flat stomach).
+const TORSO_CURVE = [[-0.24, 0], [-0.12, 0.02], [0, 0.04], [0.12, 0.035], [0.27, 0.02], [0.4, 0], [0.51, -0.03]];
 
 /** Add the trunk, the thick neck, the head and the long hair. */
 function addTrunkAndHead(THREE, joints, skin, addBlob) {
   addBlob(joints.root, [0, -0.04, 0], [0.19, 0.13, 0.125]);          // pelvis, inside the torso's hip line
   const torso = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(TORSO_PROFILE.map(([y, r]) => new THREE.Vector2(r, y))).getPoints(60), 48), skin);
   torso.scale.z = TORSO_DEPTH;                                        // one wedge from the hips to the broad chest
+  bendShell(torso, TORSO_CURVE, TORSO_DEPTH);
   joints.spine.add(torso);
   addBlob(joints.spine, [0, 0.415, -0.02], [0.22, 0.085, 0.105]);    // trapezius, neck to shoulders, sloping down
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.125, 0.22, 24), skin);   // tapers into the jaw, its foot sunk in the torso
@@ -70,10 +81,9 @@ function addTrunkAndHead(THREE, joints, skin, addBlob) {
   addBlob(joints.neck, [0, 0.112, -0.022], [0.088, 0.045, 0.088]);   // rounds the neck's top edge under the skull
   addBlob(joints.spine, [0, 0.47, -0.015], [0.15, 0.09, 0.105]);   // the bull neck's base, climbing the neck and sloping out to the shoulders
   addBlob(joints.head, [0, 0.1, 0.005], [0.093, 0.116, 0.102]);      // skull
-  addBlob(joints.head, [0, 0.052, 0.03], [0.082, 0.074, 0.079]);     // heavy jaw
-  addBlob(joints.head, [0, 0.09, 0.104], [0.014, 0.024, 0.018]);     // nose
+  addBlob(joints.head, [0, 0.015, 0.035], [0.086, 0.088, 0.079]);      // heavy jaw, down to the chin where drawn faces end it (brief 947)
   addBlob(joints.head, [0, 0.1, -0.038], [0.097, 0.121, 0.093]);     // hair over the crown
-  addBlob(joints.head, [0, -0.06, -0.075], [0.11, 0.15, 0.06]);      // hair falling to the shoulders
+  addBlob(joints.head, [0, -0.04, -0.06], [0.14, 0.17, 0.08]);       // hair falling to the shoulders, wider than the jaw (brief 947: the drawn hair)
 }
 
 /** The sword in its scabbard, hung from the pelvis at the left hip, point down and back. */

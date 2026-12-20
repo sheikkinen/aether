@@ -6,7 +6,7 @@ import path from 'node:path';
 import {dump} from './dist/vendor/js-yaml.mjs';
 import {CHARACTERS, createCharacterRig} from './dist/characters.js';
 import {newScene, placeFigure} from './dist/scene.js';
-import {CAPTURE_SIZE, captureCameras, captureFigure, setLook, VIEW_NAMES} from './dist/texture.js';
+import {captureCameras, captureFigure, setLook, VIEW_NAMES} from './dist/texture.js';
 import {loadPosesFromDisk} from './poses.mjs';
 
 const [id, out] = process.argv.slice(2);
@@ -17,7 +17,7 @@ setLook(rig, 'bare'); placeFigure(rig, figure, false);
 const cameras = captureCameras(rig);
 await mkdir(out, {recursive: true});
 for (const view of VIEW_NAMES) {
-  const scene = {...newScene(), figures: [figure], active: 0, halo: false, floor: false, resolution: CAPTURE_SIZE,
+  const scene = {...newScene(), figures: [figure], active: 0, halo: false, floor: false, resolution: cameras[view].size,
     camera: {...cameras[view], projection: 'perspective', orthoScale: 3.6}};
   await writeFile(path.join(out, view + '.yaml'), dump(scene));
 }

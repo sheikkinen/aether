@@ -5,7 +5,7 @@ import * as T from '../dist/vendor/three.module.js';
 import {createCharacterRig} from '../dist/characters.js';
 import {placeFigure} from '../dist/scene.js';
 import {SoftwareRenderer} from '../dist/software.js';
-import {captureCameras, captureFigure, characterTextures, padBackdrop, setLook, viewCamera, viewWeight} from '../dist/texture.js';
+import {captureCameras, captureFigure, characterTextures, padBackdrop, setLook, VIEW_NAMES, viewCamera, viewWeight} from '../dist/texture.js';
 import {loadPosesFromDisk} from '../poses.mjs';
 
 await loadPosesFromDisk();
@@ -57,6 +57,26 @@ const neck = rig.skinParts.find(part => part.geometry.type === 'CylinderGeometry
 const throat = new T.Vector3(0, 0, 0.1).applyMatrix4(neck.matrixWorld);   // halfway up the neck, at its front
 assert.ok(viewWeight(views[0], throat, new T.Vector3(0, 0, 1), seen)[2] > 0.5, 'the throat between two hidden rings of points is seen from the front');
 console.log('Points facing away take nothing from the front view; the throat is seen PASS');
+
+{
+  const probe = createCharacterRig('yasmina'); setLook(probe, 'bare'); place(probe, captureFigure('yasmina'));
+  const around = captureCameras(probe), corner = new T.Vector3();
+  probe.actor.updateMatrixWorld(true);
+  assert.deepEqual(Object.keys(around), VIEW_NAMES);
+  VIEW_NAMES.forEach((name, i) => {
+    const {position, target} = around[name], heading = Math.atan2(position[0] - target[0], position[2] - target[2]) * 180 / Math.PI;
+    assert.ok(Math.abs(((heading - i * 45) % 360 + 540) % 360 - 180) < 0.01, `${name} looks from ${i * 45}°`);
+    const camera = viewCamera(around[name]);
+    let outside = 0;
+    probe.actor.traverse(node => {
+      if (!node.isMesh || !node.visible) return;
+      const spots = node.geometry.attributes.position;
+      for (let k = 0; k < spots.count; k++) { corner.fromBufferAttribute(spots, k).applyMatrix4(node.matrixWorld).project(camera); if (Math.abs(corner.x) > 1 || Math.abs(corner.y) > 1) outside++; }
+    });
+    assert.equal(outside, 0, `${name} frames the whole body`);
+  });
+  console.log('Eight capture cameras, one every 45°, each framing the whole body PASS');
+}
 
 const padded = padBackdrop({width: 3, height: 1, data: new Uint8ClampedArray([200, 200, 200, 255, 120, 80, 60, 255, 200, 200, 200, 255])});
 assert.deepEqual([...padded.data], [120, 80, 60, 255, 120, 80, 60, 255, 120, 80, 60, 255]);

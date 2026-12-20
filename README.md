@@ -168,18 +168,23 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
 
 Each character figure has a *Look* (figure panel; `look:` in the scene file): **Mannequin** as built, **Bare** with the
 clothing hidden and flat skin, and **Textured**, bare and wearing drawn pictures of the character. The pictures are
-drawn views of the body in a fixed capture pose (standing, arms a little out), seen by cameras framed to it from the
-front, the back, the left and the right:
+drawn views of the body in a fixed capture pose (arms 45° out, palms forward, legs 10° apart), seen by eight cameras
+framed to it, one every 45° around it. Of the poses measured, T- and X-poses included, this one leaves the least skin
+that only a glancing view reaches:
 
 1. `node capture.mjs <character> <out>` writes `<out>/<view>.yaml` for each view and prints the cameras.
 2. Draw each view from its capture scene (`draw.mjs`, depth and klein with the character's reference), and put the
    picked pictures in `dist/references/<character>-<view>.png`. They are not part of the repository.
 3. The character file's `texture` entry names each view's picture and camera (from step 1) and a flat skin colour.
 
+A character's `fit` entry (`{joint: [across, depth, forward]}`, side joints without L or R) scales and moves the skin
+on a joint, to match the body's width and depth to drawn front and side views.
+
 Every point of the body keeps its place in the capture pose, so the pictures move with the joints. Per pixel, each
 view counts by how squarely it faces the surface and not at all where another part hid the point in that view; a
 point no view reaches takes its part's average colour. The front picture is needed; a missing other view is left
-out. The look is unlit: the drawings carry their own shading. Folds and parts that move far from the capture pose
+out. A head takes only the front, side and back views: the diagonal drawings put the face a little elsewhere and
+would double it. Hands are open, so the drawings paint their fingers. The look is unlit: the drawings carry their own shading. Folds and parts that move far from the capture pose
 (a raised arm's armpit, say) show stretched texture: the look is a reference for drawing, not a finished picture.
 
 ## Architecture
