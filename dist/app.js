@@ -2,11 +2,13 @@ import * as T from './vendor/three.module.js';
 import {SoftwareRenderer} from './software.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {load,dump} from './vendor/js-yaml.mjs';
-import {defaultState,JOINTS,PRESETS,POSE_EDGES,posePoints} from './rig.js';
+import {defaultState,JOINTS,loadPoses,PRESETS,POSE_EDGES,posePoints} from './rig.js';
 import {CHARACTERS,characterBounds,characterFor,createCharacterRig,disposeCharacterRig} from './characters.js';
 import {zipStore} from './zip.js';
 import {setupDrawPanel} from './draw-panel.js';
 const $=id=>document.getElementById(id);
+await loadPoses(async name=>{const answer=await fetch('poses/'+name);if(!answer.ok)throw Error('Missing poses/'+name);return answer.text();},load);
+$('preset').replaceChildren(...Object.entries(PRESETS).map(([key,pose])=>new Option(pose.label||pose.name,key)),new Option('Custom','custom'));
 let state=defaultState(), selected='root', mode='rgb', camera, controls, applying=false, exportBusy=false;
 let canvas=$('render'); const poseCanvas=$('poseCanvas'), viewport=$('viewport');
 let renderer, software=false;
@@ -88,7 +90,7 @@ async function exportAll(){if(exportBusy)return;exportBusy=true;try{syncCamera()
 function validNum(x,min,max){return typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;}
 function validate(obj){
  if(!obj||obj.version!==1)throw Error('Expected scene version: 1'); const out=defaultState();
- if(typeof obj.name==='string')out.name=obj.name.slice(0,100);out.preset=PRESETS[obj.preset]?obj.preset:'custom';
+ if(typeof obj.name==='string')out.name=obj.name.slice(0,100);out.preset=PRESETS[obj.preset]?obj.preset:'custom';delete out.description;if(typeof obj.description==='string')out.description=obj.description.slice(0,2000);
  if(!validNum(obj.rootY,0,3))throw Error('rootY must be 0–3');out.rootY=obj.rootY;
  if(!obj.joints)throw Error('Missing joints');for(const [id] of JOINTS){let a=obj.joints[id];if(!Array.isArray(a)||a.length!==3||!a.every(x=>validNum(x,-180,180)))throw Error('Invalid rotation for '+id);out.joints[id]=a.slice();}
  for(const k of ['halo','floor','skeleton']){if(typeof obj[k]!=='boolean')throw Error('Expected boolean for '+k);out[k]=obj[k];}

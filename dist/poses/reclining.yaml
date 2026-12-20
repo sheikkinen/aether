@@ -1,0 +1,21 @@
+# The Reclining pose. description: prose for a drawing prompt (klein, z-image); rootY: the root joint's height
+# in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0).
+name: Reclining
+label: Reclining · axial
+description: >-
+  The figure lies on its back on the ground, head turned to one side, arms spread straight out to the sides at
+  shoulder height, both knees raised and bent with the feet flat on the ground.
+rootY: 0.45
+joints:
+  root: [-90, 0, 0]
+  head: [-25, 42, 0]
+  shoulderL: [0, 0, 80]
+  shoulderR: [0, 0, -80]
+  elbowL: [0, 0, 5]
+  elbowR: [0, 0, -5]
+  hipL: [-30, 0, 3]
+  hipR: [-30, 0, -3]
+  kneeL: [58, 0, 0]
+  kneeR: [58, 0, 0]
+  wingL: [0, 0, -8]
+  wingR: [0, 0, 8]

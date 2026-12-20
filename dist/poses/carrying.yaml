@@ -1,0 +1,24 @@
+# The Carrying pose. description: prose for a drawing prompt (klein, z-image); rootY: the root joint's height
+# in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0).
+name: Carrying
+label: Carrying · Conan
+character: conan
+description: >-
+  He stands with his feet planted apart, carrying a woman across his chest in both arms: one forearm under her
+  shoulders, held high, the other under her knees, held lower. His upper body twists toward her and his head
+  bows down to look at her face.
+rootY: 0.924
+joints:
+  spine: [12, 19, -23]
+  neck: [42, 0, 0]
+  head: [-80.2, 56.7, 50.9]
+  shoulderL: [-56.6, 11.2, -20.6]
+  elbowL: [26.7, -12.5, -49.5]
+  shoulderR: [-1.5, 0.3, -24.5]
+  elbowR: [-36.1, 15.3, -44.7]
+  hipL: [-3.3, -0.4, 14.5]
+  kneeL: [3.3, -0.3, -11.1]
+  ankleL: [0, 0, -3.4]
+  hipR: [2.2, -0.3, -14.6]
+  kneeR: [-2.2, -0.2, 11.1]
+  ankleR: [0, 0, 3.4]

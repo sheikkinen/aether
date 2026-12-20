@@ -90,12 +90,19 @@ export function setupDrawPanel(editor) {
   /** The prompt of the first step: the character's own words first when that is ticked. */
   function firstPrompt() {
     const action = $('drawPrompt').value.trim(), base = CHARACTERS[editor.state().character].prompt;
-    return $('drawCharacterPrompt').checked && base ? `${base} ${action}`.trim() : action;
+    return withPose($('drawCharacterPrompt').checked && base ? `${base} ${action}`.trim() : action);
+  }
+
+  /** A step's prompt with the pose's prose description after it, when that is ticked and the pose has one. */
+  function withPose(prompt) {
+    const words = editor.state().description;
+    return $('drawPosePrompt').checked && words ? `${prompt} ${words}`.trim() : prompt;
   }
 
   function showCharacterPrompt() {
     const character = CHARACTERS[editor.state().character];
     $('drawCharacterNote').textContent = `${character.name}: ${character.prompt || '(no words)'}`;
+    $('drawPoseNote').textContent = `Pose: ${editor.state().description || '(no description)'}`;
   }
 
   async function picture(source, slot, {index}, size) {
@@ -122,7 +129,7 @@ export function setupDrawPanel(editor) {
     const size = drawSize(editor.state().resolution, quick), stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const job = chosen.map(({workflow, index}) => ({
       workflow,
-      prompt: index > 0 && $('drawThenPrompt').value.trim() ? $('drawThenPrompt').value.trim() : undefined,
+      prompt: index > 0 && $('drawThenPrompt').value.trim() ? withPose($('drawThenPrompt').value.trim()) : undefined,
       sources: Object.fromEntries(Object.keys(workflow.pictures).map(slot => [slot, $(`source-${index}-${slot}`).value])),
       numbers: Object.fromEntries(Object.keys(workflow.numbers).map(key => [key, Number($(`number-${index}-${key}`).value)])),
     }));

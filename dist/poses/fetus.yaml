@@ -1,0 +1,25 @@
+# The Fetus pose. description: prose for a drawing prompt (klein, z-image); rootY: the root joint's height
+# in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0).
+name: Fetus
+label: Fetus · Yasmine
+character: yasmina
+description: >-
+  She lies on her side on the ground, half turned onto her back, knees bent and drawn up together, one arm
+  raised and bent over her head, the other arm stretched out along the ground beside her.
+rootY: 0.317
+joints:
+  root: [-114.9, -52.2, -85.2]
+  spine: [-13, 9, -5]
+  neck: [59, 0, 0]
+  head: [-0.2, 14.9, -29.8]
+  shoulderL: [-85, -2, 24]
+  elbowL: [31, 9, -49]
+  wristL: [16, 78, -35]
+  shoulderR: [21.4, -12.3, -59.4]
+  elbowR: [-55.2, -4.4, 8.4]
+  hipL: [-71.2, -11.4, 15.8]
+  kneeL: [70.2, -27.7, -38.7]
+  ankleL: [21.2, -3.2, -17]
+  hipR: [-73.7, -7, 9.3]
+  kneeR: [65.4, -25.4, -38.7]
+  ankleR: [24.5, -3.6, -16.6]

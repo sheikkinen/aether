@@ -1,0 +1,20 @@
+# The Flight pose. description: prose for a drawing prompt (klein, z-image); rootY: the root joint's height
+# in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0).
+name: Flight
+label: Flight · extended
+description: >-
+  The figure flies high above the ground, body leaning slightly forward, arms stretched straight out to the
+  sides like wings, legs trailing loosely below with the knees a little bent, wings spread wide.
+rootY: 1.55
+joints:
+  root: [12, 0, 0]
+  shoulderL: [0, 0, 95]
+  shoulderR: [0, 0, -95]
+  elbowL: [-8, 0, 12]
+  elbowR: [-8, 0, -12]
+  hipL: [8, 0, 8]
+  hipR: [-8, 0, -8]
+  kneeL: [15, 0, 0]
+  kneeR: [22, 0, 0]
+  wingL: [-12, -15, 18]
+  wingR: [-12, 15, -18]

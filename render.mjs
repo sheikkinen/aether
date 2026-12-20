@@ -3,12 +3,14 @@ import {load,dump} from './dist/vendor/js-yaml.mjs';
 import {defaultState, JOINTS, PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
 import {characterBounds, characterFor, createCharacterRig} from './dist/characters.js';
 import {SoftwareRenderer} from './dist/software.js';
+import {loadPosesFromDisk} from './poses.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
 import path from 'node:path';
 const colors=['ff0000','ff5500','ffaa00','ffff00','aaff00','55ff00','00ff00','00ff55','00ffaa','00ffff','00aaff','0055ff','0000ff','5500ff','aa00ff','ff00ff','ff00aa','ff0055'];
+await loadPosesFromDisk();
 const args=process.argv.slice(2);
-if(args.includes('--help')||args.length===0){console.log('Usage: node render.mjs <scene.yaml|standing|reclining|flight> [output-directory]');process.exit(0);}
+if(args.includes('--help')||args.length===0){console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]');process.exit(0);}
 const out=args[1]||'output';
 const input=args[0];
 const state=Object.hasOwn(PRESETS,input)?defaultState(input):load(await readFile(input,'utf8'));

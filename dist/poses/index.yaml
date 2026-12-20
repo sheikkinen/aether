@@ -1,0 +1,6 @@
+# The poses Aether offers, in menu order. To add one: a file like carrying.yaml, listed here.
+- standing.yaml
+- reclining.yaml
+- flight.yaml
+- carrying.yaml
+- fetus.yaml

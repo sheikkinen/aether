@@ -153,6 +153,10 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   copies the likeness from (`references/<id>.png`, beside `index.html`, not part of the repository; *Reference…*
   replaces it for the session), the base prompt every drawing of the character begins with (untick *Begin with the
   character's prompt* to leave it out; place workflows leave it out), and the body's shapes.
+- **Poses** are one YAML file each in `dist/poses/` (listed in menu order in `dist/poses/index.yaml`): name, menu
+  label, optional character, joint rotations and a `description` in prose. Draw adds the description to the end of
+  every step's prompt ("Describe the pose"; `--no-pose-prompt` on the command line), which tells klein what the
+  figure is doing: a carried person, say, that the depth pass cannot show. A saved scene keeps its description.
 - **Command line:** `node draw.mjs <scene.yaml|preset> <out> --prompt "..." [--then klein-edit.yaml --reference conan.png] [--seeds 2] [--quick]`.
 
 ## Architecture

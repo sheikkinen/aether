@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {dump,load} from '../dist/vendor/js-yaml.mjs';
 import {defaultState,JOINTS,posePoints} from '../dist/rig.js';
+import {loadPosesFromDisk} from '../poses.mjs';
+await loadPosesFromDisk();
 import {CHARACTERS,characterBounds,characterFor,createCharacterRig,disposeCharacterRig} from '../dist/characters.js';
 
 // The scene's character: absent means Angel, an unknown name is refused.
