@@ -1,6 +1,7 @@
 // The side panels: joint list and inspector, figure list, character, pose preset and look.
 import {JOINTS, PRESETS} from '../rig.js';
 import {CHARACTERS} from '../characters.js';
+import {wearsWings} from '../props.js';
 import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH} from '../scene.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {bounds, draw, updateProjection, viewPreset} from './view.js';
@@ -44,13 +45,14 @@ export function markCustom() {
   $('preset').value = 'custom';
 }
 
-/** Show or hide what only the Angel has (halo, wings) and the character's description. */
+/** Show or hide what only the Angel has (its halo), the wings of any figure that has them, and the character's
+ * description. */
 function angelControls() {
-  const angel = F().character === 'angel';
+  const angel = F().character === 'angel', wings = wearsWings(F());
   $('haloRow').hidden = !angel;
-  $('attachmentHeading').hidden = !angel;
-  $('attachmentList').hidden = !angel;
-  $('wingsMetric').hidden = !angel;
+  $('attachmentHeading').hidden = !wings;
+  $('attachmentList').hidden = !wings;
+  $('wingsMetric').hidden = !wings;
   $('characterNote').textContent = CHARACTERS[F().character].description;
 }
 
@@ -91,7 +93,7 @@ export function jointButtons() {
   attachments.replaceChildren();
   for (const [id, label, , indent] of JOINTS) {
     const wing = id.startsWith('wing');
-    if (wing && F().character !== 'angel') continue;
+    if (wing && !wearsWings(F())) continue;
     const button = document.createElement('button');
     button.className = 'joint' + (editor.selected === id ? ' active' : '');
     button.style.paddingLeft = (15 + (wing ? 0 : indent * 7)) + 'px';

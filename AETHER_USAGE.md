@@ -134,7 +134,7 @@ A figure may carry props on its joints, so they follow its pose (`dist/props.js`
 
 ```yaml
 props:
-  - prop: halo                # halo or sword
+  - prop: halo                # halo, sword or wings
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame, at the Angel's size
@@ -142,6 +142,12 @@ props:
                               # hanging hand; 90 points it straight forward, 180 down the forearm)
     scale: 1                  # optional: 0.1 to 5
 ```
+
+`wings` is a pair, one on each wing joint, posed by `joints.wingL` and `joints.wingR` as on the Angel; it takes no
+joint or turn, and its offset moves both roots (x mirrored) in the chest's frame. On a skinned body the roots find the
+back by themselves: below and inside the shoulders (10 cm below, 0.12 of their width out, so the tapering feathers show from the shoulder blade), on the
+back's surface there, and the pair is sized to the body's shoulder width against the Angel's. A figure wearing wings
+shows its wing joints in the editor.
 
 At most 8 per figure. A prop grows with its character's scale. On a skinned body (Conan, the Human) the prop stands on
 the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour

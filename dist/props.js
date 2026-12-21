@@ -6,6 +6,7 @@
 // like the Angel; none comes from a model file.
 import * as T from './vendor/three.module.js';
 import {JOINTS} from './rig.js';
+import {addWingFeathers, bodyWingRoot} from './wings.js';
 
 const shade = (color, metalness = 0, roughness = 0.6) => new T.MeshStandardMaterial({color, metalness, roughness});
 const GOLD = shade(0xcab17c, 0.55, 0.42), STEEL = shade(0xb7c2cc, 0.8, 0.25), BRONZE = shade(0x9a7440, 0.6, 0.4),
@@ -55,7 +56,14 @@ function buildSword() {
 export const PROPS = {
   halo: {name: 'Halo', build: buildHalo, joint: 'head', offset: [0, 0.13, -0.11], turn: [0, 0, 0], scale: 1},
   sword: {name: 'Sword', build: buildSword, joint: 'wristR', offset: [0, -0.07, 0.01], turn: [150, 0, 0], scale: 1},
+  // A pair, one wing on each wing joint, posed by those joints; the roots find the body's back (wings.js), and an
+  // offset moves both (x mirrored), in the chest's frame.
+  wings: {name: 'Wings', build: side => addWingFeathers(new T.Group(), side), joint: 'chest', offset: [0, 0, 0], turn: [0, 0, 0], scale: 1,
+    pieces: [{joint: 'wingL', side: 1}, {joint: 'wingR', side: -1}]},
 };
+
+/** Whether a figure has wings to pose: the Angel's own, or the wings prop. */
+export const wearsWings = figure => figure.character === 'angel' || (figure.props ?? []).some(given => given.prop === 'wings');
 
 export const MAX_PROPS = 8;
 const JOINT_IDS = new Set(JOINTS.map(([id]) => id));
@@ -70,6 +78,7 @@ export function readProps(props, who) {
     const what = `${who}, prop ${i + 1}`;
     if (!raw || !Object.hasOwn(PROPS, raw.prop)) throw Error(`${what}: prop must be one of ${Object.keys(PROPS).join(', ')}`);
     const prop = {prop: raw.prop};
+    if (PROPS[raw.prop].pieces && (raw.joint !== undefined || raw.turn !== undefined)) throw Error(`${what}: ${raw.prop} take no joint or turn (pose the wing joints)`);
     if (raw.joint !== undefined) { if (!JOINT_IDS.has(raw.joint)) throw Error(`${what}: unknown joint ${raw.joint}`); prop.joint = raw.joint; }
     if (raw.offset !== undefined) { if (!triple(raw.offset, 2)) throw Error(`${what}: offset must be [x, y, z] within 2 m`); prop.offset = raw.offset.slice(); }
     if (raw.turn !== undefined) { if (!triple(raw.turn, 180)) throw Error(`${what}: turn must be [x, y, z] degrees within 180`); prop.turn = raw.turn.slice(); }
@@ -86,15 +95,27 @@ function buildProps(rig, props) {
     node.removeFromParent();
     node.traverse(child => child.geometry?.dispose());
   }
-  rig.propNodes = props.map(given => {
-    const own = PROPS[given.prop], node = own.build();
-    node.name = own.name;
-    node.matrixAutoUpdate = false;
-    rig.actor.add(node);
+  rig.propNodes = props.flatMap(given => {
+    const own = PROPS[given.prop], offset = new T.Vector3(...(given.offset ?? own.offset)), scale = given.scale ?? own.scale;
     const turn = new T.Quaternion().setFromEuler(new T.Euler(...(given.turn ?? own.turn).map(T.MathUtils.degToRad), 'XYZ'));
-    return {node, joint: given.joint ?? own.joint, offset: new T.Vector3(...(given.offset ?? own.offset)), turn, scale: given.scale ?? own.scale};
+    return (own.pieces ?? [{joint: given.joint ?? own.joint}]).map(({joint, side}) => {
+      const node = own.build(side);
+      node.name = own.name;
+      node.matrixAutoUpdate = false;
+      rig.actor.add(node);
+      return {node, joint, side, offset: side ? offset.clone().setX(offset.x * side) : offset, turn, scale};
+    });
   });
   rig.propsKey = key;
+}
+
+/** Where a prop piece stands in the world: a wing on the body's back, else its joint's bone or the joint itself. */
+function propAnchor(rig, joint, side) {
+  if (!rig.keypoint) return rig.joints[joint].getWorldPosition(new T.Vector3());
+  if (!side) return rig.keypoint(joint);
+  const [x, y, z] = bodyWingRoot(rig), chest = rig.joints.chest;
+  const size = chest.getWorldScale(new T.Vector3()).x;
+  return rig.keypoint('chest').add(new T.Vector3(x * side, y, z).multiplyScalar(size).applyQuaternion(chest.getWorldQuaternion(new T.Quaternion())));
 }
 
 /** Hang a figure's props where their joints are now: on the body's own bone when it has one, else on the joint. */
@@ -103,11 +124,12 @@ export function attachProps(rig, props = []) {
   if (!rig.propNodes.length) return;
   rig.actor.updateMatrixWorld(true);
   const toActor = rig.actor.matrixWorld.clone().invert();
-  for (const {node, joint, offset, turn, scale} of rig.propNodes) {
+  for (const {node, joint, side, offset, turn, scale} of rig.propNodes) {
     const bone = rig.joints[joint], size = bone.getWorldScale(new T.Vector3()).x, facing = bone.getWorldQuaternion(new T.Quaternion());
-    const anchor = rig.keypoint ? rig.keypoint(joint) : bone.getWorldPosition(new T.Vector3());
-    const at = anchor.add(offset.clone().multiplyScalar(size).applyQuaternion(facing));
-    const world = new T.Matrix4().compose(at, facing.multiply(turn), new T.Vector3().setScalar(size * scale));
+    const frame = side ? rig.joints.chest.getWorldQuaternion(new T.Quaternion()) : facing;   // a wing's offset is in the chest's frame
+    const at = propAnchor(rig, joint, side).add(offset.clone().multiplyScalar(size).applyQuaternion(frame));
+    const fit = side && rig.keypoint ? rig.wingFit : 1;   // wings sized to the body's shoulders (wings.js)
+    const world = new T.Matrix4().compose(at, facing.multiply(turn), new T.Vector3().setScalar(size * scale * fit));
     node.matrix.copy(toActor.clone().multiply(world));
     node.updateMatrixWorld(true);
   }
