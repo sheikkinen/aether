@@ -1,11 +1,11 @@
 // A second pair of arms (2026-12-21, for a four-armed figure such as Kali): a skinned body's own arms copied onto a
-// second set of arm bones, rooted a little below and behind the first shoulders and posed by their own joints
+// second set of arm bones, rooted a little below and just behind the first shoulders and posed by their own joints
 // (shoulder2L, elbow2L, wrist2L and the right side's). The copy shares the body's skin, texture and weights; only the
 // weights on arm bones move to the copied bones, so the shoulder edge still rides the chest. Hidden until the figure
 // wears the `arms` prop (props.js).
 
 /** Where the second shoulders sit against the first, in the Angel's units (x for the left side; the right mirrors it). */
-export const SECOND_SHOULDER = [-0.013, -0.06, -0.035];
+export const SECOND_SHOULDER = [-0.013, -0.06, -0.01];
 const ARM_SHARE = 0.35;   // a point belongs to an arm when at least this much of its weight is on that arm's bones
 
 /** The copied bone's name: "UpperArm.L" becomes "UpperArm2.L". */
