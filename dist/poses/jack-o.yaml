@@ -2,6 +2,9 @@
 # in metres; joints: X, Y, Z rotation in degrees for each joint that moves (the rest stay at 0). Fitted to the floor
 # with tools/pose-contacts.mjs (feet, knees, hands and chest at y = 0, nothing below it); root, neck and head
 # refitted after Yasmine's head and trunk were reshaped (brief 947), so her chin rests on the floor again.
+# 2026-12-21: the root turns 160 (was -162) and the hips bend -106.5 (was -144.5), the back taking the rest, so the
+# legs and chest keep their directions: a skinned body's pelvis followed the root upside down, and its hips folded past
+# what a hip can, tearing the skin at the crotch.
 name: Jack-o
 label: Jack-o · Yasmine
 character: yasmina
@@ -9,20 +12,20 @@ description: >-
   The Jack-O crouch: she stands bent over with her feet on the ground behind her and her legs nearly straight, hips
   raised high as the highest point, her back arched steeply down to her chest pressed flat on the ground, her chin on
   the ground with her face toward her hands, and both arms stretched straight forward flat along the ground.
-rootY: 0.5242
+rootY: 0.5582
 joints:
-  root: [-162, 0, 0]
-  spine: [-37, 0, 0]
-  chest: [-51, 0, 0]
+  root: [160, 0, 0]
+  spine: [-4, 0, 0]
+  chest: [-31, 0, 0]
   neck: [-55, 0, 0]
-  head: [-5, 0, 0]
-  shoulderL: [165, 0, 0]
-  shoulderR: [165, 0, 0]
+  head: [-10, 0, 0]
+  shoulderL: [150, 0, 0]
+  shoulderR: [150, 0, 0]
   elbowL: [6.5, 0, 0]
   elbowR: [6.5, 0, 0]
-  hipL: [-144.5, 0, 6]
-  hipR: [-144.5, 0, -6]
+  hipL: [-106.5, 0, 6]
+  hipR: [-106.5, 0, -6]
   kneeL: [12.5, 0, 0]
   kneeR: [12.5, 0, 0]
-  ankleL: [-33.5, 0, 0]
-  ankleR: [-33.5, 0, 0]
+  ankleL: [-27, 0, 0]
+  ankleR: [-27, 0, 0]
