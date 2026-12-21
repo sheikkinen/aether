@@ -60,7 +60,13 @@ export const PROPS = {
   // offset moves both (x mirrored), in the chest's frame.
   wings: {name: 'Wings', build: side => addWingFeathers(new T.Group(), side), joint: 'chest', offset: [0, 0, 0], turn: [0, 0, 0], scale: 1,
     pieces: [{joint: 'wingL', side: 1}, {joint: 'wingR', side: -1}]},
+  // A second pair of arms: not built here but the skinned body's own arms copied onto their own joints
+  // (second-arms.js); the prop shows them. It takes no joint, offset, turn or scale.
+  arms: {name: 'Second arms', limb: true},
 };
+
+/** Whether a figure wears a second pair of arms (the arms prop) and so has their joints to pose. */
+export const wearsArms = figure => (figure.props ?? []).some(given => given.prop === 'arms');
 
 /** Whether a figure has wings to pose: the Angel's own, or the wings prop. */
 export const wearsWings = figure => figure.character === 'angel' || (figure.props ?? []).some(given => given.prop === 'wings');
@@ -78,6 +84,7 @@ export function readProps(props, who) {
     const what = `${who}, prop ${i + 1}`;
     if (!raw || !Object.hasOwn(PROPS, raw.prop)) throw Error(`${what}: prop must be one of ${Object.keys(PROPS).join(', ')}`);
     const prop = {prop: raw.prop};
+    if (PROPS[raw.prop].limb && ['joint', 'offset', 'turn', 'scale'].some(key => raw[key] !== undefined)) throw Error(`${what}: arms take no joint, offset, turn or scale (pose the second arm joints)`);
     if (PROPS[raw.prop].pieces && (raw.joint !== undefined || raw.turn !== undefined)) throw Error(`${what}: ${raw.prop} take no joint or turn (pose the wing joints)`);
     if (raw.joint !== undefined) { if (!JOINT_IDS.has(raw.joint)) throw Error(`${what}: unknown joint ${raw.joint}`); prop.joint = raw.joint; }
     if (raw.offset !== undefined) { if (!triple(raw.offset, 2)) throw Error(`${what}: offset must be [x, y, z] within 2 m`); prop.offset = raw.offset.slice(); }
@@ -95,7 +102,8 @@ function buildProps(rig, props) {
     node.removeFromParent();
     node.traverse(child => child.geometry?.dispose());
   }
-  rig.propNodes = props.flatMap(given => {
+  if (rig.secondArms) rig.secondArms.visible = props.some(given => PROPS[given.prop].limb);
+  rig.propNodes = props.filter(given => !PROPS[given.prop].limb).flatMap(given => {
     const own = PROPS[given.prop], offset = new T.Vector3(...(given.offset ?? own.offset)), scale = given.scale ?? own.scale;
     const turn = new T.Quaternion().setFromEuler(new T.Euler(...(given.turn ?? own.turn).map(T.MathUtils.degToRad), 'XYZ'));
     return (own.pieces ?? [{joint: given.joint ?? own.joint}]).map(({joint, side}) => {

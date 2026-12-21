@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {dump, load} from '../dist/vendor/js-yaml.mjs';
 import {createCharacterRig} from '../dist/characters.js';
-import {PROPS, readProps, wearsWings} from '../dist/props.js';
+import {PROPS, readProps, wearsArms, wearsWings} from '../dist/props.js';
 import {WING_ROOT} from '../dist/wings.js';
+import {withSecondArms} from '../dist/second-arms.js';
+import {isSecondArm} from '../dist/rig.js';
 import {newScene, placeFigure, readScene} from '../dist/scene.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 
@@ -76,3 +78,27 @@ assert.ok(Math.abs(boned.wingRoot[0] - 0.12 * shoulderInChest.x) < 1e-6 && Math.
   'the root is found below and inside the shoulders');
 assert.equal(boned.wingRoot[2], WING_ROOT[2], 'with no skin to search, the Angel\'s depth');
 console.log('Wing roots are found from the body\'s shoulders PASS');
+
+// A second pair of arms: the arms prop shows a skinned body's copied arms; the joints are on every rig.
+assert.ok(['shoulder2L', 'elbow2L', 'wrist2R'].every(id => rig.joints[id]), 'every rig has the second arm joints');
+assert.ok(isSecondArm('elbow2R') && !isSecondArm('elbowR'), 'isSecondArm names only the second pair');
+assert.ok(wearsArms({props: [{prop: 'arms'}]}) && !wearsArms({props: [{prop: 'wings'}]}), 'wearsArms: the arms prop');
+assert.throws(() => readProps([{prop: 'arms', scale: 2}], 'Figure 1'), /arms take no joint, offset, turn or scale/);
+const plain = createCharacterRig('angel');
+placeFigure(plain, {...scene.figures[0], props: [{prop: 'arms'}]}, false);
+assert.equal(plain.propNodes.length, 0, 'the arms prop builds no shapes of its own');
+console.log('A second pair of arms is a prop with its own joints PASS');
+
+// The copy itself (second-arms.js), on a made-up two-bone arm per side.
+const model = {bones: [{name: 'Chest', parent: -1, head: [0, 1, 0]}, {name: 'UpperArm.L', parent: 0, head: [0.2, 1, 0]}, {name: 'Hand.L', parent: 1, head: [0.5, 1, 0]},
+  {name: 'UpperArm.R', parent: 0, head: [-0.2, 1, 0]}], arrays: {position: Float32Array.of(0, 1, 0, 0.3, 1, 0, 0.4, 1, 0, 0.45, 1.1, 0),
+  normal: new Float32Array(12), skinIndex: Uint16Array.of(0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 2, 0, 0), skinWeight: Float32Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0),
+  index: Uint32Array.of(0, 1, 2, 1, 2, 3)}};
+const doubled = withSecondArms(model, side => [0, -0.1, 0]);
+assert.deepEqual(doubled.bones.slice(4).map(b => b.name), ['UpperArm2.L', 'Hand2.L', 'UpperArm2.R'], 'each arm bone is copied');
+assert.equal(doubled.bones[5].parent, 4, 'a copied hand hangs on the copied upper arm');
+assert.equal(doubled.bones[4].parent, 0, 'and the copied upper arm on the chest');
+assert.equal(doubled.secondIndex.length, 3, 'only the triangle wholly on the arm is copied');
+assert.deepEqual([...doubled.arrays.skinIndex.slice(16, 20)], [4, 0, 0, 0], 'a copied point is weighted to the copied bone');
+assert.ok(Math.abs(doubled.arrays.position[13] - 0.9) < 1e-6, 'and moved with it');
+console.log('Arms are copied onto their own bones PASS');

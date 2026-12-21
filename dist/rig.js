@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.js';
 import {bendSpine, CHEST_HEIGHT} from './bend.js';
 import {addWingFeathers, WING_ROOT} from './wings.js';
+import {SECOND_SHOULDER} from './second-arms.js';
 export {CHEST_HEIGHT};
 export const rad = n => T.MathUtils.degToRad(n);
 export const JOINTS = [
@@ -9,8 +10,12 @@ export const JOINTS = [
  ['shoulderR','Right shoulder','chest',3],['elbowR','Right elbow','shoulderR',4],['wristR','Right wrist','elbowR',5],
  ['hipL','Left hip','root',1],['kneeL','Left knee','hipL',2],['ankleL','Left ankle','kneeL',3],
  ['hipR','Right hip','root',1],['kneeR','Right knee','hipR',2],['ankleR','Right ankle','kneeR',3],
- ['wingL','Left wing','chest',3],['wingR','Right wing','chest',3]
+ ['wingL','Left wing','chest',3],['wingR','Right wing','chest',3],
+ ['shoulder2L','Second left shoulder','chest',3],['elbow2L','Second left elbow','shoulder2L',4],['wrist2L','Second left wrist','elbow2L',5],
+ ['shoulder2R','Second right shoulder','chest',3],['elbow2R','Second right elbow','shoulder2R',4],['wrist2R','Second right wrist','elbow2R',5]
 ];
+/** Whether a joint belongs to the second pair of arms (second-arms.js), shown only on a figure wearing them. */
+export const isSecondArm = id => /^(shoulder|elbow|wrist)2[LR]$/.test(id);
 // The poses, one file each in poses/ (poses/index.yaml lists them in menu order); loadPoses fills this before use.
 export const PRESETS = {};
 /** Read the pose files listed in poses/index.yaml into PRESETS; readText(name) gives a file's text. */
@@ -70,6 +75,9 @@ export function createRig(){
  const ankle=j('ankle'+side,knee,0,-.41,0);
  ell(ankle,dark,0,0,0,.054,.06,.055);ell(ankle,steel,0,-.055,.064,.066,.059,.125);ell(ankle,edge,0,-.044,.15,.057,.015,.025);
  const wing=j('wing'+side,chest,WING_ROOT[0]*s,WING_ROOT[1],WING_ROOT[2]);addWingFeathers(wing,s);   // the feathers: wings.js
+ // The second arms' joints (no shapes of their own: a skinned body copies its arms onto them, second-arms.js).
+ const shoulder2=j('shoulder2'+side,chest,(.218+SECOND_SHOULDER[0])*s,.395-CHEST_HEIGHT+SECOND_SHOULDER[1],SECOND_SHOULDER[2]);
+ j('wrist2'+side,j('elbow2'+side,shoulder2,0,-.285,0),0,-.25,0);
  }
  // Continuous closed overskirt with a folded rim. Ring centres follow leg joints.
  const rings=5,N=48,positions=new Float32Array(rings*N*3),indices=[];
@@ -78,7 +86,7 @@ export function createRig(){
  for(let i=1;i<N-1;i++)indices.push((rings-1)*N,(rings-1)*N+i,(rings-1)*N+i+1);
  const skirtGeo=new T.BufferGeometry();skirtGeo.setAttribute('position',new T.BufferAttribute(positions,3));skirtGeo.setIndex(indices);const robe=mesh(actor,skirtGeo,cloth);robe.name='Draped gown';robe.frustumCulled=false;robe.material.side=T.DoubleSide;
  const markerMat=new T.MeshBasicMaterial({color:0xe9b86f,depthTest:false});const markerNodes={};
- for(const [id] of JOINTS){markerNodes[id]=ell(markers,markerMat,0,0,0,.025,.025,.025);markerNodes[id].renderOrder=10}
+ for(const [id] of JOINTS){markerNodes[id]=ell(markers,markerMat,0,0,0,.025,.025,.025);markerNodes[id].renderOrder=10;if(isSecondArm(id))markerNodes[id].visible=false}
  function refresh(){
   bendSpine(spine,chest);
   actor.updateMatrixWorld(true);
