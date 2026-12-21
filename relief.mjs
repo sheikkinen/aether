@@ -11,6 +11,7 @@ const RELIEF_FACING = 0.25;      // a relief view seeing a surface more edge-on 
 const RELIEF_HIDDEN_BY = 0.015;  // metres behind the nearest surface at which a point counts as hidden
 const RELIEF_FADE = 0.15;        // the relief fades out over this share of the frame toward its edge
 const GREY_BACKDROP = 14;        // a pixel whose channels differ by less than this is the backdrop
+const MIDDLE_SEARCH = [0.4, 0.6], MIDDLE_ROWS = [0.3, 0.6];   // where middleLine looks for the body's centre groove (shares of width, height)
 
 /** A box blur of `values` over the pixels in `mask` only, `reach` pixels each way (rows, then columns). */
 function maskedBox(values, mask, w, h, reach) {
@@ -32,7 +33,21 @@ function maskedBox(values, mask, w, h, reach) {
   return pass(pass(values, true), false);
 }
 
-/** The drawing's relief: per pixel, its lightness over its broad lightness, held in RELIEF_RANGE (1 on the backdrop). */
+/** The body's middle line in a relief picture: the darkest column near the frame's centre over the middle rows (the
+ * groove of the spine, or the breastbone and navel), so the mirror lands the drawn groove on itself. */
+function middleLine(factor, w, h) {
+  let best = w / 2, low = Infinity;
+  for (let x = Math.floor(w * MIDDLE_SEARCH[0]); x < w * MIDDLE_SEARCH[1]; x++) {
+    let sum = 0;
+    for (let y = Math.floor(h * MIDDLE_ROWS[0]); y < h * MIDDLE_ROWS[1]; y++) sum += factor[y * w + x];
+    if (sum < low) { low = sum; best = x; }
+  }
+  return best;
+}
+
+/** The drawing's relief: per pixel, its lightness over its broad lightness, held in RELIEF_RANGE (1 on the backdrop),
+ * averaged with its own mirror image about the body's middle line, so the two sides match: a drawing models one
+ * shoulder blade more than the other. */
 export function reliefPicture({width: w, height: h, data}) {
   const light = new Float32Array(w * h), mask = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) {
@@ -42,7 +57,12 @@ export function reliefPicture({width: w, height: h, data}) {
   }
   const broad = maskedBox(light, mask, w, h, Math.round(RELIEF_REACH * h)), factor = new Float32Array(w * h).fill(1);
   for (let i = 0; i < w * h; i++) if (mask[i] && broad[i] > 0) factor[i] = Math.min(RELIEF_RANGE[1], Math.max(RELIEF_RANGE[0], light[i] / broad[i]));
-  return factor;
+  const axis = middleLine(factor, w, h), even = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const twin = Math.round(2 * axis - x);
+    even[y * w + x] = twin >= 0 && twin < w ? (factor[y * w + x] + factor[y * w + twin]) / 2 : factor[y * w + x];
+  }
+  return even;
 }
 
 /** The relief factor the views (each {pv, eye, depth, relief, picture}) give a point with normal `normal`: their

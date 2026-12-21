@@ -48,7 +48,8 @@ const EAR_SIDE = 0.072, EAR_BELOW_TOP = [0.12, 0.175], EAR_BEHIND_NOSE = [0.1, 0
                              // ears, measured 2026-12-20; the scan's ribbon lies outside the band), are
                              // the ears, which keep the model's own skin: drawn ears speckle where hair lies behind them
 const RELIEF_VIEWS = ['torsoFront', 'torsoBack'];   // with a base skin: drawings whose light and shade only (relief.mjs) model the body
-const RELIEF_STRENGTH = 1;   // how much of the drawn relief is laid on (1: all of it, within relief.mjs RELIEF_RANGE)
+const RELIEF_STRENGTH = {torsoFront: 1.2, torsoBack: 1.6};   // how much of each drawing's relief is laid on (1: all of it);
+                             // the drawings model the ribs and shoulder blades faintly
 const EVEN_ROUNDS = 100;   // rounds of neighbour averaging that set how broad a lightness difference evenBase removes
 const NECK_LOW = HEAD_WEIGHT, NECK_HIGH = 0.8;   // with a base skin: the head bone's weight where the drawings start and where they take over
 
@@ -375,7 +376,7 @@ async function bake(id, folder, out, size, basePath) {
     const drawn = await readPng(path.join(folder, name + '.png')).catch(() => null);
     if (!drawn) continue;
     const view = viewOf(name, JSON.parse(await readFile(path.join(folder, name + '.camera.json'), 'utf8')), drawn, body);
-    view.relief = reliefPicture(drawn); reliefViews.push(view);
+    view.relief = reliefPicture(drawn).map(f => 1 + RELIEF_STRENGTH[name] * (f - 1)); reliefViews.push(view);
   }
   const headZ = points.filter((_, k) => k % 3 === 2 && head[(k - 2) / 3]), headBack = Math.min(...headZ), headFront = Math.max(...headZ);
   const headX = points.filter((_, k) => k % 3 === 0 && head[k / 3]), headMiddle = (Math.min(...headX) + Math.max(...headX)) / 2;
@@ -396,7 +397,7 @@ async function bake(id, folder, out, size, basePath) {
     if (filledIn) for (let d = 0; d < 3; d++) colour[d] = s * fallback[A + d] + t * fallback[B + d] + r * fallback[C + d];
     const ear = onHead && Math.abs(point.x - headMiddle) > EAR_SIDE && headHigh - point.y > EAR_BELOW_TOP[0] && headHigh - point.y < EAR_BELOW_TOP[1]
       && headFront - point.z > EAR_BEHIND_NOSE[0] && headFront - point.z < EAR_BEHIND_NOSE[1];
-    if (reliefViews.length && !onHead) base.relief[i] = 1 + RELIEF_STRENGTH * (reliefAt(reliefViews, point, normal) - 1);
+    if (reliefViews.length && !onHead) base.relief[i] = reliefAt(reliefViews, point, normal);
     if (base) for (let d = 0; d < 3; d++) base.even[i * 3 + d] = s * evenAt[A + d] + t * evenAt[B + d] + r * evenAt[C + d];
     share[i] = !base ? 1 : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
     pixels[i * 4] = colour[0]; pixels[i * 4 + 1] = colour[1]; pixels[i * 4 + 2] = colour[2]; filled[i] = 1;
