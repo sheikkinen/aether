@@ -50,6 +50,14 @@ renderer.setClearColor(0x161e29);renderer.render(scene,camera);await writeFile(p
 let low=Infinity,high=-Infinity;for(let x of [bbox.min.x,bbox.max.x])for(let y of [bbox.min.y,bbox.max.y])for(let z of [bbox.min.z,bbox.max.z]){const d=-new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse).z;low=Math.min(low,d);high=Math.max(high,d)}
 scene.overrideMaterial={uniforms:{low:{value:Math.max(.01,low-.05)},high:{value:Math.max(low+.1,high+.1)}}};
 renderer.setClearColor(0);renderer.render(scene,camera);await writeFile(path.join(out,'aether-depth.png'),png(image.data));
+// A comic ink line where the depth jumps (the figures' outline and where one part lies over another), on the rgb:
+// aether-ink.png. An outline belongs to the view, so it is drawn here, never baked into a skin.
+const INK_STEP=18,INK_WIDTH=Math.max(1,Math.round(h/700));{const dep=image.data,ink=rgb.slice(),at=(x,y)=>dep[(y*w+x)*4];
+ const paint=(x,y,r)=>{for(let j=y-r+1;j<=y+r;j++)for(let i=x-r+1;i<=x+r;i++)if(i>=0&&j>=0&&i<w&&j<h)ink.set([12,10,10,255],(j*w+i)*4);};
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const d=at(x,y),right=at(x+1,y),down=at(x,y+1);
+  if(!d!==!right||!d!==!down)paint(x,y,INK_WIDTH);   // the outline against the background: bold
+  else if(d&&(Math.abs(d-right)>INK_STEP||Math.abs(d-down)>INK_STEP))paint(x,y,1);}   // one part over another: thin
+ await writeFile(path.join(out,'aether-ink.png'),png(ink));}
 // The scene's background picture (a path from the scene file's folder) behind the figures: aether-scene.png, and the
 // figures' outline from the depth pass (nothing drawn stays black): aether-mask.png.
 const mask=new Uint8ClampedArray(w*h*4);for(let i=0;i<w*h;i++){const on=image.data[i*4]+image.data[i*4+1]+image.data[i*4+2]>0?255:0;mask.set([on,on,on,255],i*4);}
@@ -67,4 +75,4 @@ await writeFile(path.join(out,'aether-pose.png'),png(data));
 // Each figure's OpenPose points in pixels (null when off the picture), for tools that crop around a head or a hand.
 await writeFile(path.join(out,'keypoints.json'),JSON.stringify(rigs.map(rig=>posePoints(rig).map(p=>{const q=p.clone().project(camera);return Math.abs(q.z)<=1?[Math.round((q.x+1)*w/2),Math.round((1-q.y)*h/2)]:null}))));
 await writeFile(path.join(out,'scene.yaml'),dump(state));
-console.log(JSON.stringify({output:path.resolve(out),resolution:[w,h],passes:['rgb','depth','pose'],renderer:'cpu'},null,2));
+console.log(JSON.stringify({output:path.resolve(out),resolution:[w,h],passes:['rgb','depth','ink','pose'],renderer:'cpu'},null,2));

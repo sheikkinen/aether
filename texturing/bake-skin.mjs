@@ -28,16 +28,22 @@ const SHADE_REACH = 0.02;    // light and shade broader than this share of a pic
 const FACE_SHADE_REACH = 0.06;   // the same for the close-up face, whose features are three times larger
 const HAIR_EDGE = 6;         // pixels next to hair (within this many) are its soft edge and count as hair too
 const HAIR_DARK = 70;        // off the head, a pixel darker than this (the brightest channel) is hair hanging down
-const MIN_FACING = 0.08;     // a view seeing a surface more edge-on than this is not taken
+const DRAWN = process.env.BAKE_DRAWN === '1';   // a drawn (inked) look: the drawings' own shading is kept and edge-on ink is not taken
+const BACKDROP_NEAR = 36;    // drawn close-ups: a pixel this close (summed channels) to the corners' colour is backdrop
+const INK_DARK = 60;
+const INK_KEPT = ['handLeft', 'handRight', 'footLeft', 'footRight'];   // drawn close-ups whose ink (nail and knuckle outlines) lies on the model's own fingers and toes         // drawn mode: a body pixel darker than this (the brightest channel) is ink outline, not skin
+const MIN_FACING = DRAWN ? +(process.env.DRAWN_FACING || 0.35) : 0.08;     // a view seeing a surface more edge-on than this is not taken
 const HEAD_MIN_FACING = 0.3;   // the same for a head close-up: its edge-on pixels (jaw underside, ear rims) smear
 const HIDDEN_BY = 0.015;     // metres behind the nearest surface at which a point counts as hidden
+const NEAR = 0.01;           // metres: a triangle with a corner nearer the camera than this is not drawn into its depth
 const MARGIN = 3;            // depth-buffer pixels a nearer surface hides around its outline (a drawn edge is not exact)
 const FACE_FRONT = 0.6;      // a head point this far forward (0 back of the head, 1 the nose tip) and facing forward by at least
 const FACE_FACING = 0.3;  // this much takes one drawing only (the close-up, else the front): drawings place a face each a little
                              // differently, and two blended show two faces; the cheek behind the eyes is left to the side close-ups
 const LOW_HEAD = 0.35;       // below this share of the head's height (jaw, earlobes) dark hair in a drawing is not taken
 const HEAD_WEIGHT = 0.15;     // a point counts as the head when the head bone and the bones under it weigh this much
-const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight', 'chest'];   // close-up drawings, each with its camera
+const BODY_CLOSE_UPS = ['chest', 'handLeft', 'handRight', 'footLeft', 'footRight', 'kneeLeft', 'kneeRight', 'elbowLeft', 'elbowRight'];   // body close-ups, each with its camera
+const CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight', ...BODY_CLOSE_UPS];   // close-up drawings, each with its camera
 const HEAD_CLOSE_UPS = ['face', 'headBack', 'headLeft', 'headRight'];
 const CLOSE_UP_LEAD = 60;    // a body close-up outweighs the whole-body views this many times where it sees the point,
 const CLOSE_UP_FADE = 0.25;  // fading out over this share of its frame toward the frame's edge
@@ -130,10 +136,18 @@ function evenSkin(picture, target, reach = SHADE_REACH) {
   for (let c = 0; c < 3; c++) mean[c] /= count || 1;
   const level = (mean[0] + mean[1] + mean[2]) / 3, out = new Uint8ClampedArray(data);
   for (let i = 0; i < w * h; i++) {
-    if (!mask[i] || broad[i] < HAIR_DARK || light[i] < HAIR_DARK) continue;   // hair stays as drawn: evening it speckles it
+    if (DRAWN || !mask[i] || broad[i] < HAIR_DARK || light[i] < HAIR_DARK) continue;   // hair stays as drawn: evening it speckles it
     for (let c = 0; c < 3; c++) out[i * 4 + c] = data[i * 4 + c] * (level / broad[i]) * ((target ?? mean)[c] / mean[c]);
   }
+  if (DRAWN) for (let i = 0; i < w * h; i++) if (mask[i] && light[i] >= HAIR_DARK)   // drawn: the drawing's shading kept, only its colour matched
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = matchChannel(data[i * 4 + c], mean[c], (target ?? mean)[c]);
   return {picture: {width: w, height: h, data: out, hair}, mean};
+}
+
+/** One channel moved so `from` becomes `to`: darkened by scaling, lightened by scaling the distance to white,
+ * so pale parts (nails, highlights) stay below white. */
+function matchChannel(value, from, to) {
+  return to <= from ? value * to / from : 255 - (255 - value) * (255 - to) / Math.max(1, 255 - from);
 }
 
 /** A view's camera, its picture and the body's nearest depth in its frame, grown by MARGIN. */
@@ -148,6 +162,7 @@ function viewOf(name, spec, picture, body) {
   }
   const depth = new Float32Array(w * h).fill(Infinity);
   triangles(body.index, screen, w, h, (x, y, s, t, r, A, B, C) => {
+    if (screen[A + 2] <= NEAR || screen[B + 2] <= NEAR || screen[C + 2] <= NEAR) return;   // behind a close-up camera: mirrored into the frame
     const z = s * screen[A + 2] + t * screen[B + 2] + r * screen[C + 2], i = y * w + x;
     if (z < depth[i]) depth[i] = z;
   });
@@ -160,7 +175,7 @@ function viewOf(name, spec, picture, body) {
     }
     grown[y * w + x] = low;
   }
-  return {name, pv, eye: camera.position.clone(), picture, depth: grown, headOnly: HEAD_ONLY_VIEWS.includes(name) || HEAD_CLOSE_UPS.includes(name), bodyOnly: name === 'chest'};
+  return {name, pv, eye: camera.position.clone(), picture, depth: grown, headOnly: HEAD_ONLY_VIEWS.includes(name) || HEAD_CLOSE_UPS.includes(name), bodyOnly: BODY_CLOSE_UPS.includes(name)};
 }
 
 /** Call `each(x, y, s, t, r, A, B, C)` for every pixel inside every triangle, given 2D corners at stride 3 or 2. */
@@ -195,10 +210,20 @@ function sample(view, point, normal, where, p, toEye, faceView) {
   if (x < 0 || y < 0 || x >= w || y >= h || p.w > view.depth[y * w + x] + HIDDEN_BY) return null;
   const i = (y * w + x) * 4, [r, g, b] = [data[i], data[i + 1], data[i + 2]];
   const grey = Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= HAIR_DARK;   // the backdrop, not black hair
-  if (where === 'low' && !HEAD_CLOSE_UPS.includes(view.name) && Math.max(r, g, b) < HAIR_DARK) return null;   // hair hanging down in a whole-body view; the close-ups tie it up
-  if (grey || (!onHead && (Math.max(r, g, b) - Math.min(r, g, b) < GREY || view.picture.hair[y * w + x]))) return null;
+  if (where === 'low' && !HEAD_CLOSE_UPS.includes(view.name) && Math.max(r, g, b) < HAIR_DARK) return null;
+  if (DRAWN && where === 'body' && !INK_KEPT.includes(view.name) && Math.max(r, g, b) < INK_DARK) return null;   // drawn ink off the head: the outline is the renderer's, and drawn toes and fingers sit a little off the model's   // hair hanging down in a whole-body view; the close-ups tie it up
+  if (DRAWN && view.bodyOnly) {   // a drawn close-up: only its own backdrop colour is backdrop; pale nails and creases are low in colour too
+    view.backdrop ??= backdropOf(view.picture);
+    if (Math.abs(r - view.backdrop[0]) + Math.abs(g - view.backdrop[1]) + Math.abs(b - view.backdrop[2]) < BACKDROP_NEAR) return null;
+  } else if (grey || (!onHead && (Math.max(r, g, b) - Math.min(r, g, b) < GREY || !DRAWN && view.picture.hair[y * w + x]))) return null;   // drawn: dark ink is skipped above, its neighbours kept
   const edge = Math.min(x, y, w - 1 - x, h - 1 - y) / (CLOSE_UP_FADE * h);
   return {facing, r, g, b, lead: view.bodyOnly ? CLOSE_UP_LEAD * Math.min(1, edge) + 1e-6 : 1};   // nothing at the frame's edge
+}
+
+/** The mean colour of a picture's four corners: its plain backdrop. */
+function backdropOf({width: w, height: h, data}) {
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1].map(i => i * 4);
+  return [0, 1, 2].map(c => corners.reduce((sum, i) => sum + data[i + c], 0) / 4);
 }
 
 /** The colour the views give a point with normal `normal` (into `out`, 0-255), led by the view facing it most
@@ -399,7 +424,7 @@ async function bake(id, folder, out, size, basePath) {
       && headFront - point.z > EAR_BEHIND_NOSE[0] && headFront - point.z < EAR_BEHIND_NOSE[1];
     if (reliefViews.length && !onHead) base.relief[i] = reliefAt(reliefViews, point, normal);
     if (base) for (let d = 0; d < 3; d++) base.even[i * 3 + d] = s * evenAt[A + d] + t * evenAt[B + d] + r * evenAt[C + d];
-    share[i] = !base ? 1 : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
+    share[i] = !base ? 1 : DRAWN ? (seen ? 1 : 0) : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
     pixels[i * 4] = colour[0]; pixels[i * 4 + 1] = colour[1]; pixels[i * 4 + 2] = colour[2]; filled[i] = 1;
   }, 2);
   if (base) overBase(pixels, share, base, filled);
