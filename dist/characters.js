@@ -20,8 +20,8 @@ export async function loadModels(read) {
   }
 }
 
-/** Whether a character can be built: it needs no model, or its model is loaded. */
-export const characterReady = id => !CHARACTERS[id].model || Boolean(MODELS[id]);
+/** Whether a character can be built: it needs no model, its model is loaded, or it has a body of its own without one. */
+export const characterReady = id => !CHARACTERS[id].model || CHARACTERS[id].modelOptional || Boolean(MODELS[id]);
 
 export function characterFor(scene) {
   if (!Object.hasOwn(scene, 'character')) return 'angel';
@@ -44,7 +44,7 @@ export function createCharacterRig(character) {
   rig.markerNodes.wingR.visible = false;
   rig.actor.scale.setScalar(scale);
   const refreshBody = build(T, rig, MODELS[character]);
-  applyFit(rig, CHARACTERS[character].fit);
+  if (!MODELS[character]) applyFit(rig, CHARACTERS[character].fit);   // the fit shapes a hand-built body; a model is its own shape
   const applyAngelPose = rig.apply;
   rig.apply = state => {
     applyAngelPose({...state, halo: false});   // the figure scales about the floor: the scene's root height is the Angel's, so feet that touch the floor on the Angel touch it on every character

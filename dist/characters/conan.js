@@ -1,6 +1,7 @@
 import {CHEST_HEIGHT} from '../bend.js';
 // Conan: a massive barbarian with long black hair, a brown tunic and a sword.
 import {bendShell} from './shape.js';
+import {bakedMaterial, makeSkinnedBody} from '../skinned.js';
 // The definition below is everything Aether knows about the character: the UI names, the size, the picture klein
 // copies the likeness from, and the words every drawing of it begins with. The body's shapes follow.
 
@@ -25,8 +26,20 @@ export const CHARACTER = {
     right: {picture: 'references/conan-right.png', camera: {position: [-4.4348, 1.0671, 0.0156], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
     frontRight: {picture: 'references/conan-frontRight.png', camera: {position: [-3.2558, 1.0671, 3.2714], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}}}},
   prompt: 'A huge, broad-shouldered barbarian with long straight black hair to his shoulders, a dark, scarred, clean-shaven face and blazing blue eyes, a bull neck and heavily muscled bare arms, in a rough brown tunic with a broad leather belt and a long blade at his hip.',
-  build: makeHeroBody,
+  // The rigged MakeHuman body (game-engine tools/aether/conan_body.py), when dist/models/ holds it; without it the hero
+  // mannequin below is built. Its skin is the base skin under drawn head close-ups (bake-skin.mjs).
+  model: 'models/conan',
+  skin: 'models/conan-skin.png',
+  modelOptional: true,
+  build: makeConanBody,
 };
+
+/** The rigged body when its model is loaded, else the hero mannequin. */
+function makeConanBody(THREE, rig, model) {
+  if (!model) return makeHeroBody(THREE, rig);
+  if (model.skin) rig.bakedMaterial = bakedMaterial(THREE, model.skin);
+  return makeSkinnedBody(THREE, rig, model, new THREE.MeshStandardMaterial({color: 0xb08a6e, roughness: 0.8}));
+}
 
 // Conan's body on Aether's own joints (brief 925 addendum 2026-12-20 (11)): a broad, heavily muscled man with long hair
 // down his back, a sleeveless tunic whose hem hangs at mid-thigh, and a sword in its scabbard at his left hip. The
