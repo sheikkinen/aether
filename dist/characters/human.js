@@ -17,7 +17,7 @@ export const CHARACTER = {
 };
 
 /** The body on a rig, from its loaded model (characters.js loadModels). */
-function makeHumanBody(THREE, rig, model) {
+export function makeHumanBody(THREE, rig, model) {
   if (model.skin) rig.bakedMaterial = bakedMaterial(THREE, model.skin);
   return makeSkinnedBody(THREE, rig, model, new THREE.MeshStandardMaterial({color: 0xc9b3a3, roughness: 0.8}));
 }

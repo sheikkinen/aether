@@ -13,8 +13,9 @@ assert.throws(()=>characterFor({character:'zeus'}),/Unknown character/);
 assert.throws(()=>characterFor({character:7}),/Unknown character/);
 for(const [id,character] of Object.entries(CHARACTERS)){assert.equal(character.id,id);assert.ok(character.name&&character.prompt&&character.scale>0,id+' is fully defined');assert.ok(character.reference===null||/^references\/[a-z]+\.png$/.test(character.reference),id+' names its reference under references/');}
 console.log('Each character file defines name, size, reference and prompt PASS');
-assert.deepEqual(Object.keys(CHARACTERS),['angel','conan','yasmina','human']);
+assert.deepEqual(Object.keys(CHARACTERS),['angel','conan','yasmina','human','human-full']);
 assert.equal(characterReady('human'),false,'the human body needs its model, not part of the repository');
+assert.equal(characterReady('human-full'),false,'so does the fuller one');
 assert.throws(()=>createCharacterRig('human'),/model models\/human\.json\/\.bin is missing/);
 
 // Each character builds on the same joints, holds a pose, and stands on the floor at its own height.
