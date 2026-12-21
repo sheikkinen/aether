@@ -22,6 +22,6 @@ http.createServer(async(req,res)=>{
   const target=path.resolve(root,'.'+(name==='/'?'/index.html':name));
   if(!target.startsWith(root)){res.writeHead(403).end();return;}
   const bytes=await readFile(target);
-  res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream'}).end(bytes);
+  res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-cache'}).end(bytes);   // no-cache: a rebaked skin or a pulled change shows on reload
  } catch {res.writeHead(404).end('Not found');}
 }).listen(port,'127.0.0.1',()=>console.log('Aether at http://127.0.0.1:'+port+' · ComfyUI at '+comfy.origin));
