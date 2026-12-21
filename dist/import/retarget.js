@@ -42,9 +42,27 @@ function frontTurn(hips, up) {
   return new T.Quaternion().setFromAxisAngle(UP, -Math.atan2(facing.x, facing.z));
 }
 
+// A point whose bone sits on a neighbouring point's (CMU's top spine bone on its neck, its finger base on its wrist)
+// has no direction: the next candidate bone is taken, or the point is done without.
+const NEIGHBOURS = {chest: ['neck', 'pelvis'], spine: ['chest', 'pelvis'], headEnd: ['head'],
+  handEndL: ['wristL'], handEndR: ['wristR'], toeL: ['ankleL'], toeR: ['ankleR']};
+
+/** Keep only points that stand apart from their neighbours (changes names in place). */
+function separatePoints(skeleton, names, candidates) {
+  const at = bone => skeleton.bones.get(bone).pos;
+  const legs = names.hipL && names.ankleL ? at(names.hipL).distanceTo(at(names.ankleL)) : 1;
+  for (const [point, near] of Object.entries(NEIGHBOURS)) {
+    if (!names[point]) continue;
+    const apart = bone => near.every(other => !names[other] || (names[other] !== bone && at(names[other]).distanceTo(at(bone)) > 0.03 * legs));
+    const bone = candidates[point].find(apart);
+    if (bone) names[point] = bone; else delete names[point];
+  }
+}
+
 /** The source points in Aether's world: up is +Y, facing front unless keepHeading. */
 function sourcePoints(skeleton, options) {
-  const {profile, points: names} = resolvePoints([...skeleton.bones.keys()], options.map);
+  const {profile, points: names, candidates} = resolvePoints([...skeleton.bones.keys()], options.map);
+  separatePoints(skeleton, names, candidates);
   const missing = NEEDED.filter(point => !names[point]);
   if (missing.length) throw Error(`The skeleton (read as ${profile}) has no bone for ${missing.join(', ')}; give a bone map`);
   const upright = options.up === 'z' ? new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2) : new T.Quaternion();
@@ -106,13 +124,13 @@ function aimLimb(world, {at, carried}, [top, middle, end, tip], bendSign, parent
   world[middle] = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(along, lowerBone.clone().normalize()))
     .multiply(world[top]);
   const isFoot = end.startsWith('ankle');
-  const ownEnd = carried(end, isFoot ? FOOT : DOWN, tip);
-  if (ownEnd) world[end] = ownEnd;
-  else if (at(tip)) {
-    const rest = (isFoot ? FOOT : DOWN).clone().transformDirection(world[middle]);
-    world[end] = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(rest, at(tip).sub(at(end)).normalize()))
-      .multiply(world[middle]);
-  } else world[end] = world[middle].clone();
+  // a hand or foot starts from its own turn in the file (or the joint above it) and is then aimed at its tip: the tip
+  // may hang from a bone of its own (CMU's finger base), so the turn alone need not point at it
+  const start = carried(end, isFoot ? FOOT : DOWN, tip) ?? world[middle].clone();
+  if (!at(tip)) { world[end] = start; return; }
+  const rest = (isFoot ? FOOT : DOWN).clone().transformDirection(start);
+  world[end] = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(rest, at(tip).sub(at(end)).normalize()))
+    .multiply(start);
 }
 
 /** Local XYZ angles in degrees from world turns, parent by parent. */
@@ -151,12 +169,15 @@ function standHeight(joints, source, scale, character = 'angel') {
 }
 
 /** Aether's pose from a posed skeleton. options: map (a profile name or a {point: [names]} map), up ('y' or 'z'),
- * keepHeading, character (whose body stands on the floor; the armoured mannequin by default). Gives rootY, joints, the skeleton profile used and the scale from the source to Aether. */
+ * keepHeading, character (whose body stands on the floor; the armoured mannequin by default). Gives rootY, joints, the skeleton profile used, the scale from the source to Aether and the source's points (places,
+ * faced front and scaled). */
 export function importPose(skeleton, options = {}) {
   const source = sourcePoints(skeleton, options);
   const world = aimJoints(source);
   const joints = localAngles(world);
   const legs = ['L', 'R'].map(s => source.at('hip' + s).distanceTo(source.at('knee' + s)) + source.at('knee' + s).distanceTo(source.at('ankle' + s)));
   const scale = LEG / ((legs[0] + legs[1]) / 2);
-  return {rootY: standHeight(joints, source, scale, options.character), joints, profile: source.profile, scale};
+  // the source's points faced front and scaled to Aether, for checking an import against its file
+  const places = Object.fromEntries(Object.keys(source.names).map(point => [point, source.at(point).multiplyScalar(scale)]));
+  return {rootY: standHeight(joints, source, scale, options.character), joints, profile: source.profile, scale, places};
 }

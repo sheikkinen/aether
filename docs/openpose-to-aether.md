@@ -146,9 +146,17 @@ bone names, rest poses, a 70° to 150° turn, inches or centimetres, Y or Z up; 
 posed nodes) comes back with every joint, eye, toe and fingertip within 0.3 cm of its place, and the root height
 within 2 cm (the difference is the pose files' own floor contact). A file without arms names the missing bones.
 
-**Not yet tried** on a real downloaded file (CMU, Mixamo, Daz): each needs the operator's yes for the download. Real
-skeletons differ from the test ones in proportions (handled: only directions are used, and the legs set the scale) and
-in bones the maps may not list (then a map file). Finger poses are not read: Aether's hands have no fingers.
+**Real files** (2026-12-21, downloaded with the operator's yes, kept out of the repository): CMU motion capture
+01_01 and 49_08 (cgspeed BVH conversions), three.js's `pirouette.bvh` (Poser names), and three.js's Mixamo-rigged
+`Xbot.glb` and `Soldier.glb` (several animations). Twelve poses; after the fixes below every bone points within 3° of
+the file's, and a separate checker found all six drawn poses the same as their file skeletons. The fixes:
+- CMU puts its top spine bone on the neck and its finger base on the wrist (zero-length bones): a point that sits on
+  its neighbour takes the next bone in the map, or is done without.
+- CMU's fingertip hangs from the finger base, which turns by itself: a hand or foot now starts from its own turn and is
+  then aimed at its tip.
+- Poser and Genesis 1 names (hip, abdomen, chest, neck, lShldr, leftEye) joined the Daz map; a file that repeats a bone
+  name (two `rThumb`) maps the first and still reads.
+Finger poses are not read: Aether's hands have no fingers.
 
 **Limits the checker found** (round-trip sheet, 2026-12-21):
 - *Facing.* A figure is faced front by its hip line. A pose lying curled on its side (Fetus) has no clear front, so it

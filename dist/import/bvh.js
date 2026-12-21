@@ -55,18 +55,20 @@ export function bvhSkeleton(bvh, frameIndex = 0) {
   const frame = bvh.frames[frameIndex];
   if (!frame) throw Error(`BVH has ${bvh.frames.length} frames; frame ${frameIndex} does not exist`);
   const bones = new Map();
+  const placed = new Map();   // by joint, not name: some files repeat a name (two "rThumb" bones)
   let column = 0;
   for (const joint of bvh.joints) {
     const values = frame.slice(column, column += joint.channels.length);
     const posed = localMotion(joint, values), rest = localMotion(joint, null);
-    const parent = joint.parent && bones.get(joint.parent.name);
+    const parent = joint.parent && placed.get(joint.parent);
     const place = (motion, parentPos, parentTurn) => ({
       pos: parentPos ? motion.position.clone().applyQuaternion(parentTurn).add(parentPos) : motion.position.clone(),
       turn: parentTurn ? parentTurn.clone().multiply(motion.turn) : motion.turn.clone(),
     });
     const now = place(posed, parent?.pos, parent?.turn), before = place(rest, parent?.restPos, parent?.restTurn);
-    bones.set(joint.name, {name: joint.name, parent: joint.parent?.name ?? null, pos: now.pos, turn: now.turn,
-      restPos: before.pos, restTurn: before.turn});
+    const bone = {name: joint.name, parent: joint.parent?.name ?? null, pos: now.pos, turn: now.turn, restPos: before.pos, restTurn: before.turn};
+    placed.set(joint, bone);
+    if (!bones.has(joint.name)) bones.set(joint.name, bone);   // the first bone of a repeated name is the one mapped
   }
   return {bones, frames: bvh.frames.length};
 }

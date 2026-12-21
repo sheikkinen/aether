@@ -111,3 +111,42 @@ assert.ok(apart(twoViews.rig) < 0.05 && apart(twoViews.rig) < apart(oneView.rig)
 const limited = fitPose(seen(40), {yaw: 40, start: 'reclining', rounds: [16, 8, 4]}).state.joints;
 assert.ok(limited.neck[0] <= 70 && limited.neck[0] >= -50 && limited.kneeL[0] <= 160, `limits kept: neck ${limited.neck}, knee ${limited.kneeL}`);
 console.log('Two views settle depth; the fit keeps to joint limits PASS', apart(oneView.rig).toFixed(3), apart(twoViews.rig).toFixed(3));
+
+// Real files (brief 948, 2026-12-21: CMU, three.js's pirouette, Mixamo's Xbot and Soldier) taught three cases.
+/** The largest angle in degrees between a file's bone and the imported figure's. */
+function worstBoneAngle(pose) {
+  const got = aetherPoints({...defaultState('standing'), rootY: pose.rootY, joints: pose.joints});
+  const bones = [['pelvis', 'neck'], ['neck', 'head'], ['head', 'headEnd'], ...['L', 'R'].flatMap(s => [['shoulder' + s, 'elbow' + s],
+    ['elbow' + s, 'wrist' + s], ['wrist' + s, 'handEnd' + s], ['hip' + s, 'knee' + s], ['knee' + s, 'ankle' + s], ['ankle' + s, 'toe' + s]])];
+  return Math.max(...bones.filter(([a, b]) => pose.places[a] && pose.places[b]).map(([a, b]) => T.MathUtils.radToDeg(
+    pose.places[b].clone().sub(pose.places[a]).angleTo(got[b].pos.clone().sub(got[a].pos)))));
+}
+// 1. CMU puts its top spine bone on the neck and its finger base on the wrist, with the fingertip on a bone that turns
+//    by itself: the importer takes the next bone along and aims the hand at the tip.
+const cmu = foreignSkeleton('on-fours', {rest: 't'});
+const named = name => cmu.find(bone => bone.name === name);
+Object.assign(named('spine2'), {pos: named('neck').pos.clone(), restPos: named('neck').restPos.clone()});
+for (const side of ['left', 'right']) {
+  const hand = named(side + 'hand'), tip = named(side + 'handmiddle1');
+  const base = {...hand, name: side + 'fingerbase', parent: hand.name, turn: hand.turn.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.7))};
+  cmu.splice(cmu.indexOf(tip), 0, base);
+  Object.assign(tip, {name: side + 'handindex1', parent: base.name});
+}
+const cmuPose = importPose(bvhSkeleton(parseBvh(writeBvh(cmu)), 0));
+assert.ok(worstBoneAngle(cmuPose) < 2, `CMU-like file: a bone is ${worstBoneAngle(cmuPose).toFixed(1)}° off`);
+// 2. Some files repeat a bone name (pirouette.bvh has two rThumb): the first is mapped and the file still reads.
+const twice = bvhSkeleton(parseBvh(`HIERARCHY
+ROOT a
+{ OFFSET 0 0 0 CHANNELS 3 Xposition Yposition Zposition
+  JOINT b { OFFSET 0 1 0 CHANNELS 3 Zrotation Xrotation Yrotation
+    JOINT b { OFFSET 0 1 0 CHANNELS 3 Zrotation Xrotation Yrotation
+      JOINT c { OFFSET 0 1 0 CHANNELS 3 Zrotation Xrotation Yrotation End Site { OFFSET 0 1 0 } } } } }
+MOTION
+Frames: 1
+Frame Time: 0.1
+0 0 0 0 0 0 90 0 0 0 0 0`), 0);
+assert.deepEqual(twice.bones.get('b').pos.toArray(), [0, 1, 0], 'the first bone of a repeated name is kept');
+assert.ok(twice.bones.get('c').pos.distanceTo(new T.Vector3(-1, 2, 0)) < 1e-9, 'a bone under the second hangs from the second');
+// 3. Poser and Genesis 1 names (hip, abdomen, chest, neck, lShldr, lThigh, leftEye) read as Daz.
+assert.equal(resolvePoints(['hip', 'abdomen', 'chest', 'neck', 'head', 'lShldr', 'lForeArm', 'lHand', 'lThigh', 'lShin', 'lFoot', 'leftEye']).points.chest, 'chest');
+console.log('Bones on their neighbours, repeated names and Poser names PASS');

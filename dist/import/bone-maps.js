@@ -7,17 +7,18 @@ const SIDED = ['hip', 'knee', 'ankle', 'toe', 'shoulder', 'elbow', 'wrist', 'han
 /** The skeletons the importer knows, point by point. */
 export const BONE_MAPS = {
   'mixamo-cmu': {
-    pelvis: ['hips'], spine: ['spine', 'lowerback'], chest: ['spine2', 'spine1'], neck: ['neck'], head: ['head'],
+    pelvis: ['hips'], spine: ['spine', 'lowerback'], chest: ['spine2', 'spine1', 'spine'], neck: ['neck'], head: ['head'],
     headEnd: ['headtop_end', 'head_end'], hip: ['{side}upleg'], knee: ['{side}leg'], ankle: ['{side}foot'],
     toe: ['{side}toebase', '{side}toe_end'], shoulder: ['{side}arm'], elbow: ['{side}forearm'], wrist: ['{side}hand'],
-    handEnd: ['{side}handmiddle1', '{side}fingerbase', '{side}hand_end'], eye: ['{side}eye'],
+    handEnd: ['{side}handmiddle1', '{side}handindex1', '{side}fingerbase', '{side}hand_end'], eye: ['{side}eye'],
   },
+  // Daz Genesis 3, 8 and 9, and the older Poser / Genesis 1 names (hip, abdomen, chest, lShldr) of many BVH files
   'daz-genesis': {
-    pelvis: ['hip'], spine: ['abdomenlower', 'spine1'], chest: ['chestupper', 'chestlower', 'spine4', 'spine3'],
-    neck: ['necklower', 'neck1'], head: ['head'], headEnd: ['head_end'], hip: ['{s}thighbend', '{s}_thigh', '{s}thigh'],
+    pelvis: ['hip'], spine: ['abdomenlower', 'spine1', 'abdomen'], chest: ['chestupper', 'chestlower', 'spine4', 'spine3', 'chest'],
+    neck: ['necklower', 'neck1', 'neck'], head: ['head'], headEnd: ['head_end'], hip: ['{s}thighbend', '{s}_thigh', '{s}thigh'],
     knee: ['{s}shin', '{s}_shin'], ankle: ['{s}foot', '{s}_foot'], toe: ['{s}toe', '{s}_toes'],
     shoulder: ['{s}shldrbend', '{s}_upperarm', '{s}shldr'], elbow: ['{s}forearmbend', '{s}_forearm', '{s}forearm'],
-    wrist: ['{s}hand', '{s}_hand'], handEnd: ['{s}mid1', '{s}_mid1'], eye: ['{s}eye', '{s}_eye'],
+    wrist: ['{s}hand', '{s}_hand'], handEnd: ['{s}mid1', '{s}_mid1', '{s}mid'], eye: ['{s}eye', '{s}_eye', '{side}eye'],
   },
   smpl: {
     pelvis: ['pelvis'], spine: ['spine1'], chest: ['spine3'], neck: ['neck'], head: ['head'], headEnd: ['head_end'],
@@ -54,17 +55,23 @@ export function expandMap(map) {
   return points;
 }
 
-/** Choose the map that names the most of the file's bones (or use the given one) and resolve each point to a bone. */
+/** Choose the map that names the most of the file's bones (or use the given one) and resolve each point to a bone;
+ * candidates lists every bone the file has for a point, for when the first sits on its neighbour. */
 export function resolvePoints(boneNames, chosen = null) {
   const byKey = new Map(boneNames.map(name => [boneKey(name), name]));
-  const resolveWith = map => Object.fromEntries(Object.entries(expandMap(map))
-    .map(([point, names]) => [point, names.map(n => byKey.get(boneKey(n))).find(Boolean)]).filter(([, bone]) => bone));
-  if (chosen && typeof chosen === 'object') return {profile: 'custom', points: resolveWith(chosen)};
+  // every bone the file has for each point, in the map's order; points holds the first
+  const candidatesWith = map => Object.fromEntries(Object.entries(expandMap(map))
+    .map(([point, names]) => [point, [...new Set(names.map(n => byKey.get(boneKey(n))).filter(Boolean))]]).filter(([, bones]) => bones.length));
+  const resolveWith = map => {
+    const candidates = candidatesWith(map);
+    return {candidates, points: Object.fromEntries(Object.entries(candidates).map(([point, bones]) => [point, bones[0]]))};
+  };
+  if (chosen && typeof chosen === 'object') return {profile: 'custom', ...resolveWith(chosen)};
   let best = null;
   for (const [profile, map] of Object.entries(BONE_MAPS)) {
     if (chosen && chosen !== profile) continue;
-    const points = resolveWith(map);
-    if (!best || Object.keys(points).length > Object.keys(best.points).length) best = {profile, points};
+    const resolved = resolveWith(map);
+    if (!best || Object.keys(resolved.points).length > Object.keys(best.points).length) best = {profile, ...resolved};
   }
   if (!best) throw Error(`Unknown skeleton map ${chosen}; known: ${Object.keys(BONE_MAPS).join(', ')}`);
   return best;
