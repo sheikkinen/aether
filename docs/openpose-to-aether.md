@@ -29,11 +29,14 @@ The prototype uses coordinate descent: step each joint's angle up or down, keep 
 step (24° down to 1.5°). It starts from every pose file in `dist/poses/` in turn and keeps the closest fit. Finally it
 sets `rootY` so that the lowest joint stands on the floor.
 
-**Prototype.** `tools/openpose-fit.mjs <keypoints.json> [out.yaml] [--view front|side|quarter|<yaw>]` reads
-OpenPose's JSON (`people[0].pose_keypoints_2d`) or a bare list of 18 points, and writes a pose file in the
-`dist/poses/` format. The prose description is left for a person to write. It takes about 4 s on the CPU. The test is
-in `tests/poses-floor.test.mjs`: keypoints projected from Kneeling at a three-quarter view fit back with a close 2D
-error, and the knee bends.
+**The tool.** `tools/openpose-fit.mjs <keypoints.json> [out.yaml]` with `--view front|side|quarter|<yaw>`,
+`--person N`, `--second <keypoints.json> --second-view <view>`, `--name` and `--character`. It reads OpenPose's JSON
+(`people[N].pose_keypoints_2d`) in COCO-18, BODY_25 or COCO-17 / COCO-WholeBody order (COCO-17 has no neck: the
+shoulders' middle stands in), ComfyUI's POSE_KEYPOINT list, or a bare list of points, and writes a pose file in the
+`dist/poses/` format. The prose description is left for a person to write. During the fit only the joints are turned
+(no body refresh), so a fit from all nine starts takes under a second (it was about a minute). Joint limits (spine,
+chest, neck, head, elbows, knees, hips, ankles, wrists) keep the fit from stepping into a broken neck or a backward
+knee. Tests: `tests/poses-floor.test.mjs` and `tests/pose-import.test.mjs`.
 
 **How well it works.** Keypoints were projected from a known pose, then fitted with that pose's own file left out of
 the starting poses. 2D error is in normalised units. 3D error is the mean joint distance from the true pose in metres,
@@ -54,13 +57,18 @@ What the table shows:
 - When the right pose file is among the starts, every case fits to 1 to 6 cm. A library of starting poses is worth as
   much as the optimiser.
 
-**Next steps**, in order of value:
-1. Fit two views at once (front plus side keypoints of one pose). This removes most mirror flips.
-2. Add per-joint angle limits (shoulder, hip and neck ranges) on top of the hinge rule.
-3. Add an editor button, "Fit to the pose pass": the current pose becomes the starting pose, and the operator corrects
-   a flipped limb by hand.
-4. For true 3D, use a body model that predicts depth from the image (SAM 3D Body, below), and retarget its joint
-   rotations rather than 2D points.
+**Two views** (added 2026-12-21). A second picture of the same moment from another side settles the depth. Same
+test, pose file held out of the starts, 3D mean joint error in metres:
+
+| pose      | one view (40°) | front + side |
+|-----------|----------------|--------------|
+| kneeling  | 0.068          | 0.027        |
+| on-fours  | 0.060          | 0.029        |
+| jack-o    | 0.261          | 0.061        |
+| carrying  | 0.227          | 0.032        |
+
+**Still open:** an editor button that fits to the pose pass with the current pose as the start; and for true 3D from
+one picture, a body model that predicts depth (SAM 3D Body, below).
 
 ## 2. Pose sources
 
@@ -112,3 +120,46 @@ Two limits stay:
 - The Angel's robe passes into the floor in all three poses.
 - Conan's scabbard, which hangs from the pelvis, goes 31 cm into the floor when he kneels. His bare and textured looks
   hide it.
+
+## 4. Importing poses from other tools (2026-12-21)
+
+Poses made in other tools come in as skeleton files: BVH (the CMU motion library, PoseMy.Art, Blender) and glTF/GLB
+(Mixamo, Sketchfab, Daz and Blender exports). The importer reads them exactly, with no depth guess.
+
+**Use.** In the editor, *Import* takes a scene (YAML) or a pose file (BVH, glTF, GLB); a pose file poses the selected
+figure and keeps its wings. On the command line:
+
+    node tools/pose-import.mjs <pose.bvh|.gltf|.glb> [out.yaml] [--frame N] [--animation N --time S] [--up z]
+        [--map NAME|FILE] [--keep-heading] [--character ID] [--name NAME]
+
+**How.** `dist/import/`: `bvh.js` and `gltf.js` read the skeleton at a frame or animation time, with its rest pose
+(BVH: no turns; glTF: the nodes under an animation, or the skin's bind pose). `bone-maps.js` names the bones of the
+common skeletons: Mixamo and CMU, Daz Genesis 3/8/9, SMPL, Unreal and Blender Rigify; the map that names the most bones
+is used, or a map file `{point: [bone names]}` for any other. `retarget.js` aims each Aether bone along its source
+bone; a bent elbow or knee takes its turn about the limb from the bend, a straight one from the source bone's own turn
+since its rest pose, so a T, A or arms-down rest pose gives the same result. Feet are aimed at the toes, hands at the
+middle finger, the head at its top and turned by the eyes when the file has them. The figure is turned to face front
+(its hip line along X) and stood on the floor, or kept at its height when it is in the air.
+
+**Tested** (`tests/pose-import.test.mjs`, no downloads): every pose file written as another tool's skeleton (other
+bone names, rest poses, a 70° to 150° turn, inches or centimetres, Y or Z up; BVH, glTF and GLB; animated, skinned or
+posed nodes) comes back with every joint, eye, toe and fingertip within 0.3 cm of its place, and the root height
+within 2 cm (the difference is the pose files' own floor contact). A file without arms names the missing bones.
+
+**Real files** (2026-12-21, downloaded with the operator's yes, kept out of the repository): CMU motion capture
+01_01 and 49_08 (cgspeed BVH conversions), three.js's `pirouette.bvh` (Poser names), and three.js's Mixamo-rigged
+`Xbot.glb` and `Soldier.glb` (several animations). Twelve poses; after the fixes below every bone points within 3° of
+the file's, and a separate checker found all six drawn poses the same as their file skeletons. The fixes:
+- CMU puts its top spine bone on the neck and its finger base on the wrist (zero-length bones): a point that sits on
+  its neighbour takes the next bone in the map, or is done without.
+- CMU's fingertip hangs from the finger base, which turns by itself: a hand or foot now starts from its own turn and is
+  then aimed at its tip.
+- Poser and Genesis 1 names (hip, abdomen, chest, neck, lShldr, leftEye) joined the Daz map; a file that repeats a bone
+  name (two `rThumb`) maps the first and still reads.
+Finger poses are not read: Aether's hands have no fingers.
+
+**Limits the checker found** (round-trip sheet, 2026-12-21):
+- *Facing.* A figure is faced front by its hip line. A pose lying curled on its side (Fetus) has no clear front, so it
+  comes in turned (273° in the test) though its shape is the same. Use `--keep-heading` when the file's turn matters,
+  or turn the root in the editor.
+- *Wings.* Skeleton files have no wings. The editor keeps the selected figure's wings; the command writes them folded.

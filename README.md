@@ -24,12 +24,13 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 
 ## Interactive composition editor
 
-- **Pose:** 18 configurable transforms, including the root, torso, neck, head, limb joints and two independent wings. Each joint has local X, Y and Z rotation controls.
+- **Pose:** 19 configurable transforms, including the root, waist (spine), chest, neck, head, limb joints and two independent wings. The chest bends the trunk above the waist, so a back can curve or arch. Each joint has local X, Y and Z rotation controls.
 - **Mannequin:** procedural plate armour, clothed limbs, draped gown, paired feathered wings and optional broken halo.
-- **Presets:** standing Guardian, axial Reclining, and Flight.
+- **Presets:** standing Guardian, axial Reclining, Flight, Carrying, Fetus, and three floor poses: Kneeling, On all fours and Jack-O (the chest-down, hips-up crouch). Each is a file in `dist/poses/`.
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
 - **Scene files:** export, import, edit and validate YAML scene specifications.
+- **Pose import:** *Import* also takes a BVH, glTF or GLB pose (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons) and poses the selected figure; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
 - **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size.
 
 Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.
@@ -101,6 +102,26 @@ camera:
 ```
 
 This document is the reusable description of the scene. The image passes are derived artifacts, not the authoritative source of the composition.
+
+## Importing poses
+
+The editor's *Import* button takes a scene YAML, or a BVH, glTF or GLB file, whose first frame (or first animation's
+start) poses the selected figure. It keeps the figure's character, wings and place, and faces it front. The command
+line picks any frame and writes an Aether pose file (put it in `dist/poses/` and list it in `index.yaml` to make it a preset):
+
+```bash
+node tools/pose-import.mjs walk.bvh pose.yaml --frame 500 --character yasmina
+node tools/pose-import.mjs model.glb pose.yaml --animation 3 --time 0.4
+node tools/openpose-fit.mjs front.json pose.yaml --view front --second side.json --second-view side
+```
+
+Options of `pose-import.mjs`: `--frame N` (BVH), `--animation N` and `--time S` (glTF), `--up z` for Z-up files,
+`--keep-heading` to keep the file's facing, `--map NAME|map.yaml` when the skeleton's bone names are not recognised
+(an error names the missing ones), `--character` to stand the pose on that body's feet, and `--name`. The skeleton is
+matched by aiming each Aether limb along the file's bone, so a file's proportions and rest pose do not matter.
+`openpose-fit.mjs` fits a pose to OpenPose keypoint JSON (COCO-18, BODY_25, COCO-17 or whole-body); one view leaves
+depth a guess, a second view of the same moment settles it. Method, sources and measured accuracy are in
+`docs/openpose-to-aether.md`.
 
 ## Workflow integration
 
@@ -217,11 +238,17 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── software.js         CPU triangle rasterizer and depth buffering
 │   ├── texture.js          Looks: bare and textured figures
+│   ├── characters/         One file per character (angel, conan, yasmina, human)
+│   ├── poses/              One YAML file per pose preset, menu order in index.yaml
+│   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
 ├── examples/
 │   └── reclining.yaml     Complete reproducible example scene
-├── tests/
-│   └── rig.test.mjs        Geometry tests
+├── tests/                  Unit tests (npm test), skeleton-fixtures.mjs writes test BVH and glTF
+├── tools/
+│   ├── pose-import.mjs     BVH, glTF or GLB pose to an Aether pose file
+│   ├── openpose-fit.mjs    OpenPose keypoints (one or two views) fitted to an Aether pose
+│   └── pose-views.mjs      Front, side and top renders of a pose for checking
 ├── render.mjs              Headless rendering CLI and PNG writer
 ├── capture.mjs             Capture scenes for a character's textured look
 ├── png-read.mjs            PNG reader for the textures on the command line
@@ -247,7 +274,7 @@ Run the included tests:
 npm test
 ```
 
-Tests check joint hierarchy, fixed limb segment lengths, finite geometry, the reclining pose's central axis, camera-space projection and wing transform inheritance.
+Tests check joint hierarchy, fixed limb segment lengths, finite geometry, the reclining pose's central axis, camera-space projection and wing transform inheritance; floor poses resting on the floor; and pose import, where every preset written out as BVH, glTF and GLB (several skeleton naming schemes, rest poses, turns, units and up axes) comes back to its joint places within a few millimetres.
 
 The initial development session also verified:
 
@@ -324,7 +351,8 @@ Current limitations:
 - Geometry is stylized and procedural, not a medically or anatomically precise human mesh.
 - Forward kinematics only: no inverse kinematics, anatomical joint limits, collision solver or cloth simulation.
 - Manual poses may produce intersections.
-- Wings are articulated attachments but are not encoded in the standard human pose map.
+- Wings are articulated attachments but are not encoded in the standard human pose map; an imported pose keeps the figure's wings as they were.
+- Pose import reads one frame of the body: fingers, face and props in the file are not read, and the figure is turned to face front unless told to keep the file's heading.
 - Depth is normalized 8-bit output, not metric depth or a floating-point depth buffer.
 - Compatibility with particular ControlNet models must be tested separately.
 - The CPU renderer's shading is deliberately simplified.

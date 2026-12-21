@@ -4,6 +4,8 @@ import {OrbitControls} from './vendor/OrbitControls.js';
 import {load,dump} from './vendor/js-yaml.mjs';
 import {defaultState,JOINTS,loadPoses,PRESETS,POSE_EDGES,posePoints} from './rig.js';
 import {CHARACTERS,characterBounds,characterFor,characterReady,createCharacterRig,disposeCharacterRig,loadModels} from './characters.js';
+import {importPose} from './import/retarget.js';
+import {isSkeletonFile,skeletonFromBytes} from './import/skeleton-file.js';
 import {activeFigure,MAX_FIGURES,newScene,placeFigure,poseFigure,readScene,REACH,MAX_HEIGHT,sceneBounds} from './scene.js';
 import {characterTextures,setLook} from './texture.js';
 import {zipStore} from './zip.js';
@@ -122,7 +124,9 @@ $('resolution').onchange=e=>{state.resolution=e.target.value.split(',').map(Numb
 $('projection').onchange=e=>{syncCamera();state.camera.projection=e.target.value;cameraFromState();draw();inspector()};
 document.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>exportImage(b.dataset.export));$('allExport').onclick=exportAll;
 $('yamlBtn').onclick=()=>{syncCamera();downloadBlob(new Blob([dump(state)],{type:'text/yaml'}),'scene.yaml');status('Scene YAML exported')};
-$('importBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(f)try{applyYaml(await f.text())}catch(err){status(err.message,true)}e.target.value=''};
+$('importBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(f)try{if(isSkeletonFile(f.name))await importPoseFile(f);else applyYaml(await f.text())}catch(err){status(err.message,true)}e.target.value=''};
+// A BVH, glTF or GLB file poses the selected figure (brief 948): its bones are mapped onto Aether's joints, wings kept.
+async function importPoseFile(f){const fig=F(),pose=importPose(await skeletonFromBytes(f.name,new Uint8Array(await f.arrayBuffer())),{character:fig.character});fig.joints={...fig.joints,...pose.joints,wingL:fig.joints.wingL,wingR:fig.joints.wingR};fig.position[1]=pose.rootY;fig.name=f.name.replace(/\.[^.]+$/,'');markCustom();applyAll();refresh();inspector();status('Imported pose from '+f.name+' ('+pose.profile+' skeleton)');}
 $('editYaml').onclick=()=>{syncCamera();$('yamlText').value=dump(state);$('yamlError').textContent='';$('yamlDialog').showModal()};
 $('closeDialog').onclick=()=>$('yamlDialog').close();$('applyYaml').onclick=()=>{try{applyYaml($('yamlText').value);$('yamlDialog').close()}catch(e){$('yamlError').textContent=e.message}};
 const pickPicture=kind=>{const input=Object.assign(document.createElement('input'),{type:'file',accept:'image/*'});input.onchange=()=>{if(input.files[0])setPicture(kind,input.files[0],input.files[0].name)};input.click();};
