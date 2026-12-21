@@ -19,6 +19,7 @@ import {captureCameras, captureFigure, HEAD_ONLY_VIEWS, VIEW_NAMES} from './dist
 import {loadPosesFromDisk} from './poses.mjs';
 import {loadModelsFromDisk} from './models-node.mjs';
 import {readPng} from './png-read.mjs';
+import {reliefAt, reliefPicture} from './relief.mjs';
 
 const SHARPNESS = 40;        // a view's weight falls by e^(-40 x how much less squarely than the best view it faces the point)
 const GREY = 14;             // a pixel whose channels differ by less than this is the grey backdrop or its shadow
@@ -46,6 +47,9 @@ const EAR_SIDE = 0.072, EAR_BELOW_TOP = [0.12, 0.175], EAR_BEHIND_NOSE = [0.1, 0
                              // EAR_SIDE (metres) to the side of the head's middle, in this band below its top and behind its nose tip (the Human's
                              // ears, measured 2026-12-20; the scan's ribbon lies outside the band), are
                              // the ears, which keep the model's own skin: drawn ears speckle where hair lies behind them
+const RELIEF_VIEWS = ['torsoFront', 'torsoBack'];   // with a base skin: drawings whose light and shade only (relief.mjs) model the body
+const RELIEF_STRENGTH = 1;   // how much of the drawn relief is laid on (1: all of it, within relief.mjs RELIEF_RANGE)
+const EVEN_ROUNDS = 100;   // rounds of neighbour averaging that set how broad a lightness difference evenBase removes
 const NECK_LOW = HEAD_WEIGHT, NECK_HIGH = 0.8;   // with a base skin: the head bone's weight where the drawings start and where they take over
 
 /** The posed body's points and smooth normals in the world, and which points are the head (`headBones`: the head
@@ -74,7 +78,7 @@ function posedBody(mesh, headBones) {
     for (let k = 0; k < 4; k++) if (headBones.has(bones[i * 4 + k])) weight += weights[i * 4 + k];
     head[i] = weight >= HEAD_WEIGHT ? 1 : 0; headShare[i] = weight;
   }
-  return {points, normals, head, headShare, index};
+  return {points, normals, head, headShare, index, same};
 }
 
 /** The figure's pixels of a picture: not the grey backdrop. */
@@ -291,16 +295,46 @@ function drawnShare(weight) {
 
 /** Lay the drawn texels over the base skin by their `share`, the base first matched to the drawn skin where the two
  * meet (all drawn skin, hair left out), so the jaw shows no step in tone. */
+/** Per point and channel, the factor that brings the base skin's broad colour to its mean: the base's colour at each point,
+^ * spread over the mesh (EVEN_ROUNDS rounds of neighbour averaging, across UV seams) so features smaller than a hand
+ * (nipples, navel, the pubic hair) keep their tone and only broad differences (the scan's back lighter than its front)
+ * go. */
+function evenBase(body, base, texels, size) {
+  const {index, same} = body, n = same.length, near = Array.from({length: n}, () => new Set());
+  const colour = new Float32Array(n * 3), copies = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = Math.min(size - 1, Math.max(0, Math.floor(texels[i * 2]))), y = Math.min(size - 1, Math.max(0, Math.floor(texels[i * 2 + 1]))), j = (y * size + x) * 4;
+    for (let d = 0; d < 3; d++) colour[same[i] * 3 + d] += base.data[j + d];
+    copies[same[i]]++;
+  }
+  for (let k = 0; k < index.length; k += 3) for (let c = 0; c < 3; c++) {
+    const a = same[index[k + c]], b = same[index[k + (c + 1) % 3]];
+    near[a].add(b); near[b].add(a);
+  }
+  const roots = [...new Set(same)], links = roots.map(r => [...near[r]]), mean = [0, 0, 0];
+  for (const r of roots) for (let d = 0; d < 3; d++) { colour[r * 3 + d] /= copies[r]; mean[d] += colour[r * 3 + d] / roots.length; }
+  let level = colour;
+  for (let round = 0; round < EVEN_ROUNDS; round++) {
+    const next = level.slice();
+    roots.forEach((r, k) => {
+      if (!links[k].length) return;
+      for (let d = 0; d < 3; d++) next[r * 3 + d] = 0.5 * level[r * 3 + d] + 0.5 * links[k].reduce((sum, q) => sum + level[q * 3 + d], 0) / links[k].length;
+    });
+    level = next;
+  }
+  return Float32Array.from({length: n * 3}, (_, k) => mean[k % 3] / Math.max(1, level[same[Math.floor(k / 3)] * 3 + k % 3]));
+}
+
 function overBase(pixels, share, base, filled) {
   const drawn = [0, 0, 0], under = [0, 0, 0];
   for (let i = 0; i < share.length; i++) {
     if (!filled[i] || share[i] <= 0 || Math.max(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) < HAIR_DARK * 1.5) continue;   // skin only: the nape's hair is not the neck's tone
-    for (let d = 0; d < 3; d++) { drawn[d] += pixels[i * 4 + d]; under[d] += base.data[i * 4 + d] * base.factor[d]; }
+    for (let d = 0; d < 3; d++) { drawn[d] += pixels[i * 4 + d]; under[d] += base.data[i * 4 + d] * base.factor[d] * base.even[i * 3 + d] * base.relief[i]; }
   }
   const match = drawn.map((sum, d) => under[d] ? sum / under[d] : 1);
   for (let i = 0; i < share.length; i++) {
     if (!filled[i]) continue;
-    for (let d = 0; d < 3; d++) pixels[i * 4 + d] = share[i] * pixels[i * 4 + d] + (1 - share[i]) * base.data[i * 4 + d] * base.factor[d] * match[d];
+    for (let d = 0; d < 3; d++) pixels[i * 4 + d] = share[i] * pixels[i * 4 + d] + (1 - share[i]) * base.data[i * 4 + d] * base.factor[d] * base.even[i * 3 + d] * base.relief[i] * match[d];
   }
   console.log('base matched to the drawn neck by', match.map(m => m.toFixed(3)).join(' '));
 }
@@ -334,6 +368,15 @@ async function bake(id, folder, out, size, basePath) {
   const pixels = new Uint8ClampedArray(size * size * 4).fill(255), filled = new Uint8Array(size * size), share = new Float32Array(size * size);
   const point = new T.Vector3(), normal = new T.Vector3(), colour = [0, 0, 0], {points, normals, head, headShare} = body;
   const base = basePath && await baseSkin(basePath, skinTone, size);
+  const evenAt = base && evenBase(body, base, texels, size);
+  if (base) { base.even = new Float32Array(size * size * 3).fill(1); base.relief = new Float32Array(size * size).fill(1); }
+  const reliefViews = [];
+  for (const name of base ? RELIEF_VIEWS : []) {
+    const drawn = await readPng(path.join(folder, name + '.png')).catch(() => null);
+    if (!drawn) continue;
+    const view = viewOf(name, JSON.parse(await readFile(path.join(folder, name + '.camera.json'), 'utf8')), drawn, body);
+    view.relief = reliefPicture(drawn); reliefViews.push(view);
+  }
   const headZ = points.filter((_, k) => k % 3 === 2 && head[(k - 2) / 3]), headBack = Math.min(...headZ), headFront = Math.max(...headZ);
   const headX = points.filter((_, k) => k % 3 === 0 && head[k / 3]), headMiddle = (Math.min(...headX) + Math.max(...headX)) / 2;
   const headY = points.filter((_, k) => k % 3 === 1 && head[(k - 1) / 3]), headLow = Math.min(...headY), headHigh = Math.max(...headY);
@@ -353,6 +396,8 @@ async function bake(id, folder, out, size, basePath) {
     if (filledIn) for (let d = 0; d < 3; d++) colour[d] = s * fallback[A + d] + t * fallback[B + d] + r * fallback[C + d];
     const ear = onHead && Math.abs(point.x - headMiddle) > EAR_SIDE && headHigh - point.y > EAR_BELOW_TOP[0] && headHigh - point.y < EAR_BELOW_TOP[1]
       && headFront - point.z > EAR_BEHIND_NOSE[0] && headFront - point.z < EAR_BEHIND_NOSE[1];
+    if (reliefViews.length && !onHead) base.relief[i] = 1 + RELIEF_STRENGTH * (reliefAt(reliefViews, point, normal) - 1);
+    if (base) for (let d = 0; d < 3; d++) base.even[i * 3 + d] = s * evenAt[A + d] + t * evenAt[B + d] + r * evenAt[C + d];
     share[i] = !base ? 1 : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
     pixels[i * 4] = colour[0]; pixels[i * 4 + 1] = colour[1]; pixels[i * 4 + 2] = colour[2]; filled[i] = 1;
   }, 2);
