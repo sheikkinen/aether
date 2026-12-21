@@ -54,7 +54,9 @@ export class SoftwareRenderer {
   /** Draw the scene's visible meshes and grid lines through the camera, nearest surface wins. */
   render(scene, camera) {
     const w = this.canvas.width, h = this.canvas.height, image = this.ctx.createImageData(w, h);
-    const frame = {w, h, camera, pixels: image.data, zbuf: new Float32Array(w * h), depth: scene.overrideMaterial?.uniforms};
+    const frame = {w, h, camera, pixels: image.data, zbuf: new Float32Array(w * h), depth: scene.overrideMaterial?.uniforms, unlit: this.unlit,
+      uv: this.texels ? new Float32Array(w * h * 2).fill(-1) : null};
+    this.uv = frame.uv;
     frame.zbuf.fill(Infinity);
     const background = this.clear, {pixels} = frame;
     for (let i = 0; i < pixels.length; i += 4) {
@@ -99,11 +101,12 @@ function drawMesh(mesh, points, coords, frame) {
     c.fromBufferAttribute(points, corners[2]);
     normal.crossVectors(u.subVectors(b, a), v.subVectors(c, a)).applyMatrix3(normalMatrix).normalize();
     let light = .51 + .46 * Math.max(0, normal.dot(KEY_LIGHT)) + .23 * Math.max(0, normal.dot(FILL_LIGHT));
-    if (material.isMeshBasicMaterial) light = 1;
+    if (material.isMeshBasicMaterial || frame.unlit) light = 1;
     const flat = [Math.min(255, rgb.r * 255 * light + metal * 18), Math.min(255, rgb.g * 255 * light + metal * 18),
       Math.min(255, rgb.b * 255 * light + metal * 18)];
     fillTriangle(coords, [A, B, C], frame, (j, t, s, r) => {
       const paint = material.userData?.paint;
+      if (frame.uv && !frame.depth) skinTexel(geometry, corners, cornerWeights(coords, [A, B, C], frame.camera, t, s, r), frame.uv, j / 4);
       if (frame.depth) depthGrey(coords, [A, B, C], frame, j, t, s, r);
       else if (paint) paint(geometry, corners, cornerWeights(coords, [A, B, C], frame.camera, t, s, r), frame.pixels, j, mesh, frame.camera, light);
       else {
@@ -152,6 +155,14 @@ function cornerWeights(coords, [A, B, C], camera, t, s, r) {
   if (!camera.isPerspectiveCamera) return [t, s, r];
   const pa = t / coords[A + 3], pb = s / coords[B + 3], pc = r / coords[C + 3], all = pa + pb + pc;
   return [pa / all, pb / all, pc / all];
+}
+
+/** Record at pixel i the skin texture coordinate (u, v) the pixel shows; -1 where no skinned surface is drawn. */
+function skinTexel(geometry, corners, weights, uv, i) {
+  const coordinates = geometry.attributes.uv;
+  if (!coordinates) { uv[i * 2] = uv[i * 2 + 1] = -1; return; }
+  uv[i * 2] = weights.reduce((sum, w, k) => sum + w * coordinates.getX(corners[k]), 0);
+  uv[i * 2 + 1] = weights.reduce((sum, w, k) => sum + w * coordinates.getY(corners[k]), 0);
 }
 
 /** Grid segments, depth-tested against the opaque geometry. */

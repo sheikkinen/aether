@@ -55,12 +55,15 @@ export function headParts(point, m) {
 const OWNERS = {face: ['face'], left: ['headLeft', 'headRight'], right: ['headLeft', 'headRight'], ear: ['headLeft', 'headRight'],
   scalp: ['face', 'headLeft', 'headRight', 'headBack']};   // the sides and ears: whichever side close-up sees them
 
+const INKLESS = ['left', 'right', 'neck'];   // parts that take no dark (ink) pixels: their outlines rarely sit on the mesh
+
 /** How much of a point a view may paint: the shares of the parts it owns (the scalp only where its pixel is hair);
  * a part with no owners listed (the neck) takes any view. */
 export function ownedShare(viewName, parts, dark) {
   let owned = 0;
   for (const [part, share] of Object.entries(parts)) {
     if (part === 'nearHair' || dark && parts.nearHair && part !== 'scalp') continue;
+    if (dark && INKLESS.includes(part)) continue;   // a drawing's jaw outline or chin shadow is not the skin there
     const owners = OWNERS[part];
     if (!owners || owners.includes(viewName) && (part !== 'scalp' || dark)) owned += share;
   }

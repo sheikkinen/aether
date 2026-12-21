@@ -30,6 +30,7 @@ const FACE_SHADE_REACH = 0.06;   // the same for the close-up face, whose featur
 const HAIR_EDGE = 6;         // pixels next to hair (within this many) are its soft edge and count as hair too
 const HAIR_DARK = 70;        // off the head, a pixel darker than this (the brightest channel) is hair hanging down
 const BOLD = process.env.DRAWN_BOLD === '1';   // drawn with bold lines: the body keeps its ink (skipping it leaves each line's grey fringe as thin double lines)
+const FACE_INK_FACING = 0.5;   // below this the face drawing gives skin only, not its ink (its outline lands on the cheek)
 const FACE_PART_FACING = 0.1;   // drawn by parts: how slanted a face-part point the face drawing still paints, outside the eyes
 const EYES = {behind: 0.06, below: [0.105, 0.14]};   // the eyes' box (metres behind the nose tip, below the top), which keep the usual cut-off
 const inEyes = point => { const m = headParts.measures; return m.front - point.z < EYES.behind && m.top - point.y > EYES.below[0] && m.top - point.y < EYES.below[1]; };
@@ -233,6 +234,7 @@ function sample(view, point, normal, where, p, toEye, faceView) {
   const grey = Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= HAIR_DARK;   // the backdrop, not black hair
   if (where === 'low' && !HEAD_CLOSE_UPS.includes(view.name) && Math.max(r, g, b) < HAIR_DARK) return null;
   if (DRAWN && !BOLD && where === 'body' && !INK_KEPT.includes(view.name) && Math.max(r, g, b) < INK_DARK) return null;
+  if (DRAWN && view.name === 'face' && normal.dot(toEye.copy(view.eye).sub(point).normalize()) < FACE_INK_FACING && where !== 'body' && !inEyes(point) && Math.max(r, g, b) < INK_DARK) return null;   // the face drawing's outline, seen edge-on, is not the cheek
   if (BOLD && process.env.DRAWN_MASS === '1' && where === 'body' && !view.bodyOnly && (view.mass ??= darkMass(view.picture))[y * w + x]) return null;   // bold: hair masses left out, the lines kept   // drawn ink off the head: the outline is the renderer's, and drawn toes and fingers sit a little off the model's   // hair hanging down in a whole-body view; the close-ups tie it up
   if (DRAWN && view.bodyOnly) {   // a drawn close-up: only its own backdrop colour is backdrop; pale nails and creases are low in colour too
     view.backdrop ??= backdropOf(view.picture);

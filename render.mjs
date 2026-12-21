@@ -47,6 +47,10 @@ function png(rgba){const header=Buffer.alloc(13);header.writeUInt32BE(w);header.
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);}
 await mkdir(out,{recursive:true});
 renderer.setClearColor(0x161e29);renderer.render(scene,camera);await writeFile(path.join(out,'aether-rgb.png'),png(image.data));const rgb=image.data.slice();
+// AETHER_FLAT=1: the skin unlit, as baked, in aether-flat.png, and the skin coordinate each pixel shows in aether-uv.bin
+// (float32 u, v per pixel, -1 off the body): a repainted flat render is written back into the skin (texturing/patch-skin.mjs).
+if(process.env.AETHER_FLAT==='1'){renderer.unlit=true;renderer.texels=true;renderer.render(scene,camera);await writeFile(path.join(out,'aether-flat.png'),png(image.data));
+ await writeFile(path.join(out,'aether-uv.bin'),Buffer.from(renderer.uv.buffer));renderer.unlit=false;renderer.texels=false;}
 let low=Infinity,high=-Infinity;for(let x of [bbox.min.x,bbox.max.x])for(let y of [bbox.min.y,bbox.max.y])for(let z of [bbox.min.z,bbox.max.z]){const d=-new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse).z;low=Math.min(low,d);high=Math.max(high,d)}
 scene.overrideMaterial={uniforms:{low:{value:Math.max(.01,low-.05)},high:{value:Math.max(low+.1,high+.1)}}};
 renderer.setClearColor(0);renderer.render(scene,camera);await writeFile(path.join(out,'aether-depth.png'),png(image.data));
