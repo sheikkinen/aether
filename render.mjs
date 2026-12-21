@@ -8,6 +8,7 @@ import {texturesFor} from './node/textures-node.mjs';
 import {SoftwareRenderer} from './dist/software.js';
 import {loadPosesFromDisk} from './node/poses.mjs';
 import {loadModelsFromDisk} from './node/models-node.mjs';
+import {readPng} from './node/png-read.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
 import path from 'node:path';
@@ -45,10 +46,17 @@ function chunk(type,data){const header=Buffer.alloc(8);header.writeUInt32BE(data
 function png(rgba){const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);header[8]=8;header[9]=6;let raw=Buffer.alloc(h*(w*4+1));for(let y=0;y<h;y++)Buffer.from(rgba.buffer,rgba.byteOffset+y*w*4,w*4).copy(raw,y*(w*4+1)+1);
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);}
 await mkdir(out,{recursive:true});
-renderer.setClearColor(0x161e29);renderer.render(scene,camera);await writeFile(path.join(out,'aether-rgb.png'),png(image.data));
+renderer.setClearColor(0x161e29);renderer.render(scene,camera);await writeFile(path.join(out,'aether-rgb.png'),png(image.data));const rgb=image.data.slice();
 let low=Infinity,high=-Infinity;for(let x of [bbox.min.x,bbox.max.x])for(let y of [bbox.min.y,bbox.max.y])for(let z of [bbox.min.z,bbox.max.z]){const d=-new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse).z;low=Math.min(low,d);high=Math.max(high,d)}
 scene.overrideMaterial={uniforms:{low:{value:Math.max(.01,low-.05)},high:{value:Math.max(low+.1,high+.1)}}};
 renderer.setClearColor(0);renderer.render(scene,camera);await writeFile(path.join(out,'aether-depth.png'),png(image.data));
+// The scene's background picture (a path from the scene file's folder) behind the figures: aether-scene.png, and the
+// figures' outline from the depth pass (nothing drawn stays black): aether-mask.png.
+const mask=new Uint8ClampedArray(w*h*4);for(let i=0;i<w*h;i++){const on=image.data[i*4]+image.data[i*4+1]+image.data[i*4+2]>0?255:0;mask.set([on,on,on,255],i*4);}
+await writeFile(path.join(out,'aether-mask.png'),png(mask));
+if(state.background&&!Object.hasOwn(PRESETS,input)){const bg=await readPng(path.resolve(path.dirname(input),state.background.file)),both=rgb.slice();
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(mask[i])continue;const j=(Math.min(bg.height-1,Math.floor(y*bg.height/h))*bg.width+Math.min(bg.width-1,Math.floor(x*bg.width/w)))*4;both.set([bg.data[j],bg.data[j+1],bg.data[j+2],255],i);}
+ await writeFile(path.join(out,'aether-scene.png'),png(both));}
 const data=new Uint8ClampedArray(w*h*4);for(let i=3;i<data.length;i+=4)data[i]=255;
 function dot(x,y,r,hex){const val=parseInt(hex,16);for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(h-1,Math.ceil(y+r));j++)for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(w-1,Math.ceil(x+r));i++){if((i-x)**2+(j-y)**2>r*r)continue;const at=(j*w+i)*4;data[at]=val>>16;data[at+1]=(val>>8)&255;data[at+2]=val&255;}}
 const radius=Math.max(1.5,Math.min(w,h)*.0045);
@@ -56,5 +64,7 @@ for(const rig of rigs){const pts=posePoints(rig).map(p=>{const q=p.project(camer
 POSE_EDGES.forEach(([a,b],i)=>{const [x,y,z]=pts[a],[xx,yy,zz]=pts[b];if(Math.abs(z)>1||Math.abs(zz)>1)return;const steps=Math.min(10000,Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y))));for(let j=0;j<=steps;j++){const t=j/steps;dot(x+(xx-x)*t,y+(yy-y)*t,radius,colors[i]);}});
 pts.forEach(([x,y,z],i)=>{if(Math.abs(z)<=1)dot(x,y,Math.max(2,Math.min(w,h)*.006),colors[i]);});}
 await writeFile(path.join(out,'aether-pose.png'),png(data));
+// Each figure's OpenPose points in pixels (null when off the picture), for tools that crop around a head or a hand.
+await writeFile(path.join(out,'keypoints.json'),JSON.stringify(rigs.map(rig=>posePoints(rig).map(p=>{const q=p.clone().project(camera);return Math.abs(q.z)<=1?[Math.round((q.x+1)*w/2),Math.round((1-q.y)*h/2)]:null}))));
 await writeFile(path.join(out,'scene.yaml'),dump(state));
 console.log(JSON.stringify({output:path.resolve(out),resolution:[w,h],passes:['rgb','depth','pose'],renderer:'cpu'},null,2));
