@@ -4,7 +4,9 @@
 //   node tools/shadow-pass.mjs <scene.yaml> <output-directory> [--light x,y,z]
 // The light is the direction light travels in; without --light it comes from behind the figures as the camera sees
 // them, 50 degrees above the floor, so the shadows fall towards the camera. Writes aether-shadow.png: white where the
-// floor is in shadow, black elsewhere, at the scene's resolution.
+// floor is in shadow, black elsewhere, at the scene's resolution; and aether-contact.png: the parts of the bodies
+// within CONTACT metres of the floor, dropped straight down onto it, where a contact shadow is darkest (a foot's sole,
+// a knee or a hand on the ground).
 import * as T from '../dist/vendor/three.module.js';
 import {load} from '../dist/vendor/js-yaml.mjs';
 import {createCharacterRig} from '../dist/characters.js';
@@ -39,6 +41,8 @@ export function posedVertices(mesh) {
   return out;
 }
 
+export const CONTACT = 0.04;   // metres above the floor a body part still darkens it as a contact shadow
+
 /** Fill one screen triangle (pixel corners) into the mask. */
 function fillTriangle(mask, width, height, [a, b, c]) {
   const left = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), right = Math.min(width - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
@@ -53,8 +57,9 @@ function fillTriangle(mask, width, height, [a, b, c]) {
   }
 }
 
-/** The shadow mask (one byte a pixel) of the figures' meshes cast along `light` onto y = 0, seen by `camera`. */
-export function shadowMask(actors, camera, light, width, height) {
+/** The shadow mask (one byte a pixel) of the figures' meshes cast along `light` onto y = 0, seen by `camera`; with
+ * `below`, only the triangles wholly under that height, dropped straight down (the contact shadow). */
+export function shadowMask(actors, camera, light, width, height, below = Infinity) {
   const mask = new Uint8Array(width * height), floorPoint = new T.Vector3();
   const toScreen = (x, y, z) => {
     const p = floorPoint.set(x, y, z).project(camera);
@@ -72,6 +77,7 @@ export function shadowMask(actors, camera, light, width, height) {
       const count = index ? index.count : posed.length / 3;
       for (let i = 0; i < count; i += 3) {
         const [a, b, c] = index ? [index.getX(i), index.getX(i + 1), index.getX(i + 2)] : [i, i + 1, i + 2];
+        if (Math.max(posed[a * 3 + 1], posed[b * 3 + 1], posed[c * 3 + 1]) > below) continue;
         fillTriangle(mask, width, height, [cast(a), cast(b), cast(c)]);
       }
     });
@@ -121,6 +127,8 @@ async function main(args) {
   if (light.y >= -0.05) throw new Error('the light must fall downwards (its y below -0.05)');
   await mkdir(out, {recursive: true});
   await writeFile(path.join(out, 'aether-shadow.png'), greyPng(shadowMask(actors, camera, light, width, height), width, height));
+  const down = new T.Vector3(0, -1, 0);
+  await writeFile(path.join(out, 'aether-contact.png'), greyPng(shadowMask(actors, camera, down, width, height, CONTACT), width, height));
   console.log(JSON.stringify({output: path.resolve(out), light: light.toArray().map(v => +v.toFixed(3))}));
 }
 
