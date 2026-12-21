@@ -9,7 +9,6 @@ import {SoftwareRenderer} from './dist/software.js';
 import {loadPosesFromDisk} from './node/poses.mjs';
 import {loadModelsFromDisk} from './node/models-node.mjs';
 import {readPng} from './node/png-read.mjs';
-import {depthOutline, inkOver} from './dist/outline.js';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
 import path from 'node:path';
@@ -55,9 +54,6 @@ renderer.setClearColor(0);renderer.render(scene,camera);await writeFile(path.joi
 // figures' outline from the depth pass (nothing drawn stays black): aether-mask.png.
 const mask=new Uint8ClampedArray(w*h*4);for(let i=0;i<w*h;i++){const on=image.data[i*4]+image.data[i*4+1]+image.data[i*4+2]>0?255:0;mask.set([on,on,on,255],i*4);}
 await writeFile(path.join(out,'aether-mask.png'),png(mask));
-// Inked outlines where depth jumps (dist/outline.js): the lines alone, and over the RGB pass.
-const lines=depthOutline({width:w,height:h,data:image.data},{width:Math.max(2,Math.round(w/640))}),paper=new Uint8ClampedArray(w*h*4).fill(255);
-await writeFile(path.join(out,'aether-outline.png'),png(inkOver(paper,lines)));await writeFile(path.join(out,'aether-inked.png'),png(inkOver(rgb,lines)));
 if(state.background&&!Object.hasOwn(PRESETS,input)){const bg=await readPng(path.resolve(path.dirname(input),state.background.file)),both=rgb.slice();
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(mask[i])continue;const j=(Math.min(bg.height-1,Math.floor(y*bg.height/h))*bg.width+Math.min(bg.width-1,Math.floor(x*bg.width/w)))*4;both.set([bg.data[j],bg.data[j+1],bg.data[j+2],255],i);}
  await writeFile(path.join(out,'aether-scene.png'),png(both));}
