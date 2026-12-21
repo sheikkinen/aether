@@ -26,23 +26,35 @@ function buildHalo() {
   return group;
 }
 
-/** A straight broadsword along +y from the grip: pommel, grip, cross-guard, blade with a point. */
+/** A broadsword's blade outline from the guard (y = 0) to the point: broad at the guard, narrowing a little, then
+ * meeting in a point over its last 17 cm. */
+function bladeShape(length = 0.62, base = 0.1, shoulder = 0.08, pointLength = 0.17) {
+  const shape = new T.Shape();
+  shape.moveTo(-base / 2, 0);
+  shape.lineTo(-shoulder / 2, length - pointLength);
+  shape.lineTo(0, length);
+  shape.lineTo(shoulder / 2, length - pointLength);
+  shape.lineTo(base / 2, 0);
+  shape.closePath();
+  return shape;
+}
+
+/** A straight broadsword along +y from the grip: a round pommel, a leather grip, a cross-guard and a tapered blade. */
 function buildSword() {
   const group = new T.Group();
-  part(group, new T.SphereGeometry(0.022, 16, 12), BRONZE, [0, -0.11, 0]);
-  part(group, new T.CylinderGeometry(0.016, 0.018, 0.18, 16), LEATHER, [0, 0, 0]);
-  part(group, new T.BoxGeometry(0.2, 0.025, 0.035), BRONZE, [0, 0.1, 0]);
-  part(group, new T.BoxGeometry(0.05, 0.72, 0.008), STEEL, [0, 0.47, 0]);
-  const point = part(group, new T.CylinderGeometry(0, 0.035, 0.1, 4, 1), STEEL, [0, 0.88, 0]);
-  point.scale.set(1, 1, 0.16);
-  point.rotation.y = Math.PI / 4;
+  part(group, new T.SphereGeometry(0.045, 16, 12), BRONZE, [0, -0.13, 0]);
+  part(group, new T.CylinderGeometry(0.018, 0.02, 0.19, 16), LEATHER, [0, 0, 0]);
+  part(group, new T.BoxGeometry(0.26, 0.035, 0.05), BRONZE, [0, 0.105, 0]);
+  const blade = new T.ExtrudeGeometry(bladeShape(), {depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 1});
+  blade.translate(0, 0, -0.003);
+  part(group, blade, STEEL, [0, 0.12, 0]);
   return group;
 }
 
 /** The props there are: how each is built and where it sits unless the scene says otherwise. */
 export const PROPS = {
-  halo: {name: 'Halo', build: buildHalo, joint: 'head', offset: [0, 0.19, -0.04], turn: [0, 0, 0], scale: 1},
-  sword: {name: 'Sword', build: buildSword, joint: 'wristR', offset: [0, -0.07, 0.01], turn: [90, 0, 0], scale: 1},
+  halo: {name: 'Halo', build: buildHalo, joint: 'head', offset: [0, 0.13, -0.11], turn: [0, 0, 0], scale: 1},
+  sword: {name: 'Sword', build: buildSword, joint: 'wristR', offset: [0, -0.07, 0.01], turn: [150, 0, 0], scale: 1},
 };
 
 export const MAX_PROPS = 8;

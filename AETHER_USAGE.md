@@ -138,8 +138,8 @@ props:
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame, at the Angel's size
-    turn: [150, 0, 0]         # optional: XYZ degrees in the joint's frame (sword: 90 points the blade forward from a
-                              # hanging hand, 180 runs it on down the forearm)
+    turn: [150, 0, 0]         # optional: XYZ degrees in the joint's frame (sword: 150, the default, points the blade down and forward from a
+                              # hanging hand; 90 points it straight forward, 180 down the forearm)
     scale: 1                  # optional: 0.1 to 5
 ```
 
