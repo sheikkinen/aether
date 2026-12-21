@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {createRig, defaultState, POSE_KEYS, posePoints} from '../dist/rig.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 import {bakedMaterial, makeSkinnedBody, readModel} from '../dist/skinned.js';
 await loadPosesFromDisk();
 

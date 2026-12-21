@@ -14,7 +14,7 @@ export const CHARACTER = {
   // Widths and depths of the body's segments, fitted to drawn front and side views (brief 947; dist/characters.js applyFit).
   fit: {root: [1, 1, 0.03], spine: [1, 1, 0.06], head: [1, 1, 0.05], hip: [0.72, 1, -0.02], knee: [0.8, 1]},
   // The textured look: drawn bare views (not part of the repository) and the capture cameras they were drawn
-  // from (node capture.mjs yasmina); skin is the flat colour of the bare look and the last fallback.
+  // from (node texturing/capture.mjs yasmina); skin is the flat colour of the bare look and the last fallback.
   texture: {skin: [201, 179, 163], views: {
     front: {picture: 'references/yasmina-front.png', camera: {position: [0, 0.8601, 3.917], target: [0, 0.8601, 0.0387], fov: 28, size: [1024, 1536]}},
     frontLeft: {picture: 'references/yasmina-frontLeft.png', camera: {position: [2.4976, 0.8601, 2.5363], target: [0, 0.8601, 0.0387], fov: 28, size: [1024, 1536]}},

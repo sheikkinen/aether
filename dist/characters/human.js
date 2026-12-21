@@ -11,7 +11,7 @@ export const CHARACTER = {
   scale: 1,                          // the body is sized to Aether's legs when it is built (skinned.js)
   reference: null,                   // no likeness picture yet
   model: 'models/human',             // relative to the page: models/human.json and models/human.bin
-  skin: 'models/human-skin.png',     // the textured look: drawn views baked into the UV map (bake-skin.mjs); optional
+  skin: 'models/human-skin.png',     // the textured look: drawn views baked into the UV map (texturing/bake-skin.mjs); optional
   prompt: 'A slender young woman.',
   build: makeHumanBody,
 };

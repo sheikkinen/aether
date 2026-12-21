@@ -15,7 +15,7 @@ export const CHARACTER = {
   // Widths and depths of the body's segments, fitted to drawn front and side views (brief 947; dist/characters.js applyFit).
   fit: {head: [1, 1, 0.055], hip: [0.82, 1.15, 0.02], knee: [0.82, 1]},
   // The textured look: drawn bare views (not part of the repository) and the capture cameras they were drawn
-  // from (node capture.mjs conan); skin is the flat colour of the bare look and the last fallback.
+  // from (node texturing/capture.mjs conan); skin is the flat colour of the bare look and the last fallback.
   texture: {skin: [176, 138, 110], views: {
     front: {picture: 'references/conan-front.png', camera: {position: [0, 1.0671, 5.2252], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
     frontLeft: {picture: 'references/conan-frontLeft.png', camera: {position: [3.2558, 1.0671, 3.2714], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}},
@@ -27,7 +27,7 @@ export const CHARACTER = {
     frontRight: {picture: 'references/conan-frontRight.png', camera: {position: [-3.2558, 1.0671, 3.2714], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}}}},
   prompt: 'A huge, broad-shouldered barbarian with long straight black hair to his shoulders, a dark, scarred, clean-shaven face and blazing blue eyes, a bull neck and heavily muscled bare arms, in a rough brown tunic with a broad leather belt and a long blade at his hip.',
   // The rigged MakeHuman body (game-engine tools/aether/conan_body.py), when dist/models/ holds it; without it the hero
-  // mannequin below is built. Its skin is the base skin under drawn head close-ups (bake-skin.mjs).
+  // mannequin below is built. Its skin is the base skin under drawn head close-ups (texturing/bake-skin.mjs).
   model: 'models/conan',
   skin: 'models/conan-skin.png',
   modelOptional: true,

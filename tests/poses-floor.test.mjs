@@ -4,7 +4,7 @@ import {createCharacterRig} from '../dist/characters.js';
 import {newScene, placeFigure} from '../dist/scene.js';
 import {PRESETS} from '../dist/rig.js';
 import {createRig, defaultState} from '../dist/rig.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 import {poseContacts} from '../tools/pose-contacts.mjs';
 import {fitPose, fitCamera, projectRig} from '../tools/openpose-fit.mjs';
 await loadPosesFromDisk();

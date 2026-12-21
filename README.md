@@ -193,7 +193,7 @@ drawn views of the body in a fixed capture pose (arms 45° out, palms forward, l
 framed to it, one every 45° around it. Of the poses measured, T- and X-poses included, this one leaves the least skin
 that only a glancing view reaches:
 
-1. `node capture.mjs <character> <out>` writes `<out>/<view>.yaml` for each view and prints the cameras.
+1. `node texturing/capture.mjs <character> <out>` writes `<out>/<view>.yaml` for each view and prints the cameras.
 2. Draw each view from its capture scene (`draw.mjs`, depth and klein with the character's reference), and put the
    picked pictures in `dist/references/<character>-<view>.png`. They are not part of the repository.
 3. The character file's `texture` entry names each view's picture and camera (from step 1) and a flat skin colour.
@@ -231,27 +231,39 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 
 ```text
 .
-├── dist/
+├── dist/                   The browser app and the shared core (Node uses the same modules)
 │   ├── index.html          Browser UI
 │   ├── style.css           Editor styling
-│   ├── app.js              Editor, camera controls, YAML and exports
+│   ├── app.js              Editor start-up: loads poses and models, wires the controls
+│   ├── editor/             The editor, in layers that import only the ones above them:
+│   │   ├── context.js      shared editor state (the scene, the selection)
+│   │   ├── view.js         3D viewport: renderer, camera, RGB, depth and pose passes
+│   │   ├── figures.js      one rig per figure, posed and dressed in its look
+│   │   ├── panels.js       joint list, inspector, figure list, presets
+│   │   └── files.js        scene YAML, pose import, exports, overlay and background
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
+│   ├── scene.js            Scene files: figures, camera, validation
+│   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
+│   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
 │   ├── software.js         CPU triangle rasterizer and depth buffering
 │   ├── texture.js          Looks: bare and textured figures
-│   ├── characters/         One file per character (angel, conan, yasmina, human)
+│   ├── draw-panel.js       Drawing through ComfyUI (with comfy.js and workflows/)
 │   ├── poses/              One YAML file per pose preset, menu order in index.yaml
 │   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
-├── examples/
-│   └── reclining.yaml     Complete reproducible example scene
-├── tests/                  Unit tests (npm test), skeleton-fixtures.mjs writes test BVH and glTF
+├── node/                   Node loaders for the command line: poses, body models, textures, PNG reader
+├── texturing/              The textured look: capture.mjs, bake-skin.mjs, relief.mjs, review-character.mjs
 ├── tools/
 │   ├── pose-import.mjs     BVH, glTF or GLB pose to an Aether pose file
 │   ├── openpose-fit.mjs    OpenPose keypoints (one or two views) fitted to an Aether pose
-│   └── pose-views.mjs      Front, side and top renders of a pose for checking
+│   ├── pose-views.mjs      Front, side and top renders of a pose for checking
+│   ├── pose-contacts.mjs   Where a pose touches the floor
+│   └── export-human.py     Blender export of a skinned body
+├── examples/
+│   └── reclining.yaml      Complete reproducible example scene
+├── tests/                  Unit tests (npm test), skeleton-fixtures.mjs writes test BVH and glTF
 ├── render.mjs              Headless rendering CLI and PNG writer
-├── capture.mjs             Capture scenes for a character's textured look
-├── png-read.mjs            PNG reader for the textures on the command line
+├── draw.mjs                Drawing from the command line through ComfyUI
 ├── serve.mjs               Local static HTTP server
 └── package.json
 ```

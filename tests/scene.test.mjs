@@ -6,7 +6,7 @@ import {dump, load} from '../dist/vendor/js-yaml.mjs';
 import {createCharacterRig} from '../dist/characters.js';
 import {posePoints} from '../dist/rig.js';
 import {firstStepPrompt, laterStepPrompt, MAX_FIGURES, newScene, placeFigure, poseFigure, readScene, sceneBounds} from '../dist/scene.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 
 await loadPosesFromDisk();
 const anySize = () => true;

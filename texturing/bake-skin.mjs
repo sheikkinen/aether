@@ -8,17 +8,17 @@
 // With a base skin (the model's own colour baked into the same UV map, human_body.py's human-base.png), the body takes
 // the base and only the head the drawings, blended over the neck by the head bone's weight; the base is matched to the
 // drawings' skin tone. The drawings invent their own anatomy; the base has every feature in its place.
-// Usage: node bake-skin.mjs <character> <folder with <view>.png> <out.png> [size] [base.png]
-import * as T from './dist/vendor/three.module.js';
+// Usage: node texturing/bake-skin.mjs <character> <folder with <view>.png> <out.png> [size] [base.png]
+import * as T from '../dist/vendor/three.module.js';
 import {readFile, writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
 import path from 'node:path';
-import {createCharacterRig} from './dist/characters.js';
-import {placeFigure} from './dist/scene.js';
-import {captureCameras, captureFigure, HEAD_ONLY_VIEWS, VIEW_NAMES} from './dist/texture.js';
-import {loadPosesFromDisk} from './poses.mjs';
-import {loadModelsFromDisk} from './models-node.mjs';
-import {readPng} from './png-read.mjs';
+import {createCharacterRig} from '../dist/characters.js';
+import {placeFigure} from '../dist/scene.js';
+import {captureCameras, captureFigure, HEAD_ONLY_VIEWS, VIEW_NAMES} from '../dist/texture.js';
+import {loadPosesFromDisk} from '../node/poses.mjs';
+import {loadModelsFromDisk} from '../node/models-node.mjs';
+import {readPng} from '../node/png-read.mjs';
 import {reliefAt, reliefPicture} from './relief.mjs';
 
 const SHARPNESS = 40;        // a view's weight falls by e^(-40 x how much less squarely than the best view it faces the point)
@@ -410,5 +410,5 @@ async function bake(id, folder, out, size, basePath) {
 }
 
 const [id, folder, out, size = '2048', basePath] = process.argv.slice(2);
-if (!out) { console.log('Usage: node bake-skin.mjs <character> <folder with <view>.png> <out.png> [size]'); process.exit(2); }
+if (!out) { console.log('Usage: node texturing/bake-skin.mjs <character> <folder with <view>.png> <out.png> [size]'); process.exit(2); }
 await bake(id, folder, out, +size, basePath);

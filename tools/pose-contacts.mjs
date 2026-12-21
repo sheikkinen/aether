@@ -6,7 +6,7 @@ import * as T from '../dist/vendor/three.module.js';
 import {PRESETS} from '../dist/rig.js';
 import {CHARACTERS, createCharacterRig} from '../dist/characters.js';
 import {newScene, placeFigure} from '../dist/scene.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 
 // A limb's length along its joint's -y; the part's points nearer the joint than half of it are '<joint>:near', the rest
 // '<joint>:far', so a shin lying flat shows both its knee end and its ankle end on the floor; a foot (along the

@@ -10,7 +10,7 @@ import {importPose} from '../dist/import/retarget.js';
 import {resolvePoints} from '../dist/import/bone-maps.js';
 import {poseFileText} from '../tools/pose-import.mjs';
 import {fitCamera, fitPose, fitPoseFromPresets, projectRig, readKeypoints} from '../tools/openpose-fit.mjs';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 import {aetherPoints, foreignSkeleton, packGltf, writeBvh, writeGltf} from './skeleton-fixtures.mjs';
 await loadPosesFromDisk();
 

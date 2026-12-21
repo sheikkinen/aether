@@ -8,7 +8,7 @@ import {characterBounds, createCharacterRig} from '../dist/characters.js';
 import {newScene, placeFigure} from '../dist/scene.js';
 import {setLook} from '../dist/texture.js';
 import {SoftwareRenderer} from '../dist/software.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {deflateSync} from 'node:zlib';
 import path from 'node:path';

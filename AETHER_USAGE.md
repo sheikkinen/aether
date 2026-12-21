@@ -13,7 +13,7 @@ Relevant implementation:
 - `dist/rig.js`: `JOINTS`, `PRESETS`, `defaultState()`, `createRig()`, `posePoints()`, `POSE_KEYS`, `POSE_EDGES`.
 - `render.mjs`: CLI, camera creation, depth normalization, software rendering, pose projection, PNG encoding.
 - `dist/software.js`: CPU rasterizer, projection, z-buffer and depth interpolation.
-- `dist/app.js`: browser camera presets, UI validation, browser rendering, ZIP export.
+- `dist/app.js` and `dist/editor/`: the browser editor (start-up in app.js; viewport, figures, panels and files in editor/).
 - `examples/reclining.yaml`: complete resolved example.
 - `tests/rig.test.mjs`: executable geometric assertions.
 - `dist/vendor/three.module.js`: bundled Three.js; import this exact module when inspecting or modifying scenes.

@@ -3,17 +3,17 @@
 // features are). Writes <folder>/<pose>-<angle>.yaml and <folder>/part-<part>-<look|bare>.yaml, then renders each
 // into <folder>/out/<name>/ with render.mjs. A reviewer reads the pictures; tools/aether/review_sheets.py (game-engine)
 // lays them out as sheets.
-// Usage: node review-character.mjs <character> <folder> [look, default textured]
+// Usage: node texturing/review-character.mjs <character> <folder> [look, default textured]
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import * as T from './dist/vendor/three.module.js';
-import {dump, load} from './dist/vendor/js-yaml.mjs';
-import {CHARACTERS, characterBounds, createCharacterRig} from './dist/characters.js';
-import {newScene, placeFigure} from './dist/scene.js';
-import {captureFigure} from './dist/texture.js';
-import {loadPosesFromDisk} from './poses.mjs';
-import {loadModelsFromDisk} from './models-node.mjs';
+import * as T from '../dist/vendor/three.module.js';
+import {dump, load} from '../dist/vendor/js-yaml.mjs';
+import {CHARACTERS, characterBounds, createCharacterRig} from '../dist/characters.js';
+import {newScene, placeFigure} from '../dist/scene.js';
+import {captureFigure} from '../dist/texture.js';
+import {loadPosesFromDisk} from '../node/poses.mjs';
+import {loadModelsFromDisk} from '../node/models-node.mjs';
 
 const ANGLES = {front: 0, threeQuarter: 45, side: 90, back: 180};   // degrees round the figure from its front
 const FOV = 28, SIZE = [768, 768], MARGIN = 1.15;
@@ -44,7 +44,7 @@ async function writeScene(file, figure, camera) {
 async function review(id, folder, look) {
   await loadPosesFromDisk(); await loadModelsFromDisk();
   await mkdir(path.join(folder, 'out'), {recursive: true});
-  const poses = load(await readFile(new URL('./dist/poses/index.yaml', import.meta.url), 'utf8')).map(file => file.replace(/\.yaml$/, ''));
+  const poses = load(await readFile(new URL('../dist/poses/index.yaml', import.meta.url), 'utf8')).map(file => file.replace(/\.yaml$/, ''));
   const names = [];
   for (const pose of poses) {
     const figure = {...newScene(pose, id).figures[0], look}, rig = createCharacterRig(id);
@@ -59,10 +59,10 @@ async function review(id, folder, look) {
     await writeScene(path.join(folder, name + '.yaml'), {...captureFigure(id), look: shown}, camera); names.push(name);
   }
   for (const name of names)
-    execFileSync(process.execPath, [new URL('./render.mjs', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), path.join(folder, name + '.yaml'), path.join(folder, 'out', name)], {stdio: 'ignore'});
+    execFileSync(process.execPath, [new URL('../render.mjs', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), path.join(folder, name + '.yaml'), path.join(folder, 'out', name)], {stdio: 'ignore'});
   console.log('rendered', names.length, 'pictures into', path.join(folder, 'out'), '- poses:', poses.join(' '));
 }
 
 const [id, folder, look = 'textured'] = process.argv.slice(2);
-if (!folder || !CHARACTERS[id]?.build) { console.log('Usage: node review-character.mjs <character with a body> <folder> [look]'); process.exit(2); }
+if (!folder || !CHARACTERS[id]?.build) { console.log('Usage: node texturing/review-character.mjs <character with a body> <folder> [look]'); process.exit(2); }
 await review(id, folder, look);

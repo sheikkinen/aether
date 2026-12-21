@@ -2,10 +2,10 @@
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {loadModels} from './dist/characters.js';
+import {loadModels} from '../dist/characters.js';
 import {readPng} from './png-read.mjs';
 
-const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
+const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 /** Load every character's model that is present in dist/models/. */
 export async function loadModelsFromDisk() {

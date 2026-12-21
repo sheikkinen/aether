@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {dump,load} from '../dist/vendor/js-yaml.mjs';
 import {defaultState,JOINTS,posePoints} from '../dist/rig.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 await loadPosesFromDisk();
 import {CHARACTERS,characterBounds,characterFor,characterReady,createCharacterRig,disposeCharacterRig} from '../dist/characters.js';
 

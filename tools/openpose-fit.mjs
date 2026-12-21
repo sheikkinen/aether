@@ -166,7 +166,7 @@ if (process.argv[1]?.endsWith('openpose-fit.mjs')) {
   try {
     const run = readArguments(process.argv.slice(2));
     if (!run.input) { console.log('Usage: node tools/openpose-fit.mjs <keypoints.json> [output.yaml] [--view front|side|quarter|<yaw>] [--person N] [--second <keypoints.json> --second-view <view>] [--name NAME] [--character ID]'); process.exit(0); }
-    await (await import('../poses.mjs')).loadPosesFromDisk();
+    await (await import('../node/poses.mjs')).loadPosesFromDisk();
     const read = async file => readKeypoints(JSON.parse(await readFile(file, 'utf8')), {person: run.person});
     const views = [{keypoints: await read(run.input), yaw: run.yaw}];
     if (run.second) views.push({keypoints: await read(run.second), yaw: run.secondYaw});

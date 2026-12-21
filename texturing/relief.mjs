@@ -3,7 +3,7 @@
 // base skin. The drawing's broad light is divided out (a masked blur RELIEF_REACH of its height wide), and its colour is
 // not used, so only the body's modelling carries over. The drawings are drawn on the body's own depth and placed from
 // their cameras like the other views.
-import * as T from './dist/vendor/three.module.js';
+import * as T from '../dist/vendor/three.module.js';
 
 const RELIEF_REACH = 0.035;      // light and shade broader than this share of the picture's height is lighting, not relief
 const RELIEF_RANGE = [0.7, 1.25];   // the factor is held inside this range, so no drawn shadow turns into a dark patch

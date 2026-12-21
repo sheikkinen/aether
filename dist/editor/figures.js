@@ -1,0 +1,79 @@
+// The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look.
+import {CHARACTERS, createCharacterRig, disposeCharacterRig} from '../characters.js';
+import {placeFigure} from '../scene.js';
+import {characterTextures, setLook} from '../texture.js';
+import {editor, status} from './context.js';
+import {scene} from './view.js';
+
+let texturesLoaded = () => {};
+
+/** Run this when a character's drawn views have loaded (the panels redraw then). */
+export function whenTexturesLoad(callback) {
+  texturesLoaded = callback;
+}
+
+/** One rig per figure, of the figure's character; rigs of removed figures are thrown away. */
+function syncRigs() {
+  const {rigs} = editor;
+  editor.state.figures.forEach((figure, i) => {
+    if (rigs[i]?.character === figure.character) return;
+    if (rigs[i]) disposeCharacterRig(rigs[i]);
+    rigs[i] = createCharacterRig(figure.character);
+    scene.add(rigs[i].actor, rigs[i].markers);
+  });
+  for (const extra of rigs.splice(editor.state.figures.length)) disposeCharacterRig(extra);
+}
+
+/** The look a figure wears: a character that can be undressed (build) may wear its own; others the mannequin. */
+export function lookOf(figure) {
+  return CHARACTERS[figure.character].build ? figure.look || 'mannequin' : 'mannequin';
+}
+
+/** Place, dress and pose every figure's rig. */
+export function applyAll() {
+  syncRigs();
+  editor.state.figures.forEach((figure, i) => {
+    const look = lookOf(figure);
+    setLook(editor.rigs[i], look, look === 'textured' ? texturesOf(figure.character) : null,
+      (rig, captured) => placeFigure(rig, captured, false));
+    placeFigure(editor.rigs[i], figure, editor.state.halo);
+  });
+}
+
+/** Read a picture file next to index.html as RGBA pixels. */
+async function readPicture(id, file) {
+  const answer = await fetch(file);
+  if (!answer.ok) throw Error(`${CHARACTERS[id].name}'s ${file} is missing: put it beside index.html`);
+  const bitmap = await createImageBitmap(await answer.blob());
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext('2d');
+  context.drawImage(bitmap, 0, 0);
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+/** A character's textured look once its drawn views are loaded; starts loading them the first time, then redraws. */
+function texturesOf(id) {
+  const {textures} = editor;
+  if (id in textures) return textures[id];
+  const entry = CHARACTERS[id].texture;
+  textures[id] = null;
+  if (!entry) return null;
+  const names = Object.keys(entry.views);
+  // the front view is needed; another missing view is left out
+  Promise.all(names.map(name => readPicture(id, entry.views[name].picture).catch(error => name === 'front' ? Promise.reject(error) : null)))
+    .then(found => {
+      const pictures = {};
+      names.forEach((name, i) => {
+        if (found[i]) pictures[name] = found[i];
+      });
+      textures[id] = characterTextures(entry, pictures);
+      texturesLoaded();
+      status(CHARACTERS[id].name + ': textured');
+    }, error => {
+      texturesLoaded(error);
+      status(error.message, true);
+    });
+  return null;
+}

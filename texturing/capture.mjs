@@ -3,15 +3,15 @@
 // for the character file's texture entry.
 import {mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {dump} from './dist/vendor/js-yaml.mjs';
-import {CHARACTERS, createCharacterRig} from './dist/characters.js';
-import {newScene, placeFigure} from './dist/scene.js';
-import {captureCameras, captureFigure, setLook, VIEW_NAMES} from './dist/texture.js';
-import {loadPosesFromDisk} from './poses.mjs';
-import {loadModelsFromDisk} from './models-node.mjs';
+import {dump} from '../dist/vendor/js-yaml.mjs';
+import {CHARACTERS, createCharacterRig} from '../dist/characters.js';
+import {newScene, placeFigure} from '../dist/scene.js';
+import {captureCameras, captureFigure, setLook, VIEW_NAMES} from '../dist/texture.js';
+import {loadPosesFromDisk} from '../node/poses.mjs';
+import {loadModelsFromDisk} from '../node/models-node.mjs';
 
 const [id, out] = process.argv.slice(2);
-if (!id || !out || !CHARACTERS[id]?.build) { console.log('Usage: node capture.mjs <character with a body> <output-directory>'); process.exit(2); }
+if (!id || !out || !CHARACTERS[id]?.build) { console.log('Usage: node texturing/capture.mjs <character with a body> <output-directory>'); process.exit(2); }
 await loadPosesFromDisk();
 await loadModelsFromDisk();
 const figure = captureFigure(id), rig = createCharacterRig(id);

@@ -6,7 +6,7 @@ import {createCharacterRig} from '../dist/characters.js';
 import {placeFigure} from '../dist/scene.js';
 import {SoftwareRenderer} from '../dist/software.js';
 import {captureCameras, captureFigure, characterTextures, padBackdrop, setLook, VIEW_NAMES, viewCamera, viewWeight} from '../dist/texture.js';
-import {loadPosesFromDisk} from '../poses.mjs';
+import {loadPosesFromDisk} from '../node/poses.mjs';
 
 await loadPosesFromDisk();
 const [w, h] = [256, 384], BACKDROP = 0x161e29;
