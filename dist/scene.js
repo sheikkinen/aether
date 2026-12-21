@@ -4,6 +4,7 @@
 import * as T from './vendor/three.module.js';
 import {defaultState, JOINTS, PRESETS} from './rig.js';
 import {CHARACTERS, characterBounds, characterFor} from './characters.js';
+import {attachProps, readProps} from './props.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -25,10 +26,11 @@ export function newScene(key = 'standing', character) {
 /** The figure being edited. */
 export const activeFigure = scene => scene.figures[scene.active];
 
-/** Place a character rig where its figure stands and pose it. */
+/** Place a character rig where its figure stands, pose it and hang its props. */
 export function placeFigure(rig, figure, halo) {
   rig.actor.position.set(figure.position[0], 0, figure.position[2]);
   rig.apply({rootY: figure.position[1], joints: figure.joints, halo});
+  attachProps(rig, figure.props);
 }
 
 /** The box around every figure's rig. */
@@ -63,8 +65,10 @@ function readFigure(raw, index) {
   const position = raw.position;
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
+  const props = readProps(raw.props, who);
   return {character: characterFor(raw), preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
-    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who)};
+    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who),
+    ...(props ? {props} : {})};
 }
 
 /** The figures of a version 1 or 2 scene object, unchecked shape aside. */
