@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
 <body>
-<header><div class="brand"><div class="mark">✦</div><div><h1>AETHER <span>STUDIO</span></h1><p>3D composition editor</p></div></div><div class="header-right"><span class="live"><i></i> Local scene</span><button id="importBtn">Import YAML</button><button id="yamlBtn" class="primary">Export YAML</button><input id="fileInput" type="file" accept=".yaml,.yml,.json" hidden></div></header>
+<header><div class="brand"><div class="mark">✦</div><div><h1>AETHER <span>STUDIO</span></h1><p>3D composition editor</p></div></div><div class="header-right"><span class="live"><i></i> Local scene</span><button id="importBtn" title="A scene (YAML) or a pose for the selected figure (BVH, glTF, GLB)">Import</button><button id="yamlBtn" class="primary">Export YAML</button><input id="fileInput" type="file" accept=".yaml,.yml,.json,.bvh,.gltf,.glb" hidden></div></header>
 <main>
 <aside class="left"><div class="panel-title">SCENE <button id="reset" title="Reset scene">↻</button></div>
 <div class="section-heading">FIGURES <span>edit one at a time</span></div><div id="figureList"></div><div class="export-grid"><button id="figureAdd">Add figure</button><button id="figureRemove" class="subdued">Remove</button></div><div id="figurePosition"></div><section><label for="look">Look</label><select id="look"><option value="mannequin">Mannequin</option><option value="bare">Bare</option><option value="textured">Textured</option></select><p id="lookNote" class="note"></p></section>

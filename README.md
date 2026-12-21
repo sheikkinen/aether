@@ -30,6 +30,7 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
 - **Scene files:** export, import, edit and validate YAML scene specifications.
+- **Pose import:** *Import* also takes a BVH, glTF or GLB pose (Mixamo, CMU, Daz, SMPL, Unreal and Rigify skeletons) and poses the selected figure; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
 - **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size.
 
 Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.
