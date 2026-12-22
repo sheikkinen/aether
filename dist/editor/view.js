@@ -174,8 +174,9 @@ function drawPose(target, w, h) {
   }
 }
 
-/** Render one pass at w x h; an export (forExport) leaves out the floor, the joint markers and the background. */
-export function renderPass(pass, w, h, forExport = false) {
+/** Render one pass at w x h; an export (forExport) leaves out the floor, the joint markers and, unless withBackdrop
+ * (Save view), the background. */
+export function renderPass(pass, w, h, forExport = false, withBackdrop = false) {
   renderer.setSize(w, h, false);
   camera.updateMatrixWorld(true);
   const floorShown = floor.visible;
@@ -193,7 +194,7 @@ export function renderPass(pass, w, h, forExport = false) {
     scene.overrideMaterial = null;
     renderer.setClearColor(pass === 'pose' ? 0x000000 : 0x161e29);
   }
-  if (pass === 'rgb' && !forExport && editor.backdrop) scene.background = editor.backdrop;
+  if (pass === 'rgb' && (!forExport || withBackdrop) && editor.backdrop) scene.background = editor.backdrop;
   if (pass !== 'pose') renderer.render(scene, camera);
   scene.overrideMaterial = null;
   scene.background = null;
