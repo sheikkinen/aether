@@ -32,5 +32,5 @@ export function skinNote(figure, rig) {
   const skins = skinsOf(CHARACTERS[figure.character]), worn = skins.find(entry => entry.id === rig?.skin);
   if (!worn) return null;
   if (rig.bakedMaterial) return skins.length > 1 ? `Wearing the ${worn.name.toLowerCase()} skin` : 'Wearing its baked skin';
-  return `${worn.name} skin's file ${worn.file} is missing`;
+  return `The ${worn.name.toLowerCase()} skin is not loaded (${worn.file.split('/').pop()})`;
 }
