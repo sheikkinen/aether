@@ -59,3 +59,39 @@ assert.throws(() => readScene(structuredClone(scene), () => true), /motion.time/
 delete scene.figures[0].motion;
 assert.equal(readScene(structuredClone(scene), () => true).figures[0].motion, undefined);
 console.log('Scene files carry a figure motion, checked PASS');
+
+// the library: moves named in words, a root-motion copy of an in-place move left out, and a zip's GLB found
+const {moveLabel, MOTION_LIBRARY} = await import('../dist/motion-library.js');
+const {unzipOne} = await import('../tools/fetch-motions.mjs');
+const {deflateRawSync} = await import('node:zlib');
+assert.equal(moveLabel('Sword_Regular_A'), 'Sword regular A');
+assert.equal(moveLabel('Walk_Loop'), 'Walk');
+assert.equal(moveLabel('Shield_Dash_RM'), 'Shield dash (moving)');
+assert.deepEqual(MOTION_LIBRARY.map(entry => entry.path), ['motions/quaternius-ual1.glb', 'motions/quaternius-ual2.glb']);
+const rolls = writeGltf(foreignSkeleton('kneeling'));
+rolls.json.animations[0].name = 'Roll';
+rolls.json.animations.push({...structuredClone(rolls.json.animations[0]), name: 'Roll_RM'}, {...structuredClone(rolls.json.animations[0]), name: 'Dash_RM'});
+assert.deepEqual((await readMotion('rolls.glb', packGltf(rolls, true))).clips.map(clip => clip.name), ['Roll', 'Dash_RM']);
+
+/** A zip of the given {name: bytes} entries, the first stored and the rest deflated. */
+function zipOf(entries) {
+  const locals = [], centrals = [];
+  let offset = 0;
+  Object.entries(entries).forEach(([name, bytes], k) => {
+    const method = k === 0 ? 0 : 8, packed = method ? deflateRawSync(bytes) : bytes, nameBytes = new TextEncoder().encode(name);
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(bytes.length, 22); local.writeUInt16LE(nameBytes.length, 26);
+    const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(bytes.length, 24); central.writeUInt16LE(nameBytes.length, 28); central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBytes, packed); centrals.push(central, nameBytes);
+    offset += 30 + nameBytes.length + packed.length;
+  });
+  const directory = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(entries).length, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...locals, directory, end]));
+}
+const zip = zipOf({'Pack/License.txt': new TextEncoder().encode('CC0'), 'Pack/Godot/Moves.glb': new TextEncoder().encode('glTF and more')});
+assert.equal(new TextDecoder().decode(unzipOne(zip, 'Godot/Moves.glb')), 'glTF and more');
+assert.equal(new TextDecoder().decode(unzipOne(zip, 'License.txt')), 'CC0');
+assert.throws(() => unzipOne(zip, 'missing.glb'), /no file ending/);
+console.log('The move library: words, in-place moves, files from its zips PASS');

@@ -1,45 +1,32 @@
-// The figure's motion (brief 948, addendum 10): a figure posed from a motion file shows the file, its move menu and a
-// moment slider, as an animal does; moving them reads the pose again. Hand edits to the joints are kept until then.
+// The figure's motion (brief 948, addenda 10 and 11): a move menu over the library and imported files, and a moment
+// slider, as an animal has; moving them reads the pose again. Hand edits to the joints are kept until then.
 // Below panels.js, which passes in what to redraw.
 import {motionClip, motionKey, poseFigureAt, readMotion} from '../import/motion.js';
 import {$, editor, F, status} from './context.js';
 import {range} from './range.js';
+import {moveLabel} from '../motion-library.js';
 
-/** The selected figure's motion controls in their panel. `moved` redraws the figure while the moment moves; `settled`
- * redraws every panel once it rests. */
+/** The selected figure's motion controls in their panel: one move menu over every open motion (the library and files
+ * imported this session, grouped by file), the moment slider and Clear. `moved` redraws the figure while the moment
+ * moves; `settled` redraws every panel once it rests. */
 export function motionPanel({moved, settled}) {
   const panel = $('figureMotion'), figure = F(), entry = figure.motion;
   panel.replaceChildren();
-  if (!entry) {
-    panel.append(note('Import a BVH, glTF or GLB motion to scrub this figure through it.'));
-    return;
+  const motion = entry && editor.motions[motionKey(entry.file)], open = Object.entries(editor.motions);
+  if (entry && !motion) {
+    const head = note('Motion ');
+    head.append(Object.assign(document.createElement('b'), {textContent: entry.file.split(/[\\/]/).pop() + ' (load it again)'}));
+    panel.append(head);
   }
-  const motion = editor.motions[motionKey(entry.file)];
-  const head = note('Motion ');
-  head.append(Object.assign(document.createElement('b'), {textContent: entry.file.split(/[\\/]/).pop() + (motion ? '' : ' (load it again)')}));
-  panel.append(head);
-  if (motion) {
-    const clip = motionClip(motion, entry.clip);
-    if (motion.clips.length > 1) {
-      const menu = document.createElement('select');
-      menu.setAttribute('aria-label', 'Move');
-      menu.append(...motion.clips.map(each => new Option(each.name.replaceAll('_', ' '), each.name)));
-      menu.value = clip.name;
-      menu.onchange = () => {
-        entry.clip = menu.value;
-        entry.time = 0;
-        poseAndShow(figure, motion, moved);
-        settled();
-      };
-      const section = document.createElement('section');
-      section.append(menu);
-      panel.append(section);
-    }
-    range(panel, 'Moment s', 0, Math.max(0.01, clip.duration), 0.01, Math.min(entry.time, clip.duration), value => {
-      entry.time = value;
-      poseAndShow(figure, motion, moved);
-    }, settled);
-  }
+  if (!open.length) {
+    if (!entry) panel.append(note('Import a BVH, glTF or GLB motion, or fetch the library (tools/fetch-motions.mjs), to scrub this figure through a move.'));
+  } else panel.append(moveMenu(figure, open, moved, settled));
+  if (!motion) return;
+  const clip = motionClip(motion, entry.clip);
+  range(panel, 'Moment s', 0, Math.max(0.01, clip.duration), 0.01, Math.min(entry.time, clip.duration), value => {
+    entry.time = value;
+    poseAndShow(figure, motion, moved);
+  }, settled);
   const clear = Object.assign(document.createElement('button'), {textContent: 'Clear motion', className: 'subdued',
     title: 'Keep the pose as it is and forget the motion file'});
   clear.onclick = () => {
@@ -48,6 +35,37 @@ export function motionPanel({moved, settled}) {
     status('The pose stays; the motion is cleared');
   };
   panel.append(clear);
+}
+
+/** The move menu: "No move" and every move of every open motion, grouped by its file; choosing one poses the figure at
+ * the start of that move. */
+function moveMenu(figure, open, moved, settled) {
+  const menu = document.createElement('select');
+  menu.setAttribute('aria-label', 'Move');
+  menu.append(new Option(figure.motion ? 'Keep this pose (no move)' : 'Choose a move…', ''));
+  for (const [key, motion] of open) {
+    const group = document.createElement('optgroup');
+    group.label = motion.title ?? motion.name.split(/[\\/]/).pop();
+    group.append(...motion.clips.map(clip => new Option(moveLabel(clip.name), key + '\n' + clip.name)));
+    menu.append(group);
+  }
+  const current = figure.motion && editor.motions[motionKey(figure.motion.file)];
+  menu.value = current ? motionKey(figure.motion.file) + '\n' + motionClip(current, figure.motion.clip).name : '';
+  menu.onchange = () => {
+    if (!menu.value) {
+      delete figure.motion;
+      settled();
+      return;
+    }
+    const [key, clip] = menu.value.split('\n'), motion = editor.motions[key];
+    figure.motion = {file: motion.name.split(/[\\/]/).pop(), clip, time: 0};
+    poseAndShow(figure, motion, moved);
+    settled();
+    status(moveLabel(clip) + ' from ' + (motion.title ?? figure.motion.file));
+  };
+  const section = document.createElement('section');
+  section.append(menu);
+  return section;
 }
 
 /** A short line of text. */

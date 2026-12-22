@@ -4,6 +4,7 @@ import {loadPoses, PRESETS} from './rig.js';
 import {load} from './vendor/js-yaml.mjs';
 import {CHARACTERS, characterReady, loadModels} from './characters.js';
 import {loadAnimals} from './animals.js';
+import {loadMotionLibrary} from './motion-library.js';
 import {addAnimal, fillAnimalMenu, removeAnimal} from './editor/animal-panel.js';
 import {newScene} from './scene.js';
 import {setupDrawPanel} from './draw-panel.js';
@@ -33,6 +34,7 @@ await loadPoses(async name => {
 }, load);
 await loadModels(fetchModelFile);
 await loadAnimals(fetchModelFile);
+Object.assign(editor.motions, await loadMotionLibrary(fetchModelFile));
 editor.state = newScene();
 
 $('preset').replaceChildren(...Object.entries(PRESETS).map(([key, pose]) => new Option(pose.label || pose.name, key)), new Option('Custom', 'custom'));

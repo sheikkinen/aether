@@ -24,12 +24,15 @@ function bvhMotion(name, bvh) {
     skeletonAt: (clip, time) => bvhSkeleton(bvh, Math.min(last, Math.max(0, Math.round(time / bvh.frameTime))))};
 }
 
-/** A glTF's animations as moves (Blender's doubled "Armature|Move" copies left out when plain ones exist). */
+/** A glTF's animations as moves (Blender's doubled "Armature|Move" copies left out when plain ones exist, and the
+ * "Move_RM" root-motion copy of a move that also comes in place). */
 function gltfMotion(name, file) {
   const all = (file.json.animations || []).map((animation, index) => ({name: animation.name || `Move ${index + 1}`, index,
     duration: Math.max(0, ...animation.samplers.map(sampler => readAccessor(file, sampler.input).flat().reduce((a, b) => Math.max(a, b), 0)))}));
   const plain = all.filter(clip => !clip.name.includes('|'));
-  const clips = all.length ? (plain.length ? plain : all) : [{name: 'Pose', index: -1, duration: 0}];
+  // a root-motion copy ("Roll_RM") of a move that also comes in place says nothing more: the figure stays in place
+  const kept = (plain.length ? plain : all).filter((clip, _, list) => !/_RM$/.test(clip.name) || !list.some(other => other.name === clip.name.slice(0, -3)));
+  const clips = kept.length ? kept : [{name: 'Pose', index: -1, duration: 0}];
   return {name, clips: clips.map(({name: move, duration}) => ({name: move, duration})),
     skeletonAt: (clip, time) => gltfSkeleton(file, {animation: (clips.find(each => each.name === clip) ?? clips[0]).index, time})};
 }

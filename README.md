@@ -125,9 +125,17 @@ depth a guess, a second view of the same moment settles it. Method, sources and 
 
 ## Moves and moments for figures
 
-Importing a BVH, glTF or GLB file onto a figure keeps it as the figure's motion. The figure panel then shows the file,
-its moves (a glTF's animations; a BVH has one) and a **Moment** slider in seconds: drag it and the figure plays through
-the move in place, its feet kept on the floor, as an animal does. Joint edits made afterwards stay until the moment is
+Any figure can take a move from the library: the figure panel's move menu lists 86 moves of Quaternius's Universal
+Animation Library 1 and 2 (CC0): walk, jog, sprint, sword attacks and blocks, punches, sitting, kneeling, crouching,
+dances, deaths, spells, farm work, zombie moves... and a **Moment** slider in seconds: drag it and the figure plays
+through the move in place, its feet kept on the floor, as an animal does. The library is not part of the repository:
+
+```bash
+node tools/fetch-motions.mjs
+```
+
+puts its two files (15 MB) in `dist/motions/`. Your own BVH, glTF or GLB files work too: importing one onto a figure
+adds its moves to the menu. Joint edits made afterwards stay until the moment is
 moved again; *Clear motion* keeps the pose and forgets the file. The scene file records it beside the joints:
 
 ```yaml
@@ -135,8 +143,8 @@ motion: {file: walk.glb, clip: Walk, time: 0.4}
 ```
 
 The joints remain what a render uses, so a headless render needs no motion file. When a scene is loaded again the
-editor finds its motion file the way it finds pictures: one already open, one chosen together with the scene, else
-`dist/motions/` (not part of the repository; put your own motion files there).
+editor finds its motion file the way it finds pictures: one already open (the library always is), one chosen together
+with the scene, else `dist/motions/` (put your own motion files there too).
 
 ## Animals
 
@@ -288,6 +296,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
 │   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
 │   ├── animals.js          Animals from glTF, posed by their own clips
+│   ├── motion-library.js   The library of human moves and their names in words
 │   ├── software.js         CPU triangle rasterizer and depth buffering
 │   ├── texture.js          Looks: bare and textured figures
 │   ├── draw-panel.js       Drawing through ComfyUI (with comfy.js and workflows/)
@@ -302,6 +311,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── pose-views.mjs      Front, side and top renders of a pose for checking
 │   ├── pose-contacts.mjs   Where a pose touches the floor
 │   ├── fetch-animals.mjs   Download the animal models (CC0) into dist/models/animals/
+│   ├── fetch-motions.mjs   Download the library of human moves (CC0) into dist/motions/
 │   └── export-human.py     Blender export of a skinned body
 ├── examples/
 │   └── reclining.yaml      Complete reproducible example scene
