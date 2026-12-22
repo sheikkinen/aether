@@ -1,0 +1,141 @@
+// The constraint solve (B-18): a scene's `constraints:` turned into its figures' and animals' joints, positions and
+// turns, so the solved file renders with no solver; then `constraint_report:`, one line per constraint. The order is
+// fixed: start poses, then whole-entity placement, then limbs, then heads, then standing on the floor again. Within
+// a phase constraints go in file order, and none may break one already met: a step that would is undone, and the
+// later constraint is reported as missed. The same file gives the same joints on every machine.
+import {entityNames, resolveConstraint} from './refs.js';
+import {measure, reportLine} from './measure.js';
+import {entryOf, placeAtDistance, placeFacing, placeLeftOf, placeOnGround} from './placement.js';
+import {lookWith, pressHands, reachWith} from './limbs.js';
+import {lookAnimal, reachAnimal} from './animal-ik.js';
+import {builtOf, pointIn} from './points.js';
+import {defaultState, JOINTS, PRESETS} from '../rig.js';
+import {placeFigure} from '../scene.js';
+import {placeAnimal} from '../animals.js';
+import {placeSceneProp} from '../scene-props.js';
+
+const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['reach', 'contact'], ['look_at'], ['on_ground']];
+
+/** The world a solve works in: the scene state, its built rigs, animals and props, and how to re-pose one entity. */
+export function solveWorld(state, {rigs, animals = [], props = []}, halo = false) {
+  const world = {state, rigs, animals, props};
+  world.refresh = ({kind, index}) => {
+    if (kind === 'figure') placeFigure(rigs[index], state.figures[index], halo);
+    else if (kind === 'animal') placeAnimal(animals[index], state.animals[index]);
+    else placeSceneProp(props[index], state.props[index]);
+  };
+  return world;
+}
+
+/** The scene's constraints resolved against its entities. */
+export function resolvedConstraints(state) {
+  const names = entityNames(state), poseKeys = Object.keys(PRESETS);
+  return (state.constraints ?? []).map((raw, i) => resolveConstraint(raw, names, poseKeys, `Constraint ${i + 1}`));
+}
+
+/** Set a figure to a start pose: a pose file's joints and root height, or every joint at rest. */
+function startPose(world, c) {
+  const figure = entryOf(world, c.who), pose = c.base === 'rest' ? null : defaultState(c.base);
+  figure.joints = Object.fromEntries(JOINTS.map(([id]) => [id, pose ? pose.joints[id].slice() : [0, 0, 0]]));
+  figure.position = [figure.position[0], pose ? pose.rootY : 0.99, figure.position[2]];
+  world.refresh(c.who);
+}
+
+/** Bring a limb end (a figure's hand or foot, an animal's foot) to a world point. */
+function reachTo(world, end, target) {
+  const built = builtOf(world, end), entry = entryOf(world, end), refresh = () => world.refresh(end);
+  if (end.kind === 'figure') reachWith(built, entry, end.point, target, refresh);
+  else reachAnimal(built, entry, end.point, target, refresh);
+}
+
+/** Bring two points together: each limb end moves to the meeting point (`at`, else halfway), `gap` apart. */
+function meet(world, c) {
+  const a = pointIn(world, c.a), b = pointIn(world, c.b), isEnd = ref => ref.kind !== 'world' && ref.kind !== 'prop' && reachable(ref);
+  const middle = c.at ? pointIn(world, c.at, c.offset) : a.clone().lerp(b, 0.5), across = b.clone().sub(a);
+  if (across.lengthSq() < 1e-10) across.set(1, 0, 0);
+  across.normalize().multiplyScalar(c.gap / 2);
+  if (bothHands(c)) {
+    const leftFirst = c.a.point === 'leftHand', rightward = leftFirst ? across : across.clone().negate();
+    pressHands(builtOf(world, c.a), entryOf(world, c.a), middle, rightward, () => world.refresh(c.a));
+  } else if (isEnd(c.a) && isEnd(c.b)) {
+    reachTo(world, c.a, middle.clone().sub(across));
+    reachTo(world, c.b, middle.clone().add(across));
+  } else if (isEnd(c.a)) reachTo(world, c.a, c.at ? middle : b);
+  else reachTo(world, c.b, c.at ? middle : a);
+}
+
+/** Whether a contact joins one figure's two hands (pressed palm to palm). */
+const bothHands = c => c.a.kind === 'figure' && c.b.kind === 'figure' && c.a.index === c.b.index
+  && [c.a.point, c.b.point].sort().join() === 'leftHand,rightHand';
+
+const reachable = ref => /^(left|right)(Hand|Foot)$|^(wrist|ankle)[LR]$|Foot[LR]$/.test(ref.point ?? '');
+
+/** Turn a figure's or animal's head toward a point (a prop has none). */
+function lookTo(world, c) {
+  if (c.who.kind === 'prop') return;
+  const built = builtOf(world, c.who), entry = entryOf(world, c.who), target = pointIn(world, c.target, c.offset), refresh = () => world.refresh(c.who);
+  if (c.who.kind === 'figure') lookWith(built, entry, target, refresh);
+  else lookAnimal(built, entry, target, refresh);
+}
+
+/** The ways to meet a constraint, tried in order until one keeps every constraint already met. */
+function attemptsFor(world, c) {
+  const ways = {
+    pose: [() => startPose(world, c)], on_ground: [() => placeOnGround(world, c)],
+    distance: [() => placeAtDistance(world, c, 0), () => placeAtDistance(world, c, 1)],
+    left_of: [() => placeLeftOf(world, c, 0), () => placeLeftOf(world, c, 1)], face: [() => placeFacing(world, c)],
+    reach: [() => reachTo(world, c.end, pointIn(world, c.target, c.offset))], contact: [() => meet(world, c)], look_at: [() => lookTo(world, c)],
+  };
+  return ways[c.kind];
+}
+
+/** What a solve may change: every figure's place and joints, every animal's and prop's place, turn and joints. */
+function snapshot(state) {
+  return structuredClone({figures: state.figures.map(({position, joints}) => ({position, joints})),
+    animals: (state.animals ?? []).map(({position, turn, joints}) => ({position, turn, joints})), props: (state.props ?? []).map(({position, turn}) => ({position, turn}))});
+}
+
+/** Put a snapshot back and re-pose everything. */
+function restore(world, saved) {
+  for (const kind of ['figures', 'animals', 'props']) (world.state[kind] ?? []).forEach((entry, index) => {
+    Object.assign(entry, structuredClone(saved[kind][index]));
+    if (entry.joints === undefined) delete entry.joints;
+    world.refresh({kind: kind.slice(0, -1), index});
+  });
+}
+
+/** Try a constraint's ways in order: keep the first that meets it and leaves every constraint in `kept` met; when
+ * none meets it, the one that comes closest without breaking any (or none at all). */
+function meetOne(world, c, kept) {
+  const start = snapshot(world.state);
+  let best = null;
+  for (const attempt of attemptsFor(world, c)) {
+    restore(world, start);
+    attempt();
+    if (!kept.every(other => measure(world, other).met)) continue;
+    const result = measure(world, c);
+    if (result.met) return;
+    if (!best || result.miss < best.miss) best = {miss: result.miss, state: snapshot(world.state)};
+  }
+  restore(world, best?.state ?? start);
+}
+
+/** Solve a scene's constraints in place on its built entities; returns the report lines and how many were missed. */
+export function solveScene(state, built, {halo = false} = {}) {
+  const world = solveWorld(state, built, halo), list = resolvedConstraints(state), kept = [];
+  for (const phase of PHASES) {
+    list.forEach((c, i) => {
+      if (!phase.includes(c.kind)) return;
+      meetOne(world, c, kept.filter(other => other !== c));
+      if (measure(world, c).met && !kept.includes(c)) kept.push(c);
+    });
+  }
+  return reportScene(state, built, {halo, world});
+}
+
+/** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */
+export function reportScene(state, built, {halo = false, world = solveWorld(state, built, halo)} = {}) {
+  const results = resolvedConstraints(state).map(c => measure(world, c));
+  state.constraint_report = results.map((result, i) => reportLine(i + 1, state.constraints[i], result));
+  return {report: state.constraint_report, missed: results.filter(result => !result.met).length};
+}

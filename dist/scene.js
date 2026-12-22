@@ -8,6 +8,7 @@ import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 import {jointIdsOfRig} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
 import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from './scene-props.js';
+import {readConstraints} from './constraints/refs.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -185,6 +186,11 @@ export function readScene(raw, resolutionOk) {
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
   if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups);
+  if (raw.constraints !== undefined) scene.constraints = readConstraints(raw.constraints, scene, Object.keys(PRESETS));   // B-18
+  if (raw.constraint_report !== undefined) {
+    demand(Array.isArray(raw.constraint_report) && raw.constraint_report.every(line => typeof line === 'string'), 'constraint_report must be a list of lines');
+    scene.constraint_report = raw.constraint_report.slice(0, 64).map(line => line.slice(0, 400));
+  }
   return scene;
 }
 

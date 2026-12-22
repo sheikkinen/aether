@@ -11,10 +11,14 @@ import {addSceneRoots, buildMeshes, buildNodes} from './import/gltf-three.js';
 
 export const MAX_SCENE_PROPS = 8;
 
-/** Each prop: id, menu name, file beside index.html, and the words a drawing prompt uses for it. */
+/** Each prop: id, menu name, file beside index.html, the words a drawing prompt uses for it, and its named points for
+ * constraints (B-18): metres in the prop's own frame as it stands centred on the floor at size 1, read off its mesh. */
 export const SCENE_PROP_LIST = [
-  ['triceratops', 'Triceratops skeleton (fallen)', 'a fallen triceratops skeleton lying on its side'],
-].map(([id, name, prompt]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt}));
+  ['triceratops', 'Triceratops skeleton (fallen)', 'a fallen triceratops skeleton lying on its side', {
+    skull: [-0.8, 0.42, 2.3],          // the upturned side of the skull near its edge, knee high
+    hornTip: [-0.19, 0.76, 2.95], lowerHornTip: [-1.23, 0.11, 2.25], frill: [-0.04, 1.66, 1.44],
+    ribcage: [0.25, 1.26, 0.43], pelvis: [0.82, 1.46, -1.0], tail: [-0.2, 0.15, -2.8]}],
+].map(([id, name, prompt, points]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt, points: Object.freeze(points)}));
 export const SCENE_PROPS = Object.freeze(Object.fromEntries(SCENE_PROP_LIST.map(prop => [prop.id, prop])));
 
 const LOADED = {};   // each loaded prop: its read glTF file and its decoded base-colour picture (null without one)

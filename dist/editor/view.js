@@ -184,6 +184,7 @@ export function renderPass(pass, w, h, forExport = false, withBackdrop = false) 
   editor.rigs.forEach((rig, i) => {
     rig.markers.visible = i === editor.state.active && pass === 'rgb' && !forExport && editor.state.skeleton;
   });
+  if (editor.guides) editor.guides.visible = pass === 'rgb' && !forExport;   // missed constraints' red lines (B-18)
   if (pass === 'depth') {
     const [low, high] = depthRange();
     depthMaterial.uniforms.low.value = low;
@@ -214,6 +215,7 @@ function placeOverlay(w, h) {
 /** Render the viewport's pass at preview size. */
 export function draw() {
   if (!camera || editor.exportBusy) return;
+  editor.onDraw?.();   // the Constraints card measures again (B-18)
   let [w, h] = viewportSize();
   if (software && w > 800) {
     h = Math.round(h * 800 / w);

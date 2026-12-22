@@ -182,10 +182,83 @@ a knee back), Y the vertical (positive turns toward the animal's left), Z its no
 tail joint shares its turn along all its bones; each hoof or paw is carried with its leg. An unknown joint id is
 refused on import.
 
-Unsupported schema additions must not be presumed functional: there is no IK target, collision solver, camera roll,
+Unsupported schema additions must not be presumed functional: there is no collision solver, camera roll,
 independent dress control, or rendered sequence of frames. Extend the code deliberately if required. One builder
 (`dist/build-scene.js` `buildScene`, `sceneCamera`) turns a scene into its 3D objects and camera for every headless
 tool, so a new kind of scene content is added there once.
+
+### Constraints (B-18)
+
+A scene may say *where things are and what touches what* instead of joint numbers. `constraints:` is solved into the
+figures' `joints` and `position` and the animals' `joints`, `position` and `turn`; the file keeps the constraints as
+the source, and `constraint_report:` says, one line per constraint, whether each was met or by how much it was missed.
+`node render.mjs` solves, prints the report and writes the solved scene (`scene.yaml`, which renders the same with no
+solve); `--strict` exits 1 when any constraint is missed. A solved scene re-solves to the same joints.
+
+```yaml
+figures:                      # place them roughly: x, z give the starting layout, joints may be {}
+  - {character: conan, name: Conan, position: [0, 0.99, 0], joints: {}}
+  - {character: human, name: Octavia, position: [0.6, 0.99, 0], joints: {}}
+constraints:                  # optional, at most 32
+  - {pose: conan, base: standing}                          # start pose: a pose in dist/poses/ or rest
+  - {on_ground: conan}                                     # lowest point on the floor, nothing below it
+  - {on_ground: octavia, feet: both}                       # ...and both soles down
+  - {distance: [conan, octavia], metres: 0.55}             # pelvis to pelvis on the floor plane
+  - {left_of: [conan, octavia], from: camera}              # Conan on the picture's left (gap: 0.25 m by default)
+  - {face: conan, toward: octavia}                         # turns the whole figure about the vertical
+  - {reach: conan.rightHand, target: octavia.leftShoulder} # the arm (shoulder and elbow) brings the hand there
+  - {contact: [kali.leftHand, kali.rightHand], at: kali.chest, offset: [0, 0, 0.2]}   # two hands meet 20 cm before her chest
+  - {look_at: conan, target: octavia.head}                 # neck and head only
+constraint_report:            # written by the solve
+  - "7. reach: conan.rightHand, target: octavia.leftShoulder: met (0.3 cm)"
+```
+
+**Names.** A figure is named by its `name` (any case), by its character when only one figure has it, or as `figure1`
+to `figure4`; an animal by its model when only one has it, or as `animal1`..; a prop as `prop:<model>` or `prop1`...
+A point is `name.point`, or a world point `[x, y, z]` in metres. A name alone means the entity's own place (a figure's
+pelvis, an animal's or prop's foot point on the floor).
+
+**Points.** A figure: `head` (middle of the head), `face`, `neck`, `chest` (front of the chest), `back`, `belly`,
+`pelvis`, `leftShoulder` / `rightShoulder` (the top of the shoulder), `leftElbow`, `leftHand` (the palm), `leftHip`,
+`leftKnee` (the front of the knee), `leftFoot` (the sole), the right side's, and every joint id of the rig (section 4).
+Left and right are the figure's own. An animal: its joint ids (`head`, `neck`, `tail`, `frontFootL`, ...). A prop: its
+named points (`prop:triceratops`: `skull` (the upturned side of the skull near its edge, knee high), `hornTip`,
+`lowerHornTip`, `frill`, `ribcage` (its top), `pelvis` (its top), `tail`). Every entity also has `centre` and `top`
+(of its box). The fallen triceratops at size 1 and turn 0 is 2.8 m wide (x), 1.7 m high and 5.9 m long (z), centred on
+its `position`, skull at +z (the skull point at x -0.8, z 2.3 from it) and tail at -z; to stand beside the skull, start
+a figure at about x -1.4, z 2.3 from the prop and give `distance: [conan, prop:triceratops.skull], metres: 0.55`.
+
+**Kinds.** Each constraint names one kind; `within:` (cm, or degrees for face and look_at) overrides the tolerance of
+2 cm or 5°.
+
+| Kind | Form | Moves |
+|---|---|---|
+| `pose` | `{pose: who, base: kneeling}` | every joint of a figure, from a pose file (`standing`, `kneeling`, `reclining`, ...) or `rest` |
+| `on_ground` | `{on_ground: who, feet: both}` | the height; with `feet: both` also a raised leg |
+| `distance` | `{distance: [a, b], metres: 0.6}` | the second's entity along the line between them, else the first's; a prop never moves |
+| `left_of` | `{left_of: [a, b], from: camera, gap: 0.25}` | one of the two along the camera's right |
+| `face` | `{face: who, toward: point}` | the whole figure's or animal's turn about the vertical |
+| `reach` | `{reach: who.leftHand, target: point, offset: [x, y, z]}` | that arm or leg (two-bone solve); an animal's foot by its leg |
+| `contact` | `{contact: [p, q], at: point, offset: [x, y, z], gap: 0.03}` | the hand(s) or foot (feet) named: they meet at `at`, else halfway |
+| `look_at` | `{look_at: who, target: point}` | the neck and head |
+
+`offset` is metres in the target's own frame: +X its left, +Y up, +Z its front (so `offset: [0, 0, 0.2]` on
+`kali.chest` is 20 cm in front of her chest); on a world point it is world metres. `contact` takes a pair `[p, q]`
+with a hand or foot on at least one side (a hand or foot on a fixed point is `reach`); without `at` it meets halfway
+between the two points as they stand, so for hands joined in front of the body give `at`. A figure's own two hands
+in contact are pressed palm to palm, fingers up (praying hands): the forearms twist and the wrists bend for it.
+
+**Order.** Start poses first, then placement (`on_ground`, `distance`, `left_of`, `face`), then limbs (`reach`,
+`contact`), then heads (`look_at`), then `on_ground` again. Within each step, file order; a constraint never breaks
+one already met: the later one is undone and reported missed. Reorder or change the numbers to fix a miss; a reach
+that is out of arm's length is missed by the distance still to go (move the figures closer).
+
+**Limits.** Each joint a solve writes is held to its skeleton's range (`dist/joint-limits.js`): elbows and knees bend
+one way only, and a pose past a limit is clamped and reported as missed. Fingers are never changed, and a hand keeps
+the turn it had (its base pose's) except when two hands are pressed together. There is no collision: a hand can enter
+a body or a foot a prop, so aim at the named surface points and keep figures clear of props by `distance`. There is
+no lean of the body: a push reads by the arm alone. The `camera:` entry needs every field (`position`, `target`,
+`fov`, `projection`, `orthoScale`), a perspective camera too.
 
 ### Props
 

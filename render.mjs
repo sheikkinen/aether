@@ -6,7 +6,7 @@
 import * as T from './dist/vendor/three.module.js';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
 import {PRESETS} from './dist/rig.js';
-import {newScene, readScene} from './dist/scene.js';
+import {newScene, readScene, sceneBounds} from './dist/scene.js';
 import {buildScene, sceneCamera} from './dist/build-scene.js';
 import {texturesFor} from './node/textures-node.mjs';
 import {loadPosesFromDisk} from './node/poses.mjs';
@@ -15,6 +15,7 @@ import {readPng} from './node/png-read.mjs';
 import {pngBytes} from './node/png-write.mjs';
 import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
 import {closeupViews, layCloseups} from './node/closeups.mjs';
+import {solveScene} from './dist/constraints/solve.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -66,7 +67,11 @@ async function render(input, out, closeupName) {
   const preset = Object.hasOwn(PRESETS, input);
   const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
   const [w, h] = state.resolution;
-  const {scene, rigs, bounds} = await buildScene(state, {texturesFor});
+  const built = await buildScene(state, {texturesFor});
+  const {scene, rigs} = built;
+  const solved = state.constraints?.length ? solveScene(state, built) : null;   // B-18: constraints posed into joints
+  if (solved) for (const line of solved.report) console.error(line);
+  const bounds = solved ? sceneBounds(rigs, built.animals, built.props) : built.bounds;
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
@@ -95,15 +100,22 @@ async function render(input, out, closeupName) {
   await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
   await writeFile(path.join(out, 'scene.yaml'), dump(state));
-  console.log(JSON.stringify({output: path.resolve(out), resolution: [w, h], passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu'}, null, 2));
+  console.log(JSON.stringify({output: path.resolve(out), resolution: [w, h], passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu',
+    ...(solved ? {constraints: {missed: solved.missed, report: solved.report}} : {})}, null, 2));
+  return solved;
 }
 
-const argv = process.argv.slice(2), flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
+const strict = process.argv.includes('--strict'), argv = process.argv.slice(2).filter(arg => arg !== '--strict');
+const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--closeup <name>: every pass from that close-up\'s camera]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--closeup <name>: every pass from that close-up\'s camera] [--strict: exit 1 when a constraint is missed]');
 else {
   ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
   await loadPosesFromDisk();
   await loadModelsFromDisk();
-  await render(args[0], args[1] || 'output', closeupName);
+  const solved = await render(args[0], args[1] || 'output', closeupName);
+  if (strict && solved?.missed) {
+    console.error(`${solved.missed} constraint(s) missed`);
+    process.exitCode = 1;
+  }
 }

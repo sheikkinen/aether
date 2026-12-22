@@ -1,0 +1,84 @@
+// How far each constraint is from met (B-18), measured on the built scene as it stands: a length in cm or an angle in
+// degrees, never negative. A constraint is met when its miss is within its tolerance (`within`, else 2 cm or 5°).
+// The report (`constraint_report:`) is one line per constraint, in file order.
+import * as T from '../vendor/three.module.js';
+import {animalJointNode, builtOf, entityBounds, entityRoot, entityYaw, figurePoint, pointIn} from './points.js';
+import {lookError} from './limbs.js';
+import {animalLookError} from './animal-ik.js';
+import {leftGap} from './placement.js';
+
+const DEG = 180 / Math.PI;
+const CM = 100;
+const ANGLES = new Set(['face', 'look_at']);
+
+/** A constraint's tolerance in its own unit (cm or degrees). */
+export const toleranceOf = c => c.within ?? (ANGLES.has(c.kind) ? 5 : 2);
+
+/** The end point of a limb reference (a figure's hand or foot, an animal's foot) in the world. */
+export function endPoint(world, ref) {
+  const built = builtOf(world, ref);
+  return ref.kind === 'figure' ? figurePoint(built, ref.point) : animalJointNode(built, ref.point).getWorldPosition(new T.Vector3());
+}
+
+/** How far an entity is from standing on the floor: its lowest point off y 0, and with feet: both, a sole above it. */
+function groundMiss(world, c) {
+  const lowest = Math.abs(entityBounds(world, c.who).min.y);
+  if (c.who.kind !== 'figure' || c.feet !== 'both') return lowest;
+  const rig = builtOf(world, c.who), soles = ['leftFoot', 'rightFoot'].map(foot => Math.max(0, figurePoint(rig, foot).y));
+  return Math.max(lowest, ...soles);
+}
+
+/** The angle still to turn for an entity to face a point, radians. */
+function faceMiss(world, c) {
+  const to = pointIn(world, c.toward, c.offset).sub(entityRoot(world, c.who));
+  if (Math.hypot(to.x, to.z) < 1e-6) return 0;
+  const turn = Math.atan2(to.x, to.z) - entityYaw(world, c.who);
+  return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+}
+
+/** The look still missing, radians: between where the head faces and the way to the target. */
+function lookMiss(world, c) {
+  const target = pointIn(world, c.target, c.offset), built = builtOf(world, c.who);
+  if (c.who.kind === 'prop') return 0;
+  return c.who.kind === 'figure' ? lookError(built, target) : animalLookError(built, target);
+}
+
+const MEASURES = {
+  pose: () => 0,
+  on_ground: (world, c) => groundMiss(world, c) * CM,
+  distance: (world, c) => Math.abs(pointIn(world, c.a).setY(0).distanceTo(pointIn(world, c.b).setY(0)) - c.metres) * CM,
+  left_of: (world, c) => Math.max(0, c.gap - leftGap(world, c)) * CM,
+  face: (world, c) => faceMiss(world, c) * DEG,
+  look_at: (world, c) => lookMiss(world, c) * DEG,
+  reach: (world, c) => endPoint(world, c.end).distanceTo(pointIn(world, c.target, c.offset)) * CM,
+  contact: (world, c) => Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,
+};
+
+/** A resolved constraint's miss in its unit, and whether it is met. */
+export function measure(world, c) {
+  const miss = MEASURES[c.kind](world, c);
+  return {miss, unit: ANGLES.has(c.kind) ? '°' : 'cm', met: miss <= toleranceOf(c)};
+}
+
+/** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
+export function constraintLabel(raw) {
+  const said = value => Array.isArray(value) ? `[${value.join(', ')}]` : String(value);
+  return Object.entries(raw).map(([key, value]) => `${key}: ${said(value)}`).join(', ');
+}
+
+/** One report line: number, the constraint as written, and met or the miss. */
+export function reportLine(n, raw, {miss, unit, met}) {
+  const amount = `${miss.toFixed(1)}${unit === 'cm' ? ' cm' : '°'}`;
+  return `${n}. ${constraintLabel(raw)}: ${met ? `met (${amount})` : `MISSED by ${amount}`}`;
+}
+
+/** The two world points a constraint joins, for drawing it in the studio: an end and its target, two ends, two
+ * entities, an entity and what it faces or looks at, or (on_ground) the lowest point and the floor below it. */
+export function guideEnds(world, c) {
+  if (c.kind === 'reach') return [endPoint(world, c.end), pointIn(world, c.target, c.offset)];
+  if (c.kind === 'contact' || c.kind === 'distance' || c.kind === 'left_of') return [pointIn(world, c.a), pointIn(world, c.b)];
+  if (c.kind === 'face') return [entityRoot(world, c.who), pointIn(world, c.toward, c.offset)];
+  if (c.kind === 'look_at') return [pointIn(world, {...c.who, point: c.who.kind === 'figure' ? 'head' : c.who.kind === 'animal' ? 'head' : 'top'}), pointIn(world, c.target, c.offset)];
+  const root = entityRoot(world, c.who), low = entityBounds(world, c.who).min.y;
+  return [root, root.clone().setY(Math.min(low, 0))];
+}

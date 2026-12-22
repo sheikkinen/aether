@@ -1,0 +1,156 @@
+// The `constraints:` list of a scene (B-18): what may be written, checked when the scene is read, and the references
+// in it (`conan`, `octavia.leftShoulder`, `horse.head`, `prop:triceratops.skull`, `[x, y, z]`) turned into the
+// entities they name. A constraint says where things are and what touches what; the solver (solve.js) turns it into
+// joints, positions and turns.
+import {JOINTS} from '../rig.js';
+import {jointIdsOfRig} from '../animal-rig.js';
+import {ANIMALS} from '../animals.js';
+import {SCENE_PROPS} from '../scene-props.js';
+
+export const MAX_CONSTRAINTS = 32;
+
+/** Each kind: the keys it takes besides its own, and which of them are required. */
+export const KINDS = Object.freeze({
+  pose: {required: ['base'], optional: []},
+  on_ground: {required: [], optional: ['feet']},
+  distance: {required: ['metres'], optional: []},
+  left_of: {required: [], optional: ['from', 'gap']},
+  face: {required: ['toward'], optional: []},
+  look_at: {required: ['target'], optional: ['offset']},
+  reach: {required: ['target'], optional: ['offset']},
+  contact: {required: [], optional: ['at', 'offset', 'gap']},
+});
+const COMMON = ['within'];
+
+/** The named points of a figure besides its joint ids: [joint, offset in metres at the Angel's size, frame joint]. */
+export const FIGURE_POINTS = Object.freeze({
+  head: ['head', [0, 0.09, 0.03]], face: ['head', [0, 0.085, 0.13]], neck: ['neck', [0, 0.05, 0]],
+  chest: ['chest', [0, 0.13, 0.13]], back: ['chest', [0, 0.13, -0.12]], pelvis: ['root', [0, 0, 0]], belly: ['spine', [0, 0.05, 0.14]],
+  leftShoulder: ['shoulderL', [0, 0.06, 0], 'chest'], rightShoulder: ['shoulderR', [0, 0.06, 0], 'chest'],
+  leftElbow: ['elbowL', [0, 0, 0]], rightElbow: ['elbowR', [0, 0, 0]],
+  leftHand: ['wristL', [0, -0.07, 0]], rightHand: ['wristR', [0, -0.07, 0]],
+  leftHip: ['hipL', [0, 0, 0]], rightHip: ['hipR', [0, 0, 0]], leftKnee: ['kneeL', [0, 0, 0.06]], rightKnee: ['kneeR', [0, 0, 0.06]],
+  leftFoot: ['ankleL', [0, -0.105, 0.06]], rightFoot: ['ankleR', [0, -0.105, 0.06]],
+});
+
+/** The limb each end point moves: root joint, hinge joint and end joint of the chain. */
+export const LIMB_OF = Object.freeze({
+  leftHand: ['shoulderL', 'elbowL', 'wristL'], rightHand: ['shoulderR', 'elbowR', 'wristR'],
+  leftFoot: ['hipL', 'kneeL', 'ankleL'], rightFoot: ['hipR', 'kneeR', 'ankleR'],
+  wristL: ['shoulderL', 'elbowL', 'wristL'], wristR: ['shoulderR', 'elbowR', 'wristR'],
+  ankleL: ['hipL', 'kneeL', 'ankleL'], ankleR: ['hipR', 'kneeR', 'ankleR'],
+});
+
+const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+const isPoint = value => Array.isArray(value) && value.length === 3 && value.every(n => number(n, -30, 30));
+function demand(ok, message) { if (!ok) throw Error(message); }
+
+/** The names a scene's entities answer to: figures by name (any case), by character when only one figure has it, or
+ * as figure1..; animals by model when only one has it, or as animal1..; props as prop:<model> or prop1... */
+export function entityNames(scene) {
+  const names = new Map(), add = (key, entity) => { if (!names.has(key)) names.set(key, entity); };
+  (scene.figures || []).forEach((figure, index) => add('figure' + (index + 1), {kind: 'figure', index}));
+  (scene.animals || []).forEach((animal, index) => add('animal' + (index + 1), {kind: 'animal', index}));
+  (scene.props || []).forEach((prop, index) => add('prop' + (index + 1), {kind: 'prop', index}));
+  (scene.figures || []).forEach((figure, index) => add(String(figure.name).toLowerCase(), {kind: 'figure', index}));
+  for (const [list, kind, key, prefix] of [[scene.figures || [], 'figure', f => f.character, ''], [scene.animals || [], 'animal', a => a.model, ''],
+    [scene.props || [], 'prop', p => p.model, 'prop:']]) {
+    list.forEach((item, index) => { if (list.filter(other => key(other) === key(item)).length === 1) add(prefix + key(item), {kind, index}); });
+  }
+  names.scene = scene;
+  return names;
+}
+
+/** An entity reference (`conan`, `horse`, `prop:triceratops`): {kind, index}; throws naming the choices. */
+export function entityOf(names, text, who) {
+  demand(typeof text === 'string', `${who}: expected a figure, animal or prop name`);
+  const entity = names.get(text.toLowerCase());
+  demand(entity, `${who}: no figure, animal or prop called ${text}; names are ${[...names.keys()].join(', ')}`);
+  return entity;
+}
+
+/** The point names an entity offers: a figure its named points and joint ids, an animal its joint ids, a prop its
+ * named points; every entity also offers centre and top (of its box). */
+export function pointNames(scene, {kind, index}) {
+  const own = kind === 'figure' ? [...Object.keys(FIGURE_POINTS), ...JOINTS.map(([id]) => id)]
+    : kind === 'animal' ? jointIdsOfRig(ANIMALS[scene.animals[index].model].rig) : Object.keys(SCENE_PROPS[scene.props[index].model].points ?? {});
+  return [...own, 'centre', 'top'];
+}
+
+/** A point reference: a world point [x, y, z], an entity (its root), or entity.point; {kind, index, point} or {kind: 'world', at}. */
+export function pointOf(names, value, who) {
+  if (isPoint(value)) return {kind: 'world', at: value.slice()};
+  demand(typeof value === 'string' && value.length <= 120, `${who}: a point is [x, y, z] or a name such as conan.rightHand`);
+  const dot = value.lastIndexOf('.'), whole = names.get(value.toLowerCase());
+  if (whole || dot < 0) return {...entityOf(names, value, who), point: null};
+  const entity = entityOf(names, value.slice(0, dot), who), point = value.slice(dot + 1), known = pointNames(names.scene, entity);
+  demand(known.includes(point), `${who}: ${value.slice(0, dot)} has no point ${point}; its points are ${known.join(', ')}`);
+  return {...entity, point};
+}
+
+/** The kind of a raw constraint: its one key naming a kind. */
+export function kindOf(raw) {
+  const kinds = Object.keys(raw).filter(key => Object.hasOwn(KINDS, key));
+  return kinds.length === 1 ? kinds[0] : null;
+}
+
+/** A pair of references written as [a, b]. */
+function pairOf(value, who) {
+  demand(Array.isArray(value) && value.length === 2, `${who}: expected [a, b]`);
+  return value;
+}
+
+/** Check one constraint's own fields (not its references); `who` names it in messages. */
+function checkFields(raw, kind, who) {
+  const allowed = new Set([kind, ...KINDS[kind].required, ...KINDS[kind].optional, ...COMMON]);
+  for (const key of Object.keys(raw)) demand(allowed.has(key), `${who}: ${kind} takes no ${key}`);
+  for (const key of KINDS[kind].required) demand(raw[key] !== undefined, `${who}: ${kind} needs ${key}`);
+  demand(raw.within === undefined || number(raw.within, 0, 100), `${who}: within is cm or degrees, 0-100`);
+  demand(raw.offset === undefined || isPoint(raw.offset), `${who}: offset must be [x, y, z] metres`);
+  demand(raw.gap === undefined || number(raw.gap, 0, 5), `${who}: gap must be 0-5 metres`);
+  demand(raw.metres === undefined || number(raw.metres, 0, 10), `${who}: metres must be 0-10`);
+  demand(raw.feet === undefined || ['both', 'any'].includes(raw.feet), `${who}: feet must be both or any`);
+  demand(raw.from === undefined || raw.from === 'camera', `${who}: left_of is seen from the camera`);
+}
+
+/** The references of a constraint, resolved: {kind, ...}; throws on an unknown name or a point that is not a limb's end. */
+export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
+  demand(raw && typeof raw === 'object' && !Array.isArray(raw), `${who}: not a constraint`);
+  const kind = kindOf(raw);
+  demand(kind, `${who}: name one kind of ${Object.keys(KINDS).join(', ')}`);
+  checkFields(raw, kind, who);
+  const point = value => pointOf(names, value, who), entity = value => entityOf(names, value, who);
+  const extra = {offset: raw.offset ?? [0, 0, 0], within: raw.within};
+  if (kind === 'pose') {
+    demand(raw.base === 'rest' || poseKeys.includes(raw.base), `${who}: base must be rest or one of ${poseKeys.join(', ')}`);
+    return {kind, who: figureOnly(entity(raw.pose), who), base: raw.base, ...extra};
+  }
+  if (kind === 'on_ground') return {kind, who: entity(raw.on_ground), feet: raw.feet ?? 'any', ...extra};
+  if (kind === 'distance' || kind === 'left_of') {
+    const [a, b] = pairOf(raw[kind], who).map(point);
+    return {kind, a, b, metres: raw.metres, gap: raw.gap ?? 0.25, ...extra};
+  }
+  if (kind === 'face') return {kind, who: entity(raw.face), toward: point(raw.toward), ...extra};
+  if (kind === 'look_at') return {kind, who: entity(raw.look_at), target: point(raw.target), ...extra};
+  if (kind === 'reach') return {kind, end: limbEnd(point(raw.reach), who), target: point(raw.target), ...extra};
+  const [a, b] = pairOf(raw.contact, who).map(point);
+  demand(isLimbEnd(a) || isLimbEnd(b), `${who}: contact needs a hand or foot on one side`);
+  return {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra};
+}
+
+const figureOnly = (entity, who) => { demand(entity.kind === 'figure', `${who}: only a figure takes a pose`); return entity; };
+const isLimbEnd = ref => (ref.kind === 'figure' && Object.hasOwn(LIMB_OF, ref.point)) || (ref.kind === 'animal' && /Foot[LR]$/.test(ref.point ?? ''));
+
+/** A reach's end: a figure's hand or foot, or an animal's foot. */
+function limbEnd(ref, who) {
+  demand(isLimbEnd(ref), `${who}: reach moves a hand or foot (leftHand, rightHand, leftFoot, rightFoot, or an animal's frontFootL...)`);
+  return ref;
+}
+
+/** Check a scene's constraints against its figures, animals and props; returns a copy as written. */
+export function readConstraints(list, scene, poseKeys) {
+  demand(Array.isArray(list) && list.length <= MAX_CONSTRAINTS, `constraints must be a list of at most ${MAX_CONSTRAINTS}`);
+  const names = entityNames(scene);
+  list.forEach((raw, i) => resolveConstraint(raw, names, poseKeys, `Constraint ${i + 1}`));
+  return structuredClone(list);
+}
