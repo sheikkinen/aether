@@ -15,6 +15,7 @@ import {keepPicked, readLocalFirst} from './editor/local-files.js';
 import {cameraFromState, draw, followViewportSize, software, syncCamera, updateProjection, viewPreset} from './editor/view.js';
 import {applyAll} from './editor/figures.js';
 import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, removeFromScene, setCharacter, setPreset} from './editor/panels.js';
+import {resetAnimalJoint} from './editor/animal-joints.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
   sceneText, setPicture} from './editor/files.js';
 
@@ -91,6 +92,7 @@ $('look').onchange = event => {
 $('sceneAdd').onclick = addToScene;
 $('sceneRemove').onclick = removeFromScene;
 $('resetJoint').onclick = () => {
+  if (editor.picked === 'animal') return resetAnimalJoint(editor.state.animals[editor.animal]);
   F().joints[editor.selected] = [0, 0, 0];
   markCustom();
   refresh();

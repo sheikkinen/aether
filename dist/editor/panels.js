@@ -10,6 +10,7 @@ import {applyAll, lookOf, whenTexturesLoad} from './figures.js';
 import {range} from './range.js';
 import {motionPanel} from './motion-panel.js';
 import {addAnimal, animalControls, animalLabel, removeAnimal, sceneAnimals} from './animal-panel.js';
+import {animalJointPanel} from './animal-joints.js';
 import {addSceneProp, propControls, propLabel, removeSceneProp, sceneProps} from './prop-panel.js';
 import {MAX_SCENE_PROPS, SCENE_PROP_LIST, scenePropReady} from '../scene-props.js';
 import {moveLabel} from '../motion-library.js';
@@ -71,6 +72,9 @@ export function jointButtons() {
   const joints = $('jointList'), attachments = $('attachmentList');
   joints.replaceChildren();
   attachments.replaceChildren();
+  $('jointHeading').firstChild.textContent = 'MANNEQUIN ';
+  $('jointHeading').querySelector('span').textContent = 'FK rig';
+  angelControls();
   for (const [id, label, , indent] of JOINTS) {
     const wing = id.startsWith('wing'), second = isSecondArm(id);
     if ((wing && !wearsWings(F())) || (second && !wearsArms(F()))) continue;
@@ -142,7 +146,8 @@ function scenePanel() {
     ...sceneAnimals().map((entry, i) => sceneRow(animalLabel(entry), thing === entry, () => selectAnimal(i), 'animal')),
     ...sceneProps().map((entry, i) => sceneRow(propLabel(entry), thing === entry, () => selectSceneProp(i), 'prop')));
   addButtons();
-  $('figureOnly').hidden = $('jointInspector').hidden = Boolean(thing);
+  $('figureOnly').hidden = Boolean(thing);
+  $('jointInspector').hidden = editor.picked === 'prop';
   if (editor.picked === 'animal') {
     $('selectedTag').textContent = ANIMALS[thing.model].name.toUpperCase();
     $('sceneName').textContent = animalLabel(thing);
@@ -150,6 +155,7 @@ function scenePanel() {
       scenePanel();
       status('Editing ' + animalLabel(thing));
     });
+    animalJointPanel(thing);
   } else if (editor.picked === 'prop') {
     $('selectedTag').textContent = propLabel(thing).toUpperCase();
     $('sceneName').textContent = propLabel(thing);

@@ -5,6 +5,7 @@ import * as T from './vendor/three.module.js';
 import {defaultState, JOINTS, PRESETS} from './rig.js';
 import {CHARACTERS, characterBounds, characterFor} from './characters.js';
 import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
+import {ANIMAL_JOINT_IDS} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
 import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from './scene-props.js';
 
@@ -108,7 +109,20 @@ function readAnimal(raw, index) {
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] like a figure's`);
   demand(number(raw.turn, -360, 360), `${who}: turn must be -360–360 degrees`);
   demand(number(raw.size, .25, 4), `${who}: size must be 0.25–4`);
-  return {model: raw.model, clip: raw.clip, time: raw.time, position: position.slice(), turn: raw.turn, size: raw.size};
+  const joints = readAnimalJoints(raw.joints, who);
+  return {model: raw.model, clip: raw.clip, time: raw.time, position: position.slice(), turn: raw.turn, size: raw.size, ...(joints ? {joints} : {})};
+}
+
+/** An animal's joint turns (B-14): joint id to [x, y, z] degrees; absent or empty gives none. */
+function readAnimalJoints(joints, who) {
+  if (joints === undefined || joints === null) return null;
+  demand(typeof joints === 'object' && !Array.isArray(joints), `${who}: joints must map joint names to [x, y, z]`);
+  for (const [id, angles] of Object.entries(joints)) {
+    demand(ANIMAL_JOINT_IDS.includes(id), `${who}: unknown joint ${id}; joints are ${ANIMAL_JOINT_IDS.join(', ')}`);
+    demand(Array.isArray(angles) && angles.length === 3 && angles.every(angle => number(angle, -180, 180)), `${who}: invalid rotation for ${id}`);
+  }
+  const kept = Object.entries(joints).map(([id, angles]) => [id, angles.slice()]);
+  return kept.length ? Object.fromEntries(kept) : null;
 }
 
 /** One prop of a scene: a known model, a place, a turn (degrees about the vertical) and a size against its own. */

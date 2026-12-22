@@ -120,3 +120,13 @@ RGB and depth show the posed animal (the animal is built by the same `placeAnima
 
 New animal models (B-16), the human mannequin, IK (dragging a hoof to a spot), and joint markers for animals in the
 pose pass.
+
+## Addendum, 2026-12-22, while building
+
+- The rig's unit tests build their small skeleton directly in three.js (named like the Quaternius bones, facing +Z)
+  instead of widening the glTF tiny animal of `tests/animals.test.mjs`: the rig needs only an animal's actor, body
+  group and named nodes, and the clip path is already covered there. The real models were checked by rendering a
+  horse (neck and head lowered, front left leg raised) and a wolf (tail turned) with `render.mjs`.
+- The joint list keeps each limb's joints together, left side first (front left shoulder, knee, foot; then front
+  right; hind left hip, knee, hock, foot; then hind right), as the mannequin lists its arms. The ids are those of the
+  table above.

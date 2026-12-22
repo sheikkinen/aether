@@ -1,4 +1,4 @@
-// Animals in a scene (brief 948, addendum 9): rigged glTF models posed by their own clips, not by Aether's joints. A
+// Animals in a scene (brief 948, addendum 9): rigged glTF models posed by their own clips, with joint turns on top (B-14). A
 // scene lists them under `animals:`, each with its model, a clip and a moment in it, a place, a turn about the
 // vertical and a size. They show in the RGB and depth passes; the pose pass (a human skeleton) leaves them out.
 // The models are Quaternius's Ultimate Animated Animal Pack (CC0), fetched into dist/models/animals/ by
@@ -6,6 +6,7 @@
 import * as T from './vendor/three.module.js';
 import {readAccessor, readGltf} from './import/gltf.js';
 import {addSceneRoots, buildMeshes, buildNodes} from './import/gltf-three.js';
+import {poseAnimalJoints} from './animal-rig.js';
 
 export const MAX_ANIMALS = 4;
 
@@ -109,13 +110,15 @@ export function checkAnimal(entry) {
   if (!clips.includes(entry.clip)) throw Error(`${animal.name} has no clip ${entry.clip}: ${clips.join(', ')}`);
 }
 
-/** Pose and place an animal from its scene entry ({model, clip, time, position, turn, size}). */
+/** Pose and place an animal from its scene entry ({model, clip, time, position, turn, size, joints?}): its clip at the
+ * moment, then its joint turns on top (B-14, animal-rig.js). */
 export function placeAnimal(animal, entry) {
   poseClip(animal, entry.clip, entry.time);
   animal.actor.position.fromArray(entry.position);
   animal.actor.rotation.set(0, T.MathUtils.degToRad(entry.turn), 0);
   animal.actor.scale.setScalar(entry.size);
   animal.actor.updateMatrixWorld(true);
+  poseAnimalJoints(animal, entry.joints);
 }
 
 /** The box around an animal's posed skin, in the world. */

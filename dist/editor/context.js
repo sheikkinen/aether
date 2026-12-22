@@ -28,6 +28,7 @@ export const editor = {
   props: [],               // one built prop per scene prop, in order
   motions: {},             // read motion files by motionKey (file name), for the figures that carry one
   animal: 0,               // the animal the scene list's place and move blocks edit when one is chosen
+  animalJoint: 'neck',     // the chosen animal's joint the inspector edits (B-14)
   prop: 0,                 // the prop the scene list's place block edits when one is chosen
   picked: 'figure',        // the kind of row chosen in the scene list: figure (the active one), animal or prop
   applying: false,         // true while the camera is set from the scene, so its change event is not a user's

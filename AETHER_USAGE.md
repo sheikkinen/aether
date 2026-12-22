@@ -15,7 +15,7 @@ Relevant implementation:
 - `node/passes.mjs` and `node/png-write.mjs`: the pictures `render.mjs` writes, one function each, and the PNG writer.
 - `render.mjs`: the command: reads a scene or preset, frames a preset's camera, writes every picture.
 - `dist/software.js`: CPU rasterizer, projection, z-buffer and depth interpolation.
-- `dist/animals.js`: animals from glTF (`ANIMALS`, `loadAnimals`, `createAnimal`, `placeAnimal`, `animalClips`, `animalBounds`), posed by their own clips.
+- `dist/animals.js`: animals from glTF (`ANIMALS`, `loadAnimals`, `createAnimal`, `placeAnimal`, `animalClips`, `animalBounds`), posed by their own clips; `dist/animal-rig.js`: their joints (`ANIMAL_JOINTS`, `animalJointsOf`, `poseAnimalJoints`), turned on top of the clip.
 - `dist/import/motion.js` and `dist/motion-library.js`: a figure's motion (`readMotion`, `poseFigureAt`) and the library of human moves (`MOTION_LIBRARY`, `loadMotionLibrary`, `moveLabel`).
 - `dist/app.js` and `dist/editor/`: the browser editor (start-up in app.js; viewport, figures, panels and files in editor/).
 - `examples/reclining.yaml`: complete resolved example.
@@ -117,6 +117,13 @@ figures:                      # 1 to 4
       time: 0.4
 animals:                      # optional, at most 4: see Animals
   - {model: horse, clip: Gallop, time: 0.3, position: [1.2, 0, 0], turn: 90, size: 1}
+  - model: wolf
+    clip: Idle
+    time: 0
+    position: [-1.5, 0, 0.5]
+    turn: 90
+    size: 1
+    joints: {neck: [40, 0, 0], tail: [0, 60, 0]}   # optional: joint turns on top of the clip
 halo: true                    # the Angel's own halo
 floor: false                  # editor helpers only; renders leave floor and markers out
 skeleton: false
@@ -165,6 +172,15 @@ end (0..60); `turn` is degrees about +Y (0 faces +Z, -360..360); `size` is 0.25.
 metres. At `position` y 0 an animal stands on the floor. Animals show in every picture but the pose picture and its
 keypoints. Their models come from `node tools/fetch-animals.mjs`; a model that is missing stops a render with that
 command, and a scene naming a clip its model lacks is refused on import with the model's clips.
+
+**Animal joints** (`docs/animal-rig-plan.md`). An animal entry may carry `joints:`, a map of joint id to
+`[x, y, z]` degrees (-180..180), turned on top of the clip at its moment. The ids (`dist/animal-rig.js`
+`ANIMAL_JOINTS`) are the same for every model: `spine`, `neck`, `head`, `earL`, `earR`, `tail`, `frontShoulderL/R`,
+`frontKneeL/R`, `frontFootL/R`, `hipL/R`, `kneeL/R`, `hockL/R`, `hindFootL/R`; the cow, bull and stag have no ears.
+X, Y and Z turn about the animal's own axes, not the bone's: X its side-to-side line (positive lowers the head, folds
+a knee back), Y the vertical (positive turns toward the animal's left), Z its nose-to-tail line. A neck, spine, ear or
+tail joint shares its turn along all its bones; each hoof or paw is carried with its leg. An unknown joint id is
+refused on import.
 
 Unsupported schema additions must not be presumed functional: there is no IK target, collision solver, camera roll,
 independent dress control, or rendered sequence of frames. Extend the code deliberately if required. One builder
@@ -417,10 +433,10 @@ The initial success used **only the RGB pass** as a reference to an image-editin
 ## 10. Decision boundary
 
 Use Aether as-is when the composition can be described by up to four figures (each posed by joints, a preset or one
-moment of a move), their props and wings, up to four animals (each at one moment of one of its own moves) and one
+moment of a move), their props and wings, up to four animals (each at one moment of one of its own moves, joints turned on top) and one
 camera. Aether renders still frames: a move is a source of poses, not an animation to export.
 
-If requirements exceed the scene contract (more figures, arbitrary props, an animal posed bone by bone, exact facial
+If requirements exceed the scene contract (more figures, arbitrary props, an animal's foot pinned to a spot (IK), exact facial
 rig, rigged fingers, contact constraints, cloth, a rendered sequence of frames), choose one of:
 
 - Extend the deterministic scene representation and add geometry tests.
