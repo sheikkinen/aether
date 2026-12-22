@@ -27,9 +27,11 @@ export const CHARACTER = {
     frontRight: {picture: 'references/conan-frontRight.png', camera: {position: [-3.2558, 1.0671, 3.2714], target: [0, 1.0671, 0.0156], fov: 28, size: [1024, 1536]}}}},
   prompt: 'A huge, broad-shouldered barbarian with long straight black hair to his shoulders, a dark, scarred, clean-shaven face and blazing blue eyes, a bull neck and heavily muscled bare arms, in a rough brown tunic with a broad leather belt and a long blade at his hip.',
   // The rigged MakeHuman body (game-engine tools/aether/conan_body.py), when dist/models/ holds it; without it the hero
-  // mannequin below is built. Its skin is the base skin under drawn head close-ups (texturing/bake-skin.mjs).
+  // mannequin below is built. Each skin is the base skin under drawn close-ups (texturing/bake-skin.mjs); the first is
+  // the default, a figure's `skin` in the scene chooses another (docs/skins-plan.md).
   model: 'models/conan',
-  skin: 'models/conan-skin.png',
+  skins: [{id: 'drawn', name: 'Drawn', file: 'models/conan-skin.png'},
+    {id: 'realistic', name: 'Realistic', file: 'models/conan-skin-realistic.png'}],
   modelOptional: true,
   build: makeConanBody,
 };

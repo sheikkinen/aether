@@ -3,7 +3,7 @@
 // one figure at x = 0, z = 0.
 import * as T from './vendor/three.module.js';
 import {defaultState, JOINTS, PRESETS} from './rig.js';
-import {CHARACTERS, characterBounds, characterFor} from './characters.js';
+import {CHARACTERS, characterBounds, characterFor, skinsOf} from './characters.js';
 import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 import {attachProps, readProps} from './props.js';
 import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from './scene-props.js';
@@ -73,15 +73,23 @@ function readLook(look, who) {
   return {look};
 }
 
+/** A figure's skin: one of its character's skin ids; absent means the default, and is kept absent. */
+function readSkin(skin, character, who) {
+  if (skin === undefined) return {};
+  const ids = skinsOf(CHARACTERS[character]).map(entry => entry.id);
+  demand(ids.includes(skin), ids.length ? `${who}: skin must be one of ${ids.join(', ')}` : `${who}: ${CHARACTERS[character].name} has no skins to choose`);
+  return {skin};
+}
+
 function readFigure(raw, index) {
   const who = `Figure ${index + 1}`;
   demand(raw && typeof raw === 'object', `${who}: not a figure`);
   const position = raw.position;
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
-  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who);
-  return {character: characterFor(raw), preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
-    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who),
+  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw);
+  return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
+    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
     ...(props ? {props} : {}), ...(motion ? {motion} : {})};
 }
 

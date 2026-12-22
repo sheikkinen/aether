@@ -1,6 +1,6 @@
 // The side panels: the scene list (people, animals and props), joint list and inspector, character, pose preset and look.
 import {isSecondArm, JOINTS, PRESETS} from '../rig.js';
-import {CHARACTERS, characterReady} from '../characters.js';
+import {CHARACTERS, characterReady, skinsOf} from '../characters.js';
 import {ANIMAL_LIST, ANIMALS, animalReady, MAX_ANIMALS} from '../animals.js';
 import {wearsArms, wearsWings} from '../props.js';
 import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH, sceneBounds} from '../scene.js';
@@ -13,6 +13,7 @@ import {addAnimal, animalControls, animalLabel, removeAnimal, sceneAnimals} from
 import {addSceneProp, propControls, propLabel, removeSceneProp, sceneProps} from './prop-panel.js';
 import {MAX_SCENE_PROPS, SCENE_PROP_LIST, scenePropReady} from '../scene-props.js';
 import {moveLabel} from '../motion-library.js';
+import {fillSkinMenu, skinNote} from './skin-menu.js';
 
 whenTexturesLoad(error => error ? lookNote() : refresh());
 
@@ -38,12 +39,13 @@ function lookNote() {
   const figure = F(), entry = CHARACTERS[figure.character], textures = editor.textures[figure.character];
   $('look').value = lookOf(figure);
   for (const option of $('look').options) {
-    option.disabled = option.value !== 'mannequin' && (!entry.build || (option.value === 'textured' && !entry.texture && !entry.skin));
+    option.disabled = option.value !== 'mannequin' && (!entry.build || (option.value === 'textured' && !entry.texture && !skinsOf(entry).length));
   }
-  const failed = editor.textureErrors[figure.character];
+  const failed = editor.textureErrors[figure.character], rig = editor.rigs[editor.state.active], skin = skinNote(figure, rig);
+  fillSkinMenu();
   $('lookNote').textContent = figure.look === 'textured'
-    ? editor.rigs[editor.state.active]?.bakedMaterial ? 'Wearing its baked skin'
-    : (textures ? 'Wearing the drawn views (' + textures.views.map(view => view.name).join(', ') + ')'
+    ? rig?.bakedMaterial ? skin
+    : (skin ? skin + '. ' : '') + (textures ? 'Wearing the drawn views (' + textures.views.map(view => view.name).join(', ') + ')'
       : failed ? failed + '. Shown bare.' : 'Loading the drawn views… (bare until they arrive)')
     : figure.look === 'bare' ? 'Clothing hidden, flat skin' : '';
 }
@@ -298,6 +300,7 @@ export function setPreset(key) {
 /** Give the active figure another character, keeping its pose. */
 export function setCharacter(character) {
   F().character = character;
+  delete F().skin;   // a skin belongs to its character
   applyAll();
   keepSelectionOnFigure();
   jointButtons();

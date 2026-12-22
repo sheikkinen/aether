@@ -20,7 +20,7 @@ export function dressFigure(rig, figure, {look = figure.look, textures = null, h
 export async function buildScene(state, {texturesFor = null, halo = state.halo} = {}) {
   const scene = new T.Scene(), rigs = [];
   for (const figure of state.figures) {
-    const rig = createCharacterRig(figure.character);
+    const rig = createCharacterRig(figure.character, figure.skin);
     const textures = figure.look === 'textured' && texturesFor ? await texturesFor(figure.character) : null;
     dressFigure(rig, figure, {textures, halo});
     rigs.push(rig);

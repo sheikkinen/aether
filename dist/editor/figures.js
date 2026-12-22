@@ -1,6 +1,6 @@
 // The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look;
 // and the scene's animals and props, built from their files and placed.
-import {CHARACTERS, createCharacterRig, disposeCharacterRig} from '../characters.js';
+import {CHARACTERS, createCharacterRig, disposeCharacterRig, skinFor} from '../characters.js';
 import {characterTextures} from '../texture.js';
 import {dressFigure} from '../build-scene.js';
 import {createAnimal, disposeAnimal, placeAnimal} from '../animals.js';
@@ -16,13 +16,13 @@ export function whenTexturesLoad(callback) {
   texturesLoaded = callback;
 }
 
-/** One rig per figure, of the figure's character; rigs of removed figures are thrown away. */
+/** One rig per figure, of the figure's character in its skin; rigs of removed figures are thrown away. */
 function syncRigs() {
   const {rigs} = editor;
   editor.state.figures.forEach((figure, i) => {
-    if (rigs[i]?.character === figure.character) return;
+    if (rigs[i]?.character === figure.character && rigs[i].skin === skinFor(figure.character, figure.skin)) return;
     if (rigs[i]) disposeCharacterRig(rigs[i]);
-    rigs[i] = createCharacterRig(figure.character);
+    rigs[i] = createCharacterRig(figure.character, figure.skin);
     scene.add(rigs[i].actor, rigs[i].markers);
   });
   for (const extra of rigs.splice(editor.state.figures.length)) disposeCharacterRig(extra);

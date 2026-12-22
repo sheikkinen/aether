@@ -6,22 +6,44 @@ import {readModel} from './skinned.js';
 /** Every character by id, from its own file in characters/. */
 export const CHARACTERS = Object.freeze(Object.fromEntries(CHARACTER_LIST.map(character => [character.id, Object.freeze(character)])));
 
-const MODELS = {};   // loaded skinned-body models by character id
+const MODELS = {};   // loaded skinned-body models by character id; each keeps its loaded skins by skin id (`skins`)
 
-/** Load each character's model (`model`: a path without .json/.bin) and its baked skin (`skin`: an image path) by
+/** A character's baked skins as [{id, name, file}], the default first: its `skins` list, or its one `skin` file as
+ * the skin `baked`, or none. */
+export function skinsOf(character) {
+  if (character.skins) return character.skins;
+  return character.skin ? [{id: 'baked', name: 'Baked', file: character.skin}] : [];
+}
+
+/** The id of the skin a figure of this character wears: `skin` when the character has it, else the default (or null). */
+export function skinFor(characterId, skin) {
+  const skins = skinsOf(CHARACTERS[characterId]);
+  return skins.some(entry => entry.id === skin) ? skin : skins[0]?.id ?? null;
+}
+
+/** Load each character's model (`model`: a path without .json/.bin) and its baked skins (skinsOf: image paths) by
  * `read(path, kind)`, kind 'text', 'binary' or 'image', which gives text, an ArrayBuffer or {width, height, data} (RGBA
- * rows from the top), or null when the file is missing; a character whose model is missing cannot be built. */
+ * rows from the top), or null when the file is missing; a character whose model is missing cannot be built, a skin
+ * whose file is missing cannot be worn. A later call reads the skins still missing (files picked from disk since). */
 export async function loadModels(read) {
   for (const character of CHARACTER_LIST) {
-    if (!character.model || MODELS[character.id]) continue;
-    const [json, bytes, skin] = await Promise.all([read(character.model + '.json', 'text'), read(character.model + '.bin', 'binary'),
-      character.skin ? read(character.skin, 'image') : null]);
-    if (json && bytes) MODELS[character.id] = {...readModel(json, bytes), skin};
+    if (!character.model) continue;
+    if (!MODELS[character.id]) {
+      const [json, bytes] = await Promise.all([read(character.model + '.json', 'text'), read(character.model + '.bin', 'binary')]);
+      if (!json || !bytes) continue;
+      MODELS[character.id] = {...readModel(json, bytes), skins: {}};
+    }
+    const worn = MODELS[character.id].skins, missing = skinsOf(character).filter(entry => !worn[entry.id]);
+    const found = await Promise.all(missing.map(entry => read(entry.file, 'image')));
+    missing.forEach((entry, i) => { if (found[i]) worn[entry.id] = found[i]; });
   }
 }
 
 /** Whether a character's body model has been loaded. */
 export const hasModel = id => Boolean(MODELS[id]);
+
+/** Whether a character's skin (by id) has its file loaded. */
+export const hasSkin = (id, skin) => Boolean(MODELS[id]?.skins[skin]);
 
 /** Whether a character can be built: it needs no model, its model is loaded, or it has a body of its own without one. */
 export const characterReady = id => !CHARACTERS[id].model || CHARACTERS[id].modelOptional || Boolean(MODELS[id]);
@@ -36,9 +58,12 @@ export function characterFor(scene) {
   return character;
 }
 
-export function createCharacterRig(character) {
+/** A rig of a character wearing the skin `skin` (an id; absent or unknown: the default). Its body is built from the
+ * loaded model when there is one; `rig.skin` names the skin chosen, worn when its file is loaded. */
+export function createCharacterRig(character, skin) {
   const rig = createRig();
   rig.character = character;
+  rig.skin = skinFor(character, skin);
   const {build, scale} = CHARACTERS[character];
   if (!build) return rig;
   if (!characterReady(character)) throw Error(`${CHARACTERS[character].name}'s model ${CHARACTERS[character].model}.json/.bin is missing: put it in dist/models/`);
@@ -46,7 +71,8 @@ export function createCharacterRig(character) {
   rig.markerNodes.wingL.visible = false;
   rig.markerNodes.wingR.visible = false;
   rig.actor.scale.setScalar(scale);
-  const refreshBody = build(T, rig, MODELS[character]);
+  const model = MODELS[character] && {...MODELS[character], skin: MODELS[character].skins[rig.skin] ?? null};   // build() reads model.skin
+  const refreshBody = build(T, rig, model);
   if (!MODELS[character]) applyFit(rig, CHARACTERS[character].fit);   // the fit shapes a hand-built body; a model is its own shape
   const applyAngelPose = rig.apply;
   rig.apply = state => {

@@ -12,6 +12,7 @@ import {$, editor, F, status} from './editor/context.js';
 import {setupCards} from './editor/cards.js';
 import {forgetMissingViews, rebuildFigures} from './editor/figures.js';
 import {keepPicked, readLocalFirst} from './editor/local-files.js';
+import {chooseSkin} from './editor/skin-menu.js';
 import {cameraFromState, draw, followViewportSize, software, syncCamera, updateProjection, viewPreset} from './editor/view.js';
 import {applyAll} from './editor/figures.js';
 import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, removeFromScene, setCharacter, setPreset} from './editor/panels.js';
@@ -87,6 +88,11 @@ $('look').onchange = event => {
   else F().look = event.target.value;
   refresh();
   status('Look: ' + event.target.value);
+};
+$('skin').onchange = event => {
+  chooseSkin(event.target.value);
+  refresh();
+  status('Skin: ' + event.target.selectedOptions[0].textContent);
 };
 $('sceneAdd').onclick = addToScene;
 $('sceneRemove').onclick = removeFromScene;
