@@ -45,6 +45,7 @@ function animalJointList(entry) {
     const turned = anglesOf(entry, joint.id).some(Boolean);
     button.className = 'joint' + (editor.animalJoint === joint.id ? ' active' : '');
     button.style.paddingLeft = (15 + joint.indent * 7) + 'px';
+    button.style.whiteSpace = 'nowrap';   // one line per row, so a long label never shifts the rows below
     button.innerHTML = '<span class="node"></span>';
     button.append(document.createTextNode(joint.label));
     if (turned) {
