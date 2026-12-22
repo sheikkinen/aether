@@ -3,3 +3,4 @@
 #drawComfyUrl{flex:1;min-width:0;background:#121820;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:5px}#drawConnect{padding:5px 8px;font-size:12px}#drawPanel code{font-size:11px;color:#c9d4e2}
 .joint.animal{color:#b9d3a8}.joint.prop{color:#d8c8a4}.add-row{padding-bottom:6px}.add-row .export-grid{margin-top:6px}#placeControls,#moveControls{padding-top:4px;padding-bottom:4px}#moveControls button{margin-top:4px}
 #moveControls select{width:100%}button:disabled{opacity:.45;cursor:default}button:disabled:hover{border-color:#384252;color:var(--text)}
+.closeup-new{display:grid;gap:6px;margin:4px 0 8px}.closeup-new input{background:#121820;border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px}.closeup{margin-bottom:8px}.export-grid.three{grid-template-columns:1fr 1fr 1fr;margin:4px 0 0}

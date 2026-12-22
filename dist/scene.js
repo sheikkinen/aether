@@ -3,7 +3,7 @@
 // one figure at x = 0, z = 0.
 import * as T from './vendor/three.module.js';
 import {defaultState, JOINTS, PRESETS} from './rig.js';
-import {CHARACTERS, characterBounds, characterFor} from './characters.js';
+import {CHARACTERS, characterBounds, characterFor, skinsOf} from './characters.js';
 import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 import {ANIMAL_JOINT_IDS} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
@@ -74,15 +74,23 @@ function readLook(look, who) {
   return {look};
 }
 
+/** A figure's skin: one of its character's skin ids; absent means the default, and is kept absent. */
+function readSkin(skin, character, who) {
+  if (skin === undefined) return {};
+  const ids = skinsOf(CHARACTERS[character]).map(entry => entry.id);
+  demand(ids.includes(skin), ids.length ? `${who}: skin must be one of ${ids.join(', ')}` : `${who}: ${CHARACTERS[character].name} has no skins to choose`);
+  return {skin};
+}
+
 function readFigure(raw, index) {
   const who = `Figure ${index + 1}`;
   demand(raw && typeof raw === 'object', `${who}: not a figure`);
   const position = raw.position;
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
-  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who);
-  return {character: characterFor(raw), preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
-    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who),
+  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw);
+  return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
+    ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
     ...(props ? {props} : {}), ...(motion ? {motion} : {})};
 }
 
@@ -176,7 +184,27 @@ export function readScene(raw, resolutionOk) {
     scene.overlay = {file: overlay.file.slice(0, 200), opacity: overlay.opacity, shown: overlay.shown};
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
+  if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups);
   return scene;
+}
+
+export const MAX_CLOSEUPS = 8;
+
+/** Check a scene's close-ups: each the perspective camera it was seen from and its picture file (none until drawn), names unique. */
+export function readCloseups(list) {
+  demand(Array.isArray(list) && list.length <= MAX_CLOSEUPS, `closeups holds at most ${MAX_CLOSEUPS}`);
+  const names = new Set();
+  return list.map(raw => {
+    demand(raw && typeof raw.name === 'string' && /^.{1,40}$/.test(raw.name) && !names.has(raw.name), 'a close-up needs a unique name of 1-40 characters');
+    names.add(raw.name);
+    demand(raw.file === undefined || (typeof raw.file === 'string' && raw.file.length > 0), `close-up ${raw.name}: file must be a path`);   // none yet: a place saved before its picture is drawn
+    const camera = raw.camera;
+    demand(camera && number(camera.fov, 5, 95), `close-up ${raw.name} needs a camera with fov 5-95`);
+    for (const key of ['position', 'target']) demand(Array.isArray(camera[key]) && camera[key].length === 3 && camera[key].every(value => number(value, -30, 30)), `close-up ${raw.name}: invalid camera ${key}`);
+    demand(new T.Vector3(...camera.position).distanceTo(new T.Vector3(...camera.target)) >= .05, `close-up ${raw.name}: camera and target overlap`);
+    const closeup = {name: raw.name, camera: {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov}};
+    return raw.file === undefined ? closeup : {name: closeup.name, file: raw.file.slice(0, 200), camera: closeup.camera};
+  });
 }
 
 /** The figures of any scene object, version 1 included, without checking it. */
