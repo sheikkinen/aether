@@ -42,7 +42,7 @@ export function motionPanel({moved, settled}) {
 function moveMenu(figure, open, moved, settled) {
   const menu = document.createElement('select');
   menu.setAttribute('aria-label', 'Move');
-  menu.append(new Option(figure.motion ? 'Keep this pose (no move)' : 'Choose a move…', ''));
+  menu.append(new Option(figure.motion ? 'Keep this pose (no move)' : 'Move…', ''));
   for (const [key, motion] of open) {
     const group = document.createElement('optgroup');
     group.label = motion.title ?? motion.name.split(/[\\/]/).pop();
