@@ -3,6 +3,7 @@ import {load, dump} from './vendor/js-yaml.mjs';
 import {ComfyClient, comfyAddress} from './comfy.js';
 import {drawSize, drawSteps, readWorkflow} from './workflows.js';
 import {zipStore} from './zip.js';
+import {readLocalFirst} from './editor/local-files.js';
 import {CHARACTERS} from './characters.js';
 import {activeFigure, firstStepPrompt, laterStepPrompt} from './scene.js';
 
@@ -92,7 +93,7 @@ export function setupDrawPanel(editor) {
     const id = activeFigure(editor.state()).character, path = CHARACTERS[id].reference;
     if (panel.references[id]) return panel.references[id];
     if (!path) throw Error(`${CHARACTERS[id].name} has no reference picture: use "Reference…"`);
-    const answer = await fetch(path);
+    const answer = await readLocalFirst(path);
     if (!answer.ok) throw Error(`${CHARACTERS[id].name}'s reference ${path} is missing: put it beside index.html or use "Reference…"`);
     return answer.blob();
   }

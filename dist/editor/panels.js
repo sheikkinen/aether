@@ -38,7 +38,8 @@ function lookNote() {
   }
   const failed = editor.textureErrors[figure.character];
   $('lookNote').textContent = figure.look === 'textured'
-    ? (textures ? 'Wearing the drawn views (' + textures.views.map(view => view.name).join(', ') + ')'
+    ? editor.rigs[editor.state.active]?.bakedMaterial ? 'Wearing its baked skin'
+    : (textures ? 'Wearing the drawn views (' + textures.views.map(view => view.name).join(', ') + ')'
       : failed ? failed + '. Shown bare.' : 'Loading the drawn views… (bare until they arrive)')
     : figure.look === 'bare' ? 'Clothing hidden, flat skin' : '';
 }
