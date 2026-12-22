@@ -1,6 +1,6 @@
 // Close-ups kept in place in a scene (backlog B-15, 2026-12-22; operator: "storing closeups in position in scene -
 // allowing construction using detail images"). A close-up is a picture and the perspective camera it was seen from.
-// Laying it in: every pixel of the full render that shows a figure is taken back to its point in the world (from the
+// Laying it in: every pixel of the full render that shows a surface (a figure, the floor, a prop) is taken back to its point in the world (from the
 // renderer's depth buffer), looked at from the close-up's camera, and given the close-up picture's colour there when
 // that camera sees the same point (its own depth there agrees). Points the close-up does not see keep the render; the
 // close-up fades out toward its frame's edge, on surfaces it sees edge-on, and where its picture is transparent (a

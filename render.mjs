@@ -48,7 +48,7 @@ function checkCamera(entry) {
 function useCloseupCamera(state, name) {
   const closeup = (state.closeups || []).find(c => c.name === name);
   ensure(closeup, 'No close-up named ' + name);
-  state.camera = {...state.camera, ...closeup.camera, projection: 'perspective'};
+  state.camera = {...state.camera, ...closeup.camera, fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};   // the scene camera's floor
 }
 
 /** The scene's close-ups that have pictures, laid onto shown (node/closeups.mjs): the picture and where they were used. */
