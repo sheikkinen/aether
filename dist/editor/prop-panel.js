@@ -3,7 +3,7 @@
 import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from '../scene-props.js';
 import {newSceneProp, REACH, MAX_HEIGHT} from '../scene.js';
 import {$, editor, status} from './context.js';
-import {bounds, draw} from './view.js';
+import {bounds, draw, viewPreset} from './view.js';
 import {applyAll} from './figures.js';
 import {range} from './range.js';
 
@@ -47,6 +47,8 @@ export function addSceneProp(model) {
   const halfWidth = scenePropBounds(editor.props.at(-1)).max.x;
   entry.position[0] = Math.min(REACH, Math.round((rightEdge + halfWidth + .3) * 100) / 100);
   changed();
+  // a prop may be metres long: frame it in with the rest, unless the user has set the camera by hand
+  if ($('view').value !== 'custom') viewPreset($('view').value);
   status('Added ' + SCENE_PROPS[model].name);
   return editor.state.props.length - 1;
 }
