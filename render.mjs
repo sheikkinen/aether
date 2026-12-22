@@ -34,6 +34,7 @@ if(Object.hasOwn(PRESETS,input)){
  state.camera.target=center.toArray();
  if(input==='reclining'){state.camera.position=[0,1.05,bbox.min.z-2.0];state.camera.target=[0,.48,center.z];}
 }
+ensure(flag<0||(closeupName&&!closeupName.startsWith('--')),'--closeup needs a close-up name');
 if(closeupName){const c=(state.closeups||[]).find(c=>c.name===closeupName);ensure(c,'No close-up named '+closeupName);state.camera={...state.camera,...c.camera,projection:'perspective'};}
 const cs=state.camera;
 ensure(cs&&vec(cs.position,3)&&vec(cs.target,3)&&['perspective','orthographic'].includes(cs.projection),'Invalid camera');

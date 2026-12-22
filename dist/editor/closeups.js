@@ -23,7 +23,7 @@ export function saveViewAsCloseup() {
 /** Look through a close-up's camera. */
 function viewCloseup(closeup) {
   const camera = editor.state.camera;
-  Object.assign(camera, {position: closeup.camera.position.slice(), target: closeup.camera.target.slice(), fov: closeup.camera.fov, projection: 'perspective'});
+  Object.assign(camera, {position: closeup.camera.position.slice(), target: closeup.camera.target.slice(), fov: Math.max(15, closeup.camera.fov), projection: 'perspective'});   // the scene camera's own floor
   cameraFromState();
   draw();
   status('Viewing close-up: ' + closeup.name);
@@ -41,6 +41,7 @@ function pickCloseupPicture(closeup) {
   input.click();
 }
 
+/** Drop a close-up from the scene. */
 function removeCloseup(closeup) {
   editor.state.closeups = list().filter(c => c !== closeup);
   if (!editor.state.closeups.length) delete editor.state.closeups;

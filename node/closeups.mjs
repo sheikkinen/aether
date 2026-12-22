@@ -10,7 +10,7 @@ import {SoftwareRenderer} from '../dist/software.js';
 
 const SAME_POINT = 0.02;     // metres: the close-up sees the point when its nearest surface there is no nearer than this
 const EDGE_FADE = 0.08;      // share of the close-up's frame over which it fades out toward each edge
-const FACING = [0.15, 0.35];   // a surface the close-up sees more edge-on than the first (cosine) is not taken, fully from the second
+const FACING = [0.03, 0.15];   // a surface the close-up sees more edge-on than the first (cosine) is not taken, fully from the second
 const DEPTH_WIDTH = 1024;    // the close-up's depth buffer is this wide, whatever the picture's size (sampled at its own)
 
 /** The perspective camera of a close-up, for a picture of w x h. */
@@ -106,7 +106,7 @@ export function layCloseups({camera, zbuf, w, h, base, views}) {
       if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || Math.abs(q.z) > 1) continue;
       const u = (q.x + 1) / 2, v = (1 - q.y) / 2;
       const near = nearestAround(view, Math.floor(u * view.w), Math.floor(v * view.h));
-      if (ahead(view.camera, point) > near + SAME_POINT) continue;   // something nearer hides the point from this close-up
+      if (near === Infinity || ahead(view.camera, point) > near + SAME_POINT) continue;   // not seen, or something nearer hides it
       const seen = sample(view.picture, u, v);   // a cut-out's transparent backdrop is never laid on
       const weight = edgeWeight(u, v) * facingWeight(normal, point, view.camera) * (seen[3] / 255) * (1 - kept);
       if (weight <= 0) continue;
