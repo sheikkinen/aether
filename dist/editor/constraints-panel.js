@@ -88,6 +88,7 @@ function takePick(event) {
   if (picking.picks.length < (CLICKS[picking.kind] ?? 2)) return status(`${picking.kind}: picked ${ref}; click the second point`);
   const made = constraintFrom(picking.kind, picking.picks), list = [...(editor.state.constraints ?? []), made];
   picking = null;
+  if (list.slice(0, -1).some(other => constraintLabel(other) === constraintLabel(made))) return status('Already there: ' + constraintLabel(made), true);
   try {
     readConstraints(list, editor.state, Object.keys(PRESETS));
     editor.state.constraints = list;
@@ -135,8 +136,13 @@ export function constraintControls() {
     row.append(text, remove);
     return row;
   }));
-  $('constraintNote').textContent = raw.length ? `${results.filter(r => !r.met).length} of ${raw.length} missed` : 'None yet: Add one, or write them in the scene YAML.';
+  const missed = results.filter(r => !r.met).length;
+  $('constraintNote').textContent = raw.length ? `${missed} of ${raw.length} missed` : 'None yet: Add one, or write them in the scene YAML.';
+  if (raw.length && lastMissed !== null && missed !== lastMissed) status(missed ? `${missed} constraint(s) missed: see the red lines` : 'Every constraint met', missed > 0);
+  lastMissed = raw.length ? missed : null;
 }
+
+let lastMissed = null;   // the count shown last, so the status line follows a slider that breaks or mends one
 
 /** Pose the scene to meet its constraints, then redraw everything (`refresh` from panels.js). */
 function solve(refresh) {
