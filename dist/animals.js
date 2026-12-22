@@ -5,6 +5,7 @@
 // tools/fetch-animals.mjs; they are not part of the repository. An animal whose file is missing cannot be chosen.
 import * as T from './vendor/three.module.js';
 import {readAccessor, readGltf} from './import/gltf.js';
+import {addSceneRoots, buildMeshes, buildNodes} from './import/gltf-three.js';
 
 export const MAX_ANIMALS = 4;
 
@@ -54,66 +55,15 @@ function material(gltfMaterial) {
   return new T.MeshStandardMaterial({color: new T.Color().setRGB(r, g, b), roughness: 0.85, metalness: 0});
 }
 
-/** A primitive's geometry: points, normals, bone indices and weights, and triangles. */
-function geometry(file, primitive) {
-  const shape = new T.BufferGeometry(), flat = index => readAccessor(file, index).flat();
-  const {POSITION, NORMAL, JOINTS_0, WEIGHTS_0} = primitive.attributes;
-  shape.setAttribute('position', new T.Float32BufferAttribute(flat(POSITION), 3));
-  if (NORMAL !== undefined) shape.setAttribute('normal', new T.Float32BufferAttribute(flat(NORMAL), 3));
-  if (JOINTS_0 !== undefined) shape.setAttribute('skinIndex', new T.Uint16BufferAttribute(flat(JOINTS_0), 4));
-  if (WEIGHTS_0 !== undefined) shape.setAttribute('skinWeight', new T.Float32BufferAttribute(flat(WEIGHTS_0), 4));
-  if (primitive.indices !== undefined) shape.setIndex(flat(primitive.indices));
-  if (NORMAL === undefined) shape.computeVertexNormals();
-  return shape;
-}
-
-/** The file's node tree as three.js objects (bones where a skin uses them), each at its own place, turn and size. */
-function buildNodes(json) {
-  const boneAt = new Set((json.skins || []).flatMap(skin => skin.joints));
-  const nodes = json.nodes.map((node, k) => {
-    const object = boneAt.has(k) ? new T.Bone() : new T.Object3D();
-    object.name = node.name ?? '';
-    if (node.matrix) new T.Matrix4().fromArray(node.matrix).decompose(object.position, object.quaternion, object.scale);
-    if (node.translation) object.position.fromArray(node.translation);
-    if (node.rotation) object.quaternion.fromArray(node.rotation);
-    if (node.scale) object.scale.fromArray(node.scale);
-    return object;
-  });
-  json.nodes.forEach((node, k) => (node.children || []).forEach(child => nodes[k].add(nodes[child])));
-  return nodes;
-}
-
-/** Hang each mesh on its node: skinned to its skin's bones, or rigid (antlers on a head bone). */
-function buildMeshes(file, nodes) {
-  const {json} = file;
-  const meshes = [];
-  json.nodes.forEach((node, k) => {
-    if (node.mesh === undefined) return;
-    const skin = node.skin !== undefined ? json.skins[node.skin] : null;
-    const skeleton = skin && new T.Skeleton(skin.joints.map(joint => nodes[joint]),
-      readAccessor(file, skin.inverseBindMatrices).map(values => new T.Matrix4().fromArray(values)));
-    for (const primitive of json.meshes[node.mesh].primitives) {
-      const shape = geometry(file, primitive), paint = material(json.materials?.[primitive.material]);
-      const mesh = skeleton && primitive.attributes.JOINTS_0 !== undefined ? new T.SkinnedMesh(shape, paint) : new T.Mesh(shape, paint);
-      nodes[k].add(mesh);
-      // glTF skins ignore the mesh node's own transform (the joints and inverse bind matrices place every point): an
-      // identity bind matrix with three's attached mode gives exactly that, wherever the mesh hangs
-      if (mesh.isSkinnedMesh) mesh.bind(skeleton, new T.Matrix4());
-      meshes.push(mesh);
-    }
-  });
-  return meshes;
-}
-
 /** An animal built from its loaded file, standing at rest at the origin at its natural height. */
 export function createAnimal(id) {
   const file = FILES[id];
   if (!file) throw Error(`${ANIMALS[id]?.name ?? id}'s model ${ANIMALS[id]?.file ?? ''} is missing: run node tools/fetch-animals.mjs`);
   const actor = new T.Group(), body = new T.Group(), nodes = buildNodes(file.json);
   actor.add(body);
-  for (const k of file.json.scenes?.[file.json.scene ?? 0]?.nodes ?? [0]) body.add(nodes[k]);
+  addSceneRoots(file, nodes, body);
   const rest = nodes.map(node => ({position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone()}));
-  const animal = {id, actor, body, nodes, rest, meshes: buildMeshes(file, nodes), clips: {}};
+  const animal = {id, actor, body, nodes, rest, meshes: buildMeshes(file, nodes, at => material(file.json.materials?.[at])), clips: {}};
   // the natural size: the rest clip's height made the animal's height in metres
   poseClip(animal, restClip(id), 0);
   body.scale.setScalar(ANIMALS[id].height / Math.max(1e-6, animalBounds(animal).getSize(new T.Vector3()).y));

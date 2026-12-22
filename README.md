@@ -173,6 +173,28 @@ node tools/fetch-animals.mjs
 
 puts them in `dist/models/animals/`. Until then an animal shows in the menu as "(model missing)".
 
+## Props
+
+A scene can hold up to eight props: fixed meshes with no moves, placed, turned and sized (added from the *In the scene*
+menu; the scene file's top-level `props:`, apart from a figure's own `props:`, which are things it carries). Size 1 is
+the thing at its own size; it stands centred on the floor and wears its own base-colour picture:
+
+```yaml
+props:
+  - {model: triceratops, position: [3.2, 0, 0], turn: 0, size: 1}
+```
+
+Props show in the RGB and depth passes and in Draw's prompt ("A fallen triceratops skeleton lying on its side."); the
+pose pass leaves them out. The first is a fallen Triceratops skeleton scanned by the Smithsonian Institution, National
+Museum of Natural History (Smithsonian Open Access, CC0 1.0), reduced to 28,000 triangles. The files are not part of
+the repository: the page takes them from the `props-cc0` release, and a local copy gets them with
+
+```bash
+gh release download props-cc0 -R sheikkinen/aether --dir dist/models/props
+```
+
+Until then a prop shows in the menu as "(model missing)". Plan: [docs/props-plan.md](docs/props-plan.md).
+
 ## Workflow integration
 
 Aether is designed to be an upstream geometry stage in an image-generation pipeline, rather than a replacement for an image model.
@@ -231,7 +253,7 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   row to edit it: the *Place* block (X/Y/Z in metres; an animal also turn and size) and the *Move* block (a figure:
   the move library and imported motions; an animal: its own moves; each with a *Moment* slider) act on that one
   alone. A chosen figure also shows its look, character, pose menu and joints; a chosen animal hides them. Scene
-  YAML version 2 keeps `figures`, `active` and `animals`; version 1 files open as one figure. Every pass shows all
+  YAML version 2 keeps `figures`, `active`, `animals` and `props`; version 1 files open as one figure. Every pass shows all
   figures, the pose pass one skeleton each. Draw's prompt names each figure with its words and pose; klein's reference
   is the edited figure's.
 - **Poses** are one YAML file each in `dist/poses/` (listed in menu order in `dist/poses/index.yaml`): name, menu
@@ -293,10 +315,11 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── editor/             The editor, in layers that import only the ones above them:
 │   │   ├── context.js      shared editor state (the scene, the selection)
 │   │   ├── view.js         3D viewport: renderer, camera, RGB, depth and pose passes
-│   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals
+│   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals and props
 │   │   ├── animal-panel.js a chosen animal's place, turn, size, move and moment
+│   │   ├── prop-panel.js   a chosen prop's place, turn and size
 │   │   ├── motion-panel.js a figure's motion file, move and moment
-│   │   ├── panels.js       the scene list (people and animals), joint list, inspector, presets
+│   │   ├── panels.js       the scene list (people, animals and props), joint list, inspector, presets
 │   │   ├── cards.js        collapsible cards (Render & export and Draw start folded)
 │   │   ├── files.js        scene YAML, pose import, exports, overlay and background
 │   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
@@ -306,12 +329,13 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
 │   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
 │   ├── animals.js          Animals from glTF, posed by their own clips
+│   ├── scene-props.js      Props from glTF: fixed meshes wearing their own picture
 │   ├── motion-library.js   The library of human moves and their names in words
 │   ├── software.js         CPU triangle rasterizer and depth buffering
 │   ├── texture.js          Looks: bare and textured figures
 │   ├── draw-panel.js       Drawing through ComfyUI (with comfy.js and workflows/)
 │   ├── poses/              One YAML file per pose preset, menu order in index.yaml
-│   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting, motions
+│   ├── import/             Pose import: BVH and glTF readers, glTF to three.js objects, bone maps, retargeting, motions
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
 ├── node/                   Node loaders and writers for the command line: poses, body models, textures, PNG reader
 │                           and writer, and the render passes (passes.mjs, one function per picture)

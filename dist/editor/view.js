@@ -61,9 +61,9 @@ vD=-mvPosition.z;}`,
 const POSE_COLOURS = ['#ff0000', '#ff5500', '#ffaa00', '#ffff00', '#aaff00', '#55ff00', '#00ff00', '#00ff55', '#00ffaa',
   '#00ffff', '#00aaff', '#0055ff', '#0000ff', '#5500ff', '#aa00ff', '#ff00ff', '#ff00aa', '#ff0055'];
 
-/** The box around every figure and animal. */
+/** The box around every figure, animal and prop. */
 export function bounds() {
-  return sceneBounds(editor.rigs, editor.animals);
+  return sceneBounds(editor.rigs, editor.animals, editor.props);
 }
 
 /** The output's width over its height. */

@@ -4,6 +4,7 @@ import {loadPoses, PRESETS} from './rig.js';
 import {load} from './vendor/js-yaml.mjs';
 import {CHARACTERS, characterReady, hasModel, loadModels} from './characters.js';
 import {loadAnimals} from './animals.js';
+import {loadSceneProps} from './scene-props.js';
 import {loadMotionLibrary} from './motion-library.js';
 import {newScene} from './scene.js';
 import {setupDrawPanel} from './draw-panel.js';
@@ -37,6 +38,7 @@ await loadPoses(async name => {
 }, load);
 await loadModels(fetchModelFile);
 await loadAnimals(fetchModelFile);
+await loadSceneProps(fetchModelFile);
 Object.assign(editor.motions, await loadMotionLibrary(fetchModelFile));
 editor.state = newScene();
 

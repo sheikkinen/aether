@@ -1,10 +1,11 @@
 // One scene built from a scene file's state (brief 948, addendum 12): every figure in its look, placed and posed with
-// its props, every animal at its moment, the box around them all and the camera. The headless tools build their
+// its props, every animal at its moment, every prop in its place, the box around them all and the camera. The headless tools build their
 // scenes here, so whatever a scene holds reaches every picture; the editor keeps its rigs between edits and uses the
-// same per-figure step (dressFigure) and animal step (placeAnimal).
+// same per-figure step (dressFigure), animal step (placeAnimal) and prop step (placeSceneProp).
 import * as T from './vendor/three.module.js';
 import {createCharacterRig} from './characters.js';
 import {createAnimal, placeAnimal} from './animals.js';
+import {createSceneProp, placeSceneProp} from './scene-props.js';
 import {placeFigure, sceneBounds} from './scene.js';
 import {setLook} from './texture.js';
 
@@ -14,7 +15,7 @@ export function dressFigure(rig, figure, {look = figure.look, textures = null, h
   placeFigure(rig, figure, halo);
 }
 
-/** The 3D scene of a scene state: {scene, rigs, animals, bounds}. texturesFor(character) gives a textured look's
+/** The 3D scene of a scene state: {scene, rigs, animals, props, bounds}. texturesFor(character) gives a textured look's
  * pictures (none: the look without them); halo shows the Angel's halo (the scene's own setting by default). */
 export async function buildScene(state, {texturesFor = null, halo = state.halo} = {}) {
   const scene = new T.Scene(), rigs = [];
@@ -31,7 +32,13 @@ export async function buildScene(state, {texturesFor = null, halo = state.halo} 
     scene.add(animal.actor);
     return animal;
   });
-  return {scene, rigs, animals, bounds: sceneBounds(rigs, animals)};
+  const props = (state.props || []).map(entry => {
+    const prop = createSceneProp(entry.model);
+    placeSceneProp(prop, entry);
+    scene.add(prop.actor);
+    return prop;
+  });
+  return {scene, rigs, animals, props, bounds: sceneBounds(rigs, animals, props)};
 }
 
 /** The camera of a scene's camera entry for a picture width by height. */

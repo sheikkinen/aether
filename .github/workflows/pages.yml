@@ -1,5 +1,5 @@
 # Publish the studio (dist/) as a GitHub Page on every push to main (docs/github-pages-plan.md).
-# The tests run first; the CC0 animals and moves are fetched into the page, never into git. Private bodies, skins,
+# The tests run first; the CC0 animals, props and moves are fetched into the page, never into git. Private bodies, skins,
 # references and pictures are gitignored, so they are not in the checkout and cannot reach the page; a step checks it.
 name: Pages
 
@@ -34,6 +34,13 @@ jobs:
           mkdir -p dist/models/animals
           gh release download animals-cc0 --dir dist/models/animals --pattern '*.glb' --pattern LICENSE.txt
           ls dist/models/animals | grep -c '\.glb$' | grep -qx 12
+      - name: Props (CC0, Smithsonian; from the props-cc0 release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/models/props
+          gh release download props-cc0 --dir dist/models/props --pattern '*.glb' --pattern LICENSE.txt
+          test -s dist/models/props/triceratops.glb && test -s dist/models/props/LICENSE.txt
       - name: Moves (CC0, Quaternius via OpenGameArt)
         run: node tools/fetch-motions.mjs
         continue-on-error: true

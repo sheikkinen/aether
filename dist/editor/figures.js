@@ -1,8 +1,10 @@
-// The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look.
+// The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look;
+// and the scene's animals and props, built from their files and placed.
 import {CHARACTERS, createCharacterRig, disposeCharacterRig} from '../characters.js';
 import {characterTextures} from '../texture.js';
 import {dressFigure} from '../build-scene.js';
 import {createAnimal, disposeAnimal, placeAnimal} from '../animals.js';
+import {createSceneProp, disposeSceneProp, placeSceneProp} from '../scene-props.js';
 import {editor, status} from './context.js';
 import {readLocalFirst} from './local-files.js';
 import {scene} from './view.js';
@@ -45,10 +47,25 @@ function syncAnimals() {
   for (const extra of built.splice(entries.length)) disposeAnimal(extra);
 }
 
-/** Place, dress and pose every figure's rig, and every animal. */
+/** One built prop per scene prop, of its model, placed; props of removed entries are thrown away. */
+function syncSceneProps() {
+  const entries = editor.state.props || [], built = editor.props;
+  entries.forEach((entry, i) => {
+    if (built[i]?.id !== entry.model) {
+      if (built[i]) disposeSceneProp(built[i]);
+      built[i] = createSceneProp(entry.model);
+      scene.add(built[i].actor);
+    }
+    placeSceneProp(built[i], entry);
+  });
+  for (const extra of built.splice(entries.length)) disposeSceneProp(extra);
+}
+
+/** Place, dress and pose every figure's rig, and every animal and prop. */
 export function applyAll() {
   syncRigs();
   syncAnimals();
+  syncSceneProps();
   editor.state.figures.forEach((figure, i) => {
     const look = lookOf(figure);
     dressFigure(editor.rigs[i], figure, {look, textures: look === 'textured' && !editor.rigs[i].bakedMaterial ? texturesOf(figure.character) : null,   // a baked skin needs no drawn views

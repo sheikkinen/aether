@@ -6,6 +6,7 @@ import {isSkeletonFile} from '../import/skeleton-file.js';
 import {findSceneMotions, takeMotion} from './motion-panel.js';
 import {readScene} from '../scene.js';
 import {checkAnimal} from '../animals.js';
+import {checkSceneProp} from '../scene-props.js';
 import {zipStore} from '../zip.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
@@ -115,14 +116,16 @@ export function sceneText() {
 }
 
 /** Replace the scene with one read from YAML text (only resolutions the menu offers); a scene whose animal is missing
- * or lacks its move is refused. Its overlay and background are the open pictures when it names the same files, else
+ * or lacks its move, or whose prop is missing, is refused. Its overlay and background are the open pictures when it names the same files, else
  * pictures chosen with it (`chosen`), else the studio's pictures/ folder; any still missing is named "(load it again)". */
 export function applyYaml(text, chosen = []) {
   const previous = editor.state, open = {...editor.pictures};
   const next = readScene(load(text), size => [...$('resolution').options].some(option => option.value === size.join(',')));
   (next.animals || []).forEach(checkAnimal);
+  (next.props || []).forEach(checkSceneProp);
   editor.state = next;
   editor.animal = 0;
+  editor.prop = 0;
   editor.picked = 'figure';
   const found = picturesForScene(editor.state, previous, open, chosen);
   for (const kind of PICTURE_KINDS) {

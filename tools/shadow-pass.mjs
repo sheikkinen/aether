@@ -1,4 +1,4 @@
-// The figures' and animals' shadow on the floor (2026-12-21; animals 2026-12-22): every visible mesh of each, posed
+// The figures', animals' and props' shadow on the floor (2026-12-21; animals and props 2026-12-22): every visible mesh of each, posed
 // (skinned bodies included), cast along one light direction onto the floor (y = 0) and seen by the scene's camera. A layer tool reads it to darken
 // the ground under the figures, so a standing figure does not float.
 //   node tools/shadow-pass.mjs <scene.yaml> <output-directory> [--light x,y,z]
@@ -97,8 +97,8 @@ async function main(args) {
   const [input, out] = args, at = args.indexOf('--light');
   const state = readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
   const [width, height] = state.resolution, cs = state.camera;
-  const {rigs, animals} = await buildScene(state, {halo: false});   // shapes only: no drawn skins, no halo
-  const actors = [...rigs, ...animals].map(body => body.actor);
+  const {rigs, animals, props} = await buildScene(state, {halo: false});   // shapes only: no drawn skins, no halo
+  const actors = [...rigs, ...animals, ...props].map(body => body.actor);
   const camera = sceneCamera(cs, width, height);
   const light = at >= 0 ? new T.Vector3(...args[at + 1].split(',').map(Number)).normalize() : lightFromBehind(camera, new T.Vector3(...cs.target));
   if (light.y >= -0.05) throw new Error('the light must fall downwards (its y below -0.05)');

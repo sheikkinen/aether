@@ -4,14 +4,16 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadModels} from '../dist/characters.js';
 import {loadAnimals} from '../dist/animals.js';
+import {loadSceneProps} from '../dist/scene-props.js';
 import {readPng} from './png-read.mjs';
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
-/** Load every character's model and every animal that is present in dist/models/. */
+/** Load every character's model, every animal and every prop that is present in dist/models/. */
 export async function loadModelsFromDisk() {
   await loadModels(readDist);
   await loadAnimals(readDist);
+  await loadSceneProps(readDist);
 }
 
 /** A file under dist/ as text, bytes (an ArrayBuffer) or RGBA pixels, or null when it is missing. */
