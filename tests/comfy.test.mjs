@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {load} from '../dist/vendor/js-yaml.mjs';
-import {ComfyClient, ComfyError} from '../dist/comfy.js';
+import {ComfyClient, ComfyError, comfyAddress} from '../dist/comfy.js';
 import {checkWorkflow, drawSize, drawSteps, fillGraph, readWorkflow} from '../dist/workflows.js';
 import {startFakeComfy} from './fake-comfy.mjs';
 
@@ -55,3 +55,11 @@ await assert.rejects(drawSteps(client, [{workflow: zimage}], {prompt: 'x', seeds
 await fake.close();
 await assert.rejects(new ComfyClient(fake.url).ping(), error => error instanceof ComfyError && error.message.includes('not reachable at ' + fake.url));
 console.log('Errors, cancelling and an unreachable ComfyUI PASS');
+
+// Where the Draw card finds ComfyUI: the page link, then the saved address, then serve.mjs's /comfy on this machine,
+// else the local default port; only /comfy (or an address in the link) connects on load.
+assert.deepEqual(comfyAddress('', null, 'localhost'), {url: '/comfy', auto: true, fromLink: false});
+assert.deepEqual(comfyAddress('', null, 'sheikkinen.github.io'), {url: 'http://127.0.0.1:8199', auto: false, fromLink: false});
+assert.deepEqual(comfyAddress('', 'http://127.0.0.1:8188', 'sheikkinen.github.io'), {url: 'http://127.0.0.1:8188', auto: false, fromLink: false});
+assert.deepEqual(comfyAddress('?comfy=http://127.0.0.1:8199', '/comfy', 'sheikkinen.github.io'), {url: 'http://127.0.0.1:8199', auto: false, fromLink: true});
+console.log('ComfyUI address: the link, then the saved one, then /comfy on this machine PASS');

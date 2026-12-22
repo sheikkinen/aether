@@ -1,6 +1,6 @@
 // The Draw panel: send Aether's passes through ComfyUI workflows, show the results, save them with the graphs sent.
 import {load, dump} from './vendor/js-yaml.mjs';
-import {ComfyClient} from './comfy.js';
+import {ComfyClient, comfyAddress} from './comfy.js';
 import {drawSize, drawSteps, readWorkflow} from './workflows.js';
 import {zipStore} from './zip.js';
 import {CHARACTERS} from './characters.js';
@@ -11,11 +11,20 @@ const $ = id => document.getElementById(id);
 
 /** Wire the panel to the editor; `editor` gives the scene, renders passes and takes overlay or background pictures. */
 export function setupDrawPanel(editor) {
-  const client = new ComfyClient('/comfy');
+  const COMFY_KEY = 'aether.comfy';
+  const savedAddress = () => { try { return localStorage.getItem(COMFY_KEY); } catch { return null; } };
+  const address = comfyAddress(location.search, savedAddress(), location.hostname);
+  let client = new ComfyClient(address.url);
+  $('drawComfyUrl').value = address.url;
   const panel = {workflows: [], files: {}, references: {}, folder: null, cancelled: false, running: false, results: []};
   const say = (text, error = false) => { $('drawProgress').textContent = text; $('drawProgress').style.color = error ? '#e99d94' : ''; };
 
   async function connect() {
+    const url = $('drawComfyUrl').value.trim() || '/comfy';
+    if (url.replace(/\/$/, '') !== client.base) {
+      client = new ComfyClient(url);
+      try { localStorage.setItem(COMFY_KEY, url); } catch { /* private mode */ }
+    }
     try {
       const stats = await client.ping();
       $('comfyState').textContent = 'ComfyUI ' + (stats.system?.comfyui_version || 'connected');
@@ -207,6 +216,9 @@ export function setupDrawPanel(editor) {
     input.onchange = () => { const character = activeFigure(editor.state()).character; if (input.files[0]) { panel.references[character] = input.files[0]; say(`Reference for ${character}: ${input.files[0].name}`); } };
     input.click();
   };
+  $('drawConnect').onclick = connect;
+  $('drawComfyUrl').onkeydown = event => { if (event.key === 'Enter') connect(); };
   loadWorkflows().catch(error => say(error.message, true));
-  connect();
+  if (address.auto || address.fromLink) connect();
+  else $('comfyState').textContent = 'ComfyUI not connected';
 }

@@ -91,3 +91,16 @@ export class ComfyClient {
     await this.call('/queue', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({delete: promptIds})});
   }
 }
+
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', '::1'];
+
+/** Where the Draw card finds ComfyUI: a ?comfy= address in the page link, else the one saved last time, else '/comfy'
+ * when the studio runs on this machine under serve.mjs, else a ComfyUI on this machine's default port. `auto` says
+ * whether to connect on load: only through serve.mjs, so a public page never reaches into the visitor's machine
+ * before they ask. */
+export function comfyAddress(search, saved, hostname) {
+  const asked = new URLSearchParams(search).get('comfy');
+  const local = LOCAL_HOSTS.includes(hostname);
+  const url = (asked || saved || (local ? '/comfy' : 'http://127.0.0.1:8199')).trim();
+  return {url, auto: url === '/comfy', fromLink: !!asked};
+}

@@ -29,18 +29,18 @@ only serves those files and forwards `/comfy/` to ComfyUI. On a Page there is no
 
 ## Steps
 
-1. **Collapsible cards (done, this change).** Every section heading folds its card; Render & export and Draw start
+1. **Collapsible cards (done, 2d7c46b).** Every section heading folds its card; Render & export and Draw start
    folded, the choice is remembered per browser. The status line moved to the footer so it shows while cards are
    folded. Note: Render & export itself works without a server (it renders in the browser); only Draw needs ComfyUI.
-2. **ComfyUI address.** `draw-panel.js` always uses `/comfy`. Make it configurable: `?comfy=http://127.0.0.1:8199` or a
+2. **ComfyUI address (done).** A ComfyUI field and Connect button in the Draw card; the page link's `?comfy=`, then the saved address, then `/comfy` on this machine. A public page connects only when asked. `draw-panel.js` always uses `/comfy`. Make it configurable: `?comfy=http://127.0.0.1:8199` or a
    field in the Draw card, kept in localStorage; `/comfy` stays the default under `serve.mjs`. The README tells the user
    to start ComfyUI with `--enable-cors-header https://sheikkinen.github.io`. Chrome asks the visitor once before a
    public page may reach a program on their own machine (local network access); say so in the card's note. When
    ComfyUI cannot be reached, the card says why and the rest of the studio is unaffected.
-3. **Animals and moves on the Page (optional).** A workflow step runs `node tools/fetch-animals.mjs` and
+3. **Animals and moves on the Page (done, in the workflow).** A workflow step runs `node tools/fetch-animals.mjs` and
    `node tools/fetch-motions.mjs` before upload, so the CC0 models ship with the Page but stay out of git. Skip if the
    download sources are unreliable; the menus then say "(model missing)".
-4. **Publish workflow.** `.github/workflows/pages.yml`: on push to main, run `npm test`, then (step 3), then
+4. **Publish workflow (done: `.github/workflows/pages.yml`).** `.github/workflows/pages.yml`: on push to main, run `npm test`, then (step 3), then
    `actions/upload-pages-artifact` with `path: dist` and `actions/deploy-pages`. Pages cannot serve `dist/` from a branch
    directly (only root or `docs/`), hence the workflow. The gitignored folders are never in the checkout, so no
    private model or skin can reach the Page.
