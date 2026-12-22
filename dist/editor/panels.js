@@ -146,8 +146,8 @@ function scenePanel() {
     ...sceneAnimals().map((entry, i) => sceneRow(animalLabel(entry), thing === entry, () => selectAnimal(i), 'animal')),
     ...sceneProps().map((entry, i) => sceneRow(propLabel(entry), thing === entry, () => selectSceneProp(i), 'prop')));
   addButtons();
-  $('figureOnly').hidden = Boolean(thing);
-  $('jointInspector').hidden = editor.picked === 'prop';
+  $('figureOnly').hidden = Boolean(thing);   // look, character and pose preset; the joint list serves animals too
+  $('jointPanel').hidden = $('jointInspector').hidden = editor.picked === 'prop';
   if (editor.picked === 'animal') {
     $('selectedTag').textContent = ANIMALS[thing.model].name.toUpperCase();
     $('sceneName').textContent = animalLabel(thing);
