@@ -1,7 +1,7 @@
 // The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look.
 import {CHARACTERS, createCharacterRig, disposeCharacterRig} from '../characters.js';
-import {placeFigure} from '../scene.js';
-import {characterTextures, setLook} from '../texture.js';
+import {characterTextures} from '../texture.js';
+import {dressFigure} from '../build-scene.js';
 import {createAnimal, disposeAnimal, placeAnimal} from '../animals.js';
 import {editor, status} from './context.js';
 import {scene} from './view.js';
@@ -50,9 +50,7 @@ export function applyAll() {
   syncAnimals();
   editor.state.figures.forEach((figure, i) => {
     const look = lookOf(figure);
-    setLook(editor.rigs[i], look, look === 'textured' ? texturesOf(figure.character) : null,
-      (rig, captured) => placeFigure(rig, captured, false));
-    placeFigure(editor.rigs[i], figure, editor.state.halo);
+    dressFigure(editor.rigs[i], figure, {look, textures: look === 'textured' ? texturesOf(figure.character) : null, halo: editor.state.halo});
   });
 }
 

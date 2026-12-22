@@ -31,7 +31,7 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 - **Presets:** standing Guardian, axial Reclining, Flight, Carrying, Fetus, and three floor poses: Kneeling, On all fours and Jack-O (the chest-down, hips-up crouch). Each is a file in `dist/poses/`.
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
-- **Scene files:** export, import, edit and validate YAML scene specifications.
+- **Scene files:** export, import, edit and validate YAML scene specifications. Every field is described in one place: [AETHER_USAGE.md § 3](AETHER_USAGE.md#3-scene-contract-version-2).
 - **Moves:** any figure can take one of 86 library moves (walk, sword attack, kneeling, sitting...) and be scrubbed through it with a *Moment* slider; see [Moves and moments for figures](#moves-and-moments-for-figures).
 - **Animals:** up to four animals (horse, deer, wolf and nine more), each posed by its own moves at a moment; see [Animals](#animals).
 - **Pose import:** *Import* also takes a BVH, glTF or GLB file (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons): the selected figure takes its pose and keeps the file as its motion, so its moves join the move menu; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
@@ -297,6 +297,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── scene.js            Scene files: figures, camera, validation
+│   ├── build-scene.js      A scene file's 3D scene and camera, for every headless tool
 │   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
 │   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
 │   ├── animals.js          Animals from glTF, posed by their own clips
@@ -307,7 +308,8 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── poses/              One YAML file per pose preset, menu order in index.yaml
 │   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting, motions
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
-├── node/                   Node loaders for the command line: poses, body models, textures, PNG reader
+├── node/                   Node loaders and writers for the command line: poses, body models, textures, PNG reader
+│                           and writer, and the render passes (passes.mjs, one function per picture)
 ├── texturing/              The textured look: capture.mjs, bake-skin.mjs, relief.mjs, review-character.mjs
 ├── tools/
 │   ├── pose-import.mjs     BVH, glTF or GLB pose to an Aether pose file
@@ -320,7 +322,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 ├── examples/
 │   └── reclining.yaml      Complete reproducible example scene
 ├── tests/                  Unit tests (npm test), skeleton-fixtures.mjs writes test BVH and glTF
-├── render.mjs              Headless rendering CLI and PNG writer
+├── render.mjs              Headless rendering command
 ├── draw.mjs                Drawing from the command line through ComfyUI
 ├── serve.mjs               Local static HTTP server
 └── package.json

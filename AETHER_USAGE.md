@@ -11,7 +11,9 @@ Preferred operating mode: **headless Node.js CLI**, with programmatic scene gene
 Relevant implementation:
 
 - `dist/rig.js`: `JOINTS`, `PRESETS`, `defaultState()`, `createRig()`, `posePoints()`, `POSE_KEYS`, `POSE_EDGES`.
-- `render.mjs`: CLI, camera creation, depth normalization, software rendering, pose projection, PNG encoding.
+- `dist/scene.js` and `dist/build-scene.js`: the scene file (`readScene`, `newScene`) and its 3D scene and camera (`buildScene`, `sceneCamera`), shared by every headless tool.
+- `node/passes.mjs` and `node/png-write.mjs`: the pictures `render.mjs` writes, one function each, and the PNG writer.
+- `render.mjs`: the command: reads a scene or preset, frames a preset's camera, writes every picture.
 - `dist/software.js`: CPU rasterizer, projection, z-buffer and depth interpolation.
 - `dist/animals.js`: animals from glTF (`ANIMALS`, `loadAnimals`, `createAnimal`, `placeAnimal`, `animalClips`, `animalBounds`), posed by their own clips.
 - `dist/import/motion.js` and `dist/motion-library.js`: a figure's motion (`readMotion`, `poseFigureAt`) and the library of human moves (`MOTION_LIBRARY`, `loadMotionLibrary`, `moveLabel`).
@@ -48,22 +50,32 @@ node render.mjs standing /tmp/aether-baseline
 node render.mjs /tmp/aether-baseline/scene.yaml /tmp/aether-replay
 ~~~
 
-Acceptable first arguments: `standing`, `reclining`, `flight`, or a path to a complete YAML scene. Optional second argument: output directory; default `output`.
+Acceptable first arguments: a pose in `dist/poses/` (`standing`, `reclining`, `flight`, `carrying`, `fetus`,
+`kneeling`, `on-fours`, `jack-o`), or a path to a complete YAML scene. Optional second argument: output directory;
+default `output`.
 
-Successful execution produces:
+Successful execution produces (one function each in `node/passes.mjs`):
 
 ~~~text
 <output>/
-  aether-rgb.png
-  aether-depth.png
-  aether-pose.png
-  scene.yaml
+  aether-rgb.png      colour
+  aether-depth.png    depth, near white and far dark
+  aether-ink.png      the colour picture with ink outlines where the depth jumps
+  aether-mask.png     white wherever anything is drawn
+  aether-scene.png    the colour picture over the scene's background picture (only when it has one)
+  aether-pose.png     OpenPose skeletons, one per figure
+  keypoints.json      each figure's OpenPose points in pixels
+  scene.yaml          the resolved scene
+  aether-flat.png, aether-uv.bin   with AETHER_FLAT=1: the unlit skin and each pixel's skin coordinate
 ~~~
+
+`node tools/shadow-pass.mjs <scene.yaml> <out> [--light x,y,z]` adds the shadow on the floor and the contact shadow
+(`aether-shadow.png`, `aether-contact.png`) of the same scene.
 
 It emits a JSON summary to stdout:
 
 ~~~json
-{"output":"/absolute/output/path","resolution":[1280,720],"passes":["rgb","depth","pose"],"renderer":"cpu"}
+{"output":"/absolute/output/path","resolution":[1280,720],"passes":["rgb","depth","ink","pose"],"renderer":"cpu"}
 ~~~
 
 Use the exit code, output files, decoded PNG dimensions and pixel content to confirm success. The existence of a JSON summary alone does not establish geometric correctness.
@@ -71,80 +83,88 @@ Use the exit code, output files, decoded PNG dimensions and pixel content to con
 A scene with `animals:` needs their models in `dist/models/animals/` (`node tools/fetch-animals.mjs`); without them the
 render stops and names the command. A figure's `motion:` is not needed to render: its joints are used.
 
-## 3. Scene v1 contract
+## 3. Scene contract (version 2)
 
-Generate a complete scene by calling `defaultState(preset)` or loading the resolved YAML from a preset render. Prefer the latter when reusing the preset's automatically framed camera.
+This is the one reference for the scene file; the README says how to use each part in the editor. Generate a complete
+scene with `newScene(preset, character)` (`dist/scene.js`), or render a preset and load its resolved `scene.yaml`, which
+keeps the preset's automatically framed camera. `dist/scene.js` `readScene` is the validator: a field it does not read
+is dropped, and a field it rejects stops the render with the reason.
 
-**Important:** `defaultState('reclining')` sets the reclining joint angles but still uses generic camera defaults. `node render.mjs reclining ...` computes a specific head-end camera. A YAML input uses its camera verbatim; it is not reframed automatically merely because `preset: reclining` is present.
-
-Complete example schema, abbreviated:
+**Important:** `node render.mjs reclining ...` frames a head-end camera for the preset; a YAML input uses its camera
+verbatim, whatever its figures' `preset`.
 
 ~~~yaml
-version: 1
-preset: reclining
-name: composition-example
-rootY: 0.45
-joints:
-  root: [-90, 0, 0]
-  spine: [0, 0, 0]
-  neck: [0, 0, 0]
-  head: [-25, 42, 0]
-  # Must include ALL 18 joint entries; see JOINTS below.
-halo: true
-floor: false
+version: 2
+active: 0                     # the figure the editor edits
+figures:                      # 1 to 4
+  - character: conan          # angel (default), conan, yasmina or human (Nefertiti)
+    preset: standing          # the pose it started from, or custom
+    name: Guardian
+    description: ...          # optional: the pose in prose, added to Draw's prompt
+    look: bare                # optional: mannequin (default, absent), bare or textured
+    position: [0, 0.99, 0]    # metres: x and z -5..5, y (the root's height) 0..3
+    joints:                   # degrees [x, y, z], each -180..180; a missing joint is [0, 0, 0]
+      root: [0, 0, 0]
+      # ... every joint of JOINTS below
+    props:                    # optional, at most 8: see Props
+      - prop: sword
+    motion:                   # optional: where the joints were read from (see Figure motion)
+      file: quaternius-ual1.glb
+      clip: Walk_Loop
+      time: 0.4
+animals:                      # optional, at most 4: see Animals
+  - {model: horse, clip: Gallop, time: 0.3, position: [1.2, 0, 0], turn: 90, size: 1}
+halo: true                    # the Angel's own halo
+floor: false                  # editor helpers only; renders leave floor and markers out
 skeleton: false
-resolution: [1280, 720]
+resolution: [1280, 720]       # 64..4096 each on the command line; the editor's menu sizes in the browser
 camera:
-  position: [0, 1.05, -3.0781530149438656]
-  target: [0, 0.48, -0.06235147006562114]
-  fov: 42
-  projection: perspective
-  orthoScale: 3.6
+  position: [0, 1.05, -3.08]  # each -30..30, at least 0.1 from the target
+  target: [0, 0.48, -0.06]
+  fov: 42                     # vertical, 15..95 degrees
+  projection: perspective     # or orthographic
+  orthoScale: 3.6             # vertical span 0.6..12
+overlay: {file: sketch.png, opacity: 0.5, shown: true}   # optional: a picture over the viewport (editor)
+background: {file: room.png}  # optional: behind the figures; render.mjs writes aether-scene.png with it
 ~~~
 
-`JOINTS` enumerates 18 transforms, including attachments:
+A version 1 file (one figure: `rootY`, `joints` and the scene fields at the top level) still opens, as one figure at
+x = z = 0 and y = `rootY`.
+
+`JOINTS` (`dist/rig.js`) enumerates 25 transforms, attachments included:
 
 ~~~text
 root
-├── spine
-│   ├── neck
-│   │   └── head
-│   ├── shoulderL → elbowL → wristL
-│   ├── shoulderR → elbowR → wristR
-│   ├── wingL
-│   └── wingR
+├── spine → chest
+│   │       ├── neck → head
+│   │       ├── shoulderL → elbowL → wristL      (shoulder2L → elbow2L → wrist2L: the arms prop)
+│   │       ├── shoulderR → elbowR → wristR      (shoulder2R → elbow2R → wrist2R)
+│   │       ├── wingL
+│   │       └── wingR
 ├── hipL → kneeL → ankleL
 └── hipR → kneeR → ankleR
 ~~~
 
-The 18 rig transforms are not the same as the 18 exported human pose landmarks.
+The rig transforms are not the same as the 18 exported human pose landmarks (section 8).
 
-Validation constraints:
+**Figure motion.** `motion: {file, clip, time}` records the BVH, glTF or GLB file a figure's joints were read from,
+the move (`clip`, a glTF animation name; omitted for a BVH) and the moment in seconds (0..600). Renders use `joints`
+only, so a render needs no motion file; the editor uses `motion` to read the joints again when the moment moves
+(`dist/import/motion.js` `readMotion`, `poseFigureAt`), finding the file among open ones (the move library, fetched by
+`node tools/fetch-motions.mjs`, always is), files chosen with the scene, and `dist/motions/`.
 
-- `version === 1`.
-- `rootY` finite, 0..3 scene units (roughly metres).
-- Every joint must have a finite numeric array `[x,y,z]`, in degrees. Use -180..180 for browser compatibility; the CLI only checks finiteness.
-- `resolution: [width,height]` integers, 64..4096 each in the CLI; the browser importer accepts its predefined output resolutions only.
-- `camera.position` and `camera.target`: finite world-space 3-vectors, separated by >0.1 unit. Browser input has additional coordinate bounds.
-- `projection`: `perspective` or `orthographic`.
-- `fov`: vertical field of view, in degrees, 15..95.
-- `orthoScale`: positive vertical span; use 0.6..12 to preserve browser compatibility.
-- `halo`, `floor`, `skeleton`: boolean. CLI exports the figure and halo selection, but omits preview floor and joint-marker helpers regardless of the latter two flags.
+**Animals.** Each entry is `{model, clip, time, position: [x, y, z], turn, size}`. `model` is one of `dist/animals.js`
+`ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, husky, shiba-inu); `clip` names one of
+the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...); `time` is seconds into it, held at its
+end (0..60); `turn` is degrees about +Y (0 faces +Z, -360..360); `size` is 0.25..4 times the animal's natural height in
+metres. At `position` y 0 an animal stands on the floor. Animals show in every picture but the pose picture and its
+keypoints. Their models come from `node tools/fetch-animals.mjs`; a model that is missing stops a render with that
+command, and a scene naming a clip its model lacks is refused on import with the model's clips.
 
-Figure motion (optional): `motion: {file, clip, time}` on a figure records the BVH, glTF or GLB file its joints were
-read from, the move (`clip`, a glTF animation name; omitted for a BVH) and the moment in seconds (0..600). Renders use
-`joints` only; the editor uses `motion` to re-read the joints when the moment moves (`dist/import/motion.js`
-`readMotion`, `poseFigureAt`), looking for the file among open files, files chosen with the scene and `dist/motions/`.
-
-Animals (v2 scenes, optional): `animals` is a list of at most 4 entries `{model, clip, time, position: [x,y,z], turn, size}`.
-`model` is one of `dist/animals.js` `ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox,
-husky, shiba-inu); `clip` names one of the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...);
-`time` is seconds into it (held at the clip's end), `turn` degrees about +Y (0 faces +Z), `size` 0.25..4 times the
-animal's natural height in metres. An animal at `position` y 0 stands on the floor. Animals show in RGB and depth, not in
-the pose pass. Their files come from `node tools/fetch-animals.mjs`; a scene naming a missing model or clip is refused
-on import with the reason.
-
-Unsupported schema additions must not be presumed functional. In v1, there is no actor array, root X/Z translation field, arbitrary prop manifest, IK target, independent dress control, camera roll field or collision solver. Extend the code deliberately if required.
+Unsupported schema additions must not be presumed functional: there is no IK target, collision solver, camera roll,
+independent dress control, or rendered sequence of frames. Extend the code deliberately if required. One builder
+(`dist/build-scene.js` `buildScene`, `sceneCamera`) turns a scene into its 3D objects and camera for every headless
+tool, so a new kind of scene content is added there once.
 
 ### Props
 
@@ -188,7 +208,7 @@ Three.js right-handed coordinates. Unrotated mannequin:
 - +X anatomical left (suffix L).
 - -X anatomical right (suffix R).
 
-The scene origin is approximately below the pelvis; `rootY` is the pelvis elevation, not the head height. Root rotations rotate the entire subtree about the pelvis.
+The scene origin is approximately below the pelvis; a figure's `position[1]` (version 1's `rootY`) is the pelvis elevation, not the head height. Root rotations rotate the entire subtree about the pelvis.
 
 For all joints, `rig.apply(state)` uses `rotation.set(...angleDegrees.map(rad), 'XYZ')`. Three.js local Euler XYZ convention is authoritative. Do not interpret rotations as independent world-axis movements or assume changing the order has no effect.
 
@@ -264,41 +284,36 @@ abs(y_cam_i) <= (1-margin) * d_i * tan(FOV/2)
 
 Use a 5–10% NDC margin unless intentional crop is specified. Project actual visible vertices for accurate coverage, not only joint points. AABB corner projection is a conservative rough bound and can overestimate necessary framing; Three.js bounding boxes can include invisible descendants, so filter visibility where required. For head-end compositions, ensure world-axis alignment and image-space alignment independently. The nose can move off-axis when the head turns; measure neck, spine and pelvis as the body axis instead.
 
-Avoid a camera direction exactly parallel to up; provide a small horizontal displacement for top views or explicitly define another up vector in code (v1 YAML does not expose up/roll).
+Avoid a camera direction exactly parallel to up; provide a small horizontal displacement for top views or explicitly define another up vector in code (the scene file does not expose up/roll).
 
 ## 6. Programmatic scene editing and inspection
 
-Example: load the known reclining state, generate a variant, and inspect landmarks. Run from repository root.
+Example: load the known reclining scene, make a variant, and inspect landmarks, with the same builder the renderer
+uses (`dist/build-scene.js`). Run from repository root.
 
 ~~~sh
 node --input-type=module <<'JS'
 import * as T from './dist/vendor/three.module.js';
 import {load,dump} from './dist/vendor/js-yaml.mjs';
-import {createRig,posePoints,POSE_KEYS} from './dist/rig.js';
+import {posePoints,POSE_KEYS} from './dist/rig.js';
+import {readScene} from './dist/scene.js';
+import {buildScene,sceneCamera} from './dist/build-scene.js';
+import {loadPosesFromDisk} from './node/poses.mjs';
+import {loadModelsFromDisk} from './node/models-node.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 
-const state = load(readFileSync('examples/reclining.yaml','utf8'));
-state.name = 'head-end study';
-state.preset = 'custom';
-state.joints.head = [-20,35,0];
-state.floor = false;
-state.skeleton = false;
+await loadPosesFromDisk();
+await loadModelsFromDisk();
+const state = readScene(load(readFileSync('examples/reclining.yaml','utf8')), () => true);   // version 1 or 2
+const figure = state.figures[0];
+figure.name = 'head-end study';
+figure.preset = 'custom';
+figure.joints.head = [-20,35,0];
 
-const rig = createRig();
-const scene = new T.Scene();
-scene.add(rig.actor);
-rig.apply(state);
-scene.updateMatrixWorld(true);
+const {rigs, bounds} = await buildScene(state);
+const rig = rigs[0];
 const [w,h] = state.resolution;
-const c = state.camera;
-const a = w/h;
-const cam = c.projection === 'perspective'
-  ? new T.PerspectiveCamera(c.fov,a,.01,100)
-  : new T.OrthographicCamera(-c.orthoScale*a/2,c.orthoScale*a/2,
-                              c.orthoScale/2,-c.orthoScale/2,.01,100);
-cam.position.set(...c.position);
-cam.lookAt(new T.Vector3(...c.target));
-cam.updateMatrixWorld(true);
+const cam = sceneCamera(state.camera, w, h);
 
 const wp = id => rig.joints[id].getWorldPosition(new T.Vector3());
 const project = p => {
@@ -314,8 +329,7 @@ for (const id of ['root','spine','neck','head','shoulderL','shoulderR',
   console.log(id,JSON.stringify({world:p.toArray(),...project(p)}));
 }
 console.log('nose',project(posePoints(rig)[POSE_KEYS.indexOf('nose')]));
-const box = new T.Box3().setFromObject(rig.actor);
-console.log('AABB',box.min.toArray(),box.max.toArray());
+console.log('scene box',bounds.min.toArray(),bounds.max.toArray());
 writeFileSync('/tmp/aether-custom.yaml',dump(state));
 JS
 node render.mjs /tmp/aether-custom.yaml /tmp/aether-custom

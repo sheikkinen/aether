@@ -1,5 +1,5 @@
-// The figures' shadow on the floor (2026-12-21): every visible mesh of every figure, posed (skinned bodies included),
-// cast along one light direction onto the floor (y = 0) and seen by the scene's camera. A layer tool reads it to darken
+// The figures' and animals' shadow on the floor (2026-12-21; animals 2026-12-22): every visible mesh of each, posed
+// (skinned bodies included), cast along one light direction onto the floor (y = 0) and seen by the scene's camera. A layer tool reads it to darken
 // the ground under the figures, so a standing figure does not float.
 //   node tools/shadow-pass.mjs <scene.yaml> <output-directory> [--light x,y,z]
 // The light is the direction light travels in; without --light it comes from behind the figures as the camera sees
@@ -9,13 +9,12 @@
 // a knee or a hand on the ground).
 import * as T from '../dist/vendor/three.module.js';
 import {load} from '../dist/vendor/js-yaml.mjs';
-import {createCharacterRig} from '../dist/characters.js';
-import {placeFigure, readScene} from '../dist/scene.js';
-import {setLook} from '../dist/texture.js';
+import {readScene} from '../dist/scene.js';
+import {buildScene, sceneCamera} from '../dist/build-scene.js';
+import {pngBytes} from '../node/png-write.mjs';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {loadModelsFromDisk} from '../node/models-node.mjs';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
-import {deflateSync} from 'node:zlib';
 import path from 'node:path';
 
 /** The world positions of a mesh's vertices as posed: skinned by its bones when it is a skinned mesh. */
@@ -85,21 +84,6 @@ export function shadowMask(actors, camera, light, width, height, below = Infinit
   return mask;
 }
 
-/** A grey PNG of a one-byte-a-pixel picture. */
-function greyPng(pixels, width, height) {
-  const crcTable = Array.from({length: 256}, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-  const crc = bytes => { let c = 0xffffffff; for (const byte of bytes) c = crcTable[(c ^ byte) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  const chunk = (type, body) => {
-    const head = Buffer.alloc(8); head.writeUInt32BE(body.length); head.write(type, 4);
-    const tail = Buffer.alloc(4); tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), body])));
-    return Buffer.concat([head, body, tail]);
-  };
-  const header = Buffer.alloc(13); header.writeUInt32BE(width); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 0;
-  const raw = Buffer.alloc(height * (width + 1));
-  for (let y = 0; y < height; y++) Buffer.from(pixels.buffer, y * width, width).copy(raw, y * (width + 1) + 1);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-}
-
 /** The default light: from behind the figures as the camera sees them, 50 degrees above the floor. */
 function lightFromBehind(camera, target) {
   const toCamera = camera.position.clone().sub(target).setY(0).normalize();
@@ -113,22 +97,15 @@ async function main(args) {
   const [input, out] = args, at = args.indexOf('--light');
   const state = readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
   const [width, height] = state.resolution, cs = state.camera;
-  const actors = state.figures.map(figure => {
-    const rig = createCharacterRig(figure.character);
-    if (figure.look) setLook(rig, figure.look, null, (r, f) => placeFigure(r, f, false));
-    placeFigure(rig, figure, false);
-    return rig.actor;
-  });
-  const camera = cs.projection === 'orthographic'
-    ? new T.OrthographicCamera(-cs.orthoScale * (width / height) / 2, cs.orthoScale * (width / height) / 2, cs.orthoScale / 2, -cs.orthoScale / 2, 0.01, 100)
-    : new T.PerspectiveCamera(cs.fov, width / height, 0.01, 100);
-  camera.position.set(...cs.position); camera.lookAt(new T.Vector3(...cs.target)); camera.updateMatrixWorld(true);
+  const {rigs, animals} = await buildScene(state, {halo: false});   // shapes only: no drawn skins, no halo
+  const actors = [...rigs, ...animals].map(each => each.actor);
+  const camera = sceneCamera(cs, width, height);
   const light = at >= 0 ? new T.Vector3(...args[at + 1].split(',').map(Number)).normalize() : lightFromBehind(camera, new T.Vector3(...cs.target));
   if (light.y >= -0.05) throw new Error('the light must fall downwards (its y below -0.05)');
   await mkdir(out, {recursive: true});
-  await writeFile(path.join(out, 'aether-shadow.png'), greyPng(shadowMask(actors, camera, light, width, height), width, height));
+  await writeFile(path.join(out, 'aether-shadow.png'), pngBytes(shadowMask(actors, camera, light, width, height), width, height, 1));
   const down = new T.Vector3(0, -1, 0);
-  await writeFile(path.join(out, 'aether-contact.png'), greyPng(shadowMask(actors, camera, down, width, height, CONTACT), width, height));
+  await writeFile(path.join(out, 'aether-contact.png'), pngBytes(shadowMask(actors, camera, down, width, height, CONTACT), width, height, 1));
   console.log(JSON.stringify({output: path.resolve(out), light: light.toArray().map(v => +v.toFixed(3))}));
 }
 

@@ -1,84 +1,80 @@
+// Render a scene headless: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]
+// Writes the colour, depth, ink, mask and OpenPose pictures, each figure's keypoints and the resolved scene; with a
+// background picture in the scene, the colour picture over it too; with AETHER_FLAT=1, the unlit skin and the skin
+// coordinate of each pixel (texturing/patch-skin.mjs writes a repainted flat picture back into the skin).
 import * as T from './dist/vendor/three.module.js';
-import {load,dump} from './dist/vendor/js-yaml.mjs';
-import {PRESETS, posePoints, POSE_EDGES} from './dist/rig.js';
-import {createCharacterRig} from './dist/characters.js';
-import {newScene, placeFigure, readScene, sceneBounds} from './dist/scene.js';
-import {createAnimal, placeAnimal} from './dist/animals.js';
-import {setLook} from './dist/texture.js';
+import {load, dump} from './dist/vendor/js-yaml.mjs';
+import {PRESETS} from './dist/rig.js';
+import {newScene, readScene} from './dist/scene.js';
+import {buildScene, sceneCamera} from './dist/build-scene.js';
 import {texturesFor} from './node/textures-node.mjs';
-import {SoftwareRenderer} from './dist/software.js';
 import {loadPosesFromDisk} from './node/poses.mjs';
 import {loadModelsFromDisk} from './node/models-node.mjs';
 import {readPng} from './node/png-read.mjs';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {deflateSync} from 'node:zlib';
+import {pngBytes} from './node/png-write.mjs';
+import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-const colors=['ff0000','ff5500','ffaa00','ffff00','aaff00','55ff00','00ff00','00ff55','00ffaa','00ffff','00aaff','0055ff','0000ff','5500ff','aa00ff','ff00ff','ff00aa','ff0055'];
-await loadPosesFromDisk();
-await loadModelsFromDisk();
-const args=process.argv.slice(2);
-if(args.includes('--help')||args.length===0){console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]');process.exit(0);}
-const out=args[1]||'output';
-const input=args[0];
-const state=Object.hasOwn(PRESETS,input)?newScene(input):readScene(load(await readFile(input,'utf8')),size=>size.every(n=>Number.isInteger(n)&&n>=64&&n<=4096));
-function ensure(ok,message){if(!ok)throw new Error(message);}
-const vec=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite);
-const [w,h]=state.resolution;
-const rigs=[];for(const figure of state.figures){const rig=createCharacterRig(figure.character);if(figure.look)setLook(rig,figure.look,figure.look==='textured'?await texturesFor(figure.character):null,(r,f)=>placeFigure(r,f,false));placeFigure(rig,figure,state.halo);rigs.push(rig);}
-const scene=new T.Scene();for(const rig of rigs)scene.add(rig.actor);
-const animals=(state.animals||[]).map(entry=>{const animal=createAnimal(entry.model);placeAnimal(animal,entry);scene.add(animal.actor);return animal;});   // RGB and depth only: the pose pass is a human skeleton
-const bbox=sceneBounds(rigs,animals),center=bbox.getCenter(new T.Vector3()),size=bbox.getSize(new T.Vector3());
-if(Object.hasOwn(PRESETS,input)){
- const d=Math.max(size.x/(w/h),size.y,size.z)*1.45;
- state.camera.position=center.clone().add(new T.Vector3(d*.72,d*.42,d*.82)).toArray();
- state.camera.target=center.toArray();
- if(input==='reclining'){state.camera.position=[0,1.05,bbox.min.z-2.0];state.camera.target=[0,.48,center.z];}
+
+/** Throw the message unless ok. */
+function ensure(ok, message) {
+  if (!ok) throw new Error(message);
 }
-const cs=state.camera;
-ensure(cs&&vec(cs.position,3)&&vec(cs.target,3)&&['perspective','orthographic'].includes(cs.projection),'Invalid camera');
-ensure(new T.Vector3(...cs.position).distanceTo(new T.Vector3(...cs.target))>.1,'Camera position and target overlap');
-ensure(Number.isFinite(cs.fov)&&cs.fov>=15&&cs.fov<=95&&Number.isFinite(cs.orthoScale)&&cs.orthoScale>0,'Invalid camera scale');
-const camera=cs.projection==='orthographic'?new T.OrthographicCamera(-cs.orthoScale*(w/h)/2,cs.orthoScale*(w/h)/2,cs.orthoScale/2,-cs.orthoScale/2,.01,100):new T.PerspectiveCamera(cs.fov,w/h,.01,100);
-camera.position.set(...cs.position);camera.lookAt(new T.Vector3(...cs.target));camera.updateMatrixWorld(true);
-let image;
-const canvas={width:w,height:h,getContext(){return {createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(img){image=img;}}}};
-const renderer=new SoftwareRenderer(canvas);
-function crc32(data){let c=0xffffffff;for(let byte of data){c^=byte;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
-function chunk(type,data){const header=Buffer.alloc(8);header.writeUInt32BE(data.length);header.write(type,4);const tail=Buffer.alloc(4);tail.writeUInt32BE(crc32(Buffer.concat([header.subarray(4),data])));return Buffer.concat([header,data,tail]);}
-function png(rgba){const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);header[8]=8;header[9]=6;let raw=Buffer.alloc(h*(w*4+1));for(let y=0;y<h;y++)Buffer.from(rgba.buffer,rgba.byteOffset+y*w*4,w*4).copy(raw,y*(w*4+1)+1);
- return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);}
-await mkdir(out,{recursive:true});
-renderer.setClearColor(0x161e29);renderer.render(scene,camera);await writeFile(path.join(out,'aether-rgb.png'),png(image.data));const rgb=image.data.slice();
-// AETHER_FLAT=1: the skin unlit, as baked, in aether-flat.png, and the skin coordinate each pixel shows in aether-uv.bin
-// (float32 u, v per pixel, -1 off the body): a repainted flat render is written back into the skin (texturing/patch-skin.mjs).
-if(process.env.AETHER_FLAT==='1'){renderer.unlit=true;renderer.texels=true;renderer.render(scene,camera);await writeFile(path.join(out,'aether-flat.png'),png(image.data));
- await writeFile(path.join(out,'aether-uv.bin'),Buffer.from(renderer.uv.buffer));renderer.unlit=false;renderer.texels=false;}
-let low=Infinity,high=-Infinity;for(let x of [bbox.min.x,bbox.max.x])for(let y of [bbox.min.y,bbox.max.y])for(let z of [bbox.min.z,bbox.max.z]){const d=-new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse).z;low=Math.min(low,d);high=Math.max(high,d)}
-scene.overrideMaterial={uniforms:{low:{value:Math.max(.01,low-.05)},high:{value:Math.max(low+.1,high+.1)}}};
-renderer.setClearColor(0);renderer.render(scene,camera);await writeFile(path.join(out,'aether-depth.png'),png(image.data));
-// A comic ink line where the depth jumps (the figures' outline and where one part lies over another), on the rgb:
-// aether-ink.png. An outline belongs to the view, so it is drawn here, never baked into a skin.
-const INK_STEP=18,INK_WIDTH=Math.max(1,Math.round(h/700));{const dep=image.data,ink=rgb.slice(),at=(x,y)=>dep[(y*w+x)*4];
- const paint=(x,y,r)=>{for(let j=y-r+1;j<=y+r;j++)for(let i=x-r+1;i<=x+r;i++)if(i>=0&&j>=0&&i<w&&j<h)ink.set([12,10,10,255],(j*w+i)*4);};
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const d=at(x,y),right=at(x+1,y),down=at(x,y+1);
-  if(!d!==!right||!d!==!down)paint(x,y,INK_WIDTH);   // the outline against the background: bold
-  else if(d&&(Math.abs(d-right)>INK_STEP||Math.abs(d-down)>INK_STEP))paint(x,y,1);}   // one part over another: thin
- await writeFile(path.join(out,'aether-ink.png'),png(ink));}
-// The scene's background picture (a path from the scene file's folder) behind the figures: aether-scene.png, and the
-// figures' outline from the depth pass (nothing drawn stays black): aether-mask.png.
-const mask=new Uint8ClampedArray(w*h*4);for(let i=0;i<w*h;i++){const on=image.data[i*4]+image.data[i*4+1]+image.data[i*4+2]>0?255:0;mask.set([on,on,on,255],i*4);}
-await writeFile(path.join(out,'aether-mask.png'),png(mask));
-if(state.background&&!Object.hasOwn(PRESETS,input)){const bg=await readPng(path.resolve(path.dirname(input),state.background.file)),both=rgb.slice();
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(mask[i])continue;const j=(Math.min(bg.height-1,Math.floor(y*bg.height/h))*bg.width+Math.min(bg.width-1,Math.floor(x*bg.width/w)))*4;both.set([bg.data[j],bg.data[j+1],bg.data[j+2],255],i);}
- await writeFile(path.join(out,'aether-scene.png'),png(both));}
-const data=new Uint8ClampedArray(w*h*4);for(let i=3;i<data.length;i+=4)data[i]=255;
-function dot(x,y,r,hex){const val=parseInt(hex,16);for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(h-1,Math.ceil(y+r));j++)for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(w-1,Math.ceil(x+r));i++){if((i-x)**2+(j-y)**2>r*r)continue;const at=(j*w+i)*4;data[at]=val>>16;data[at+1]=(val>>8)&255;data[at+2]=val&255;}}
-const radius=Math.max(1.5,Math.min(w,h)*.0045);
-for(const rig of rigs){const pts=posePoints(rig).map(p=>{const q=p.project(camera);return [(q.x+1)*w/2,(1-q.y)*h/2,q.z]});
-POSE_EDGES.forEach(([a,b],i)=>{const [x,y,z]=pts[a],[xx,yy,zz]=pts[b];if(Math.abs(z)>1||Math.abs(zz)>1)return;const steps=Math.min(10000,Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y))));for(let j=0;j<=steps;j++){const t=j/steps;dot(x+(xx-x)*t,y+(yy-y)*t,radius,colors[i]);}});
-pts.forEach(([x,y,z],i)=>{if(Math.abs(z)<=1)dot(x,y,Math.max(2,Math.min(w,h)*.006),colors[i]);});}
-await writeFile(path.join(out,'aether-pose.png'),png(data));
-// Each figure's OpenPose points in pixels (null when off the picture), for tools that crop around a head or a hand.
-await writeFile(path.join(out,'keypoints.json'),JSON.stringify(rigs.map(rig=>posePoints(rig).map(p=>{const q=p.clone().project(camera);return Math.abs(q.z)<=1?[Math.round((q.x+1)*w/2),Math.round((1-q.y)*h/2)]:null}))));
-await writeFile(path.join(out,'scene.yaml'),dump(state));
-console.log(JSON.stringify({output:path.resolve(out),resolution:[w,h],passes:['rgb','depth','ink','pose'],renderer:'cpu'},null,2));
+
+const isVector = (value, length) => Array.isArray(value) && value.length === length && value.every(Number.isFinite);
+
+/** A preset's camera: framed on the figure's box from the front right and above (the Reclining preset from its head). */
+function presetCamera(state, preset, bounds) {
+  const [w, h] = state.resolution, center = bounds.getCenter(new T.Vector3()), size = bounds.getSize(new T.Vector3());
+  const distance = Math.max(size.x / (w / h), size.y, size.z) * 1.45;
+  state.camera.position = center.clone().add(new T.Vector3(distance * .72, distance * .42, distance * .82)).toArray();
+  state.camera.target = center.toArray();
+  if (preset === 'reclining') {
+    state.camera.position = [0, 1.05, bounds.min.z - 2.0];
+    state.camera.target = [0, .48, center.z];
+  }
+}
+
+/** Check a scene's camera entry before it is used. */
+function checkCamera(entry) {
+  ensure(entry && isVector(entry.position, 3) && isVector(entry.target, 3) && ['perspective', 'orthographic'].includes(entry.projection), 'Invalid camera');
+  ensure(new T.Vector3(...entry.position).distanceTo(new T.Vector3(...entry.target)) > .1, 'Camera position and target overlap');
+  ensure(Number.isFinite(entry.fov) && entry.fov >= 15 && entry.fov <= 95 && Number.isFinite(entry.orthoScale) && entry.orthoScale > 0, 'Invalid camera scale');
+}
+
+/** Render one scene or preset into the output folder. */
+async function render(input, out) {
+  const preset = Object.hasOwn(PRESETS, input);
+  const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
+  const [w, h] = state.resolution;
+  const {scene, rigs, bounds} = await buildScene(state, {texturesFor});
+  if (preset) presetCamera(state, input, bounds);
+  checkCamera(state.camera);
+  const camera = sceneCamera(state.camera, w, h), view = softwareView(w, h), write = (name, pixels) => writeFile(path.join(out, name), pngBytes(pixels, w, h));
+  await mkdir(out, {recursive: true});
+  const colour = colourPass(view, scene, camera);
+  await write('aether-rgb.png', colour);
+  if (process.env.AETHER_FLAT === '1') {
+    const flat = flatPass(view, scene, camera);
+    await write('aether-flat.png', flat.rgba);
+    await writeFile(path.join(out, 'aether-uv.bin'), Buffer.from(flat.uv.buffer));
+  }
+  const depth = depthPass(view, scene, camera, bounds);
+  await write('aether-depth.png', depth);
+  await write('aether-ink.png', inkPass(colour, depth, w, h));
+  const mask = maskPass(depth, w, h);
+  await write('aether-mask.png', mask);
+  if (state.background && !preset) await write('aether-scene.png', backgroundPass(colour, mask, await readPng(path.resolve(path.dirname(input), state.background.file)), w, h));
+  await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
+  await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
+  await writeFile(path.join(out, 'scene.yaml'), dump(state));
+  console.log(JSON.stringify({output: path.resolve(out), resolution: [w, h], passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu'}, null, 2));
+}
+
+const args = process.argv.slice(2);
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]');
+else {
+  await loadPosesFromDisk();
+  await loadModelsFromDisk();
+  await render(args[0], args[1] || 'output');
+}

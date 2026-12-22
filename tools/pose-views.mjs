@@ -5,25 +5,15 @@
 import * as T from '../dist/vendor/three.module.js';
 import {PRESETS} from '../dist/rig.js';
 import {characterBounds, createCharacterRig} from '../dist/characters.js';
-import {newScene, placeFigure} from '../dist/scene.js';
-import {setLook} from '../dist/texture.js';
+import {newScene} from '../dist/scene.js';
+import {dressFigure} from '../dist/build-scene.js';
 import {SoftwareRenderer} from '../dist/software.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
+import {pngBytes} from '../node/png-write.mjs';
 import {mkdir, writeFile} from 'node:fs/promises';
-import {deflateSync} from 'node:zlib';
 import path from 'node:path';
 
 const SIZE = [640, 640];
-
-/** Encode RGBA pixels as a PNG file's bytes. */
-function encodePng(rgba, w, h) {
-  const crc = bytes => { let c = 0xffffffff; for (const byte of bytes) { c ^= byte; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0); } return (c ^ 0xffffffff) >>> 0; };
-  const chunk = (type, body) => { const head = Buffer.alloc(8); head.writeUInt32BE(body.length); head.write(type, 4); const tail = Buffer.alloc(4); tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), body]))); return Buffer.concat([head, body, tail]); };
-  const header = Buffer.alloc(13); header.writeUInt32BE(w); header.writeUInt32BE(h, 4); header[8] = 8; header[9] = 6;
-  const raw = Buffer.alloc(h * (w * 4 + 1));
-  for (let y = 0; y < h; y++) Buffer.from(rgba.buffer, rgba.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-}
 
 /** The three cameras around the figure's box: front and side orthographic, three-quarter in perspective. */
 function viewCameras(box) {
@@ -55,8 +45,7 @@ function drawFloorLine(pixels, camera, w, h) {
 export async function renderPoseViews(poseKey, out, character, look) {
   const figure = newScene(poseKey, character).figures[0];
   const rig = createCharacterRig(figure.character);
-  if (look) setLook(rig, look, null, (r, f) => placeFigure(r, f, false));
-  placeFigure(rig, figure, false);
+  dressFigure(rig, figure, {look: look ?? null});   // no look given: as built
   rig.actor.updateMatrixWorld(true);
   const box = characterBounds(rig);
   const scene = new T.Scene();
@@ -75,7 +64,7 @@ export async function renderPoseViews(poseKey, out, character, look) {
     renderer.render(scene, camera);
     if (view !== 'quarter') drawFloorLine(image.data, camera, w, h);
     const file = path.join(out, `${poseKey}-${view}.png`);
-    await writeFile(file, encodePng(image.data, w, h));
+    await writeFile(file, pngBytes(image.data, w, h));
     written.push(file);
   }
   return written;

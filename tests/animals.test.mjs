@@ -90,3 +90,17 @@ assert.equal(animalWords({animals: [{model: 'fox', clip: 'Gallop'}, {model: 'fox
 assert.ok(firstStepPrompt(scene, 'In a forest.', {character: false, pose: false}).endsWith('In a forest. A fox kicking.'));
 assert.ok(sceneBounds([], [fox]).max.x === moved.max.x, 'the scene box holds the animals');
 console.log('Scene files carry animals, checked, and prompts name them PASS');
+
+// one scene builder for every headless tool: a built scene holds its animals, so the shadow pass casts them too
+const {buildScene, sceneCamera} = await import('../dist/build-scene.js');
+const {shadowMask} = await import('../tools/shadow-pass.mjs');
+const withFox = {...newScene('standing', 'angel'), animals: [{model: 'fox', clip: 'Kick', time: 0, position: [1.5, 0, 0], turn: 0, size: 1}]};
+const built = await buildScene(withFox);
+assert.equal(built.animals.length, 1);
+assert.ok(built.scene.children.includes(built.animals[0].actor), 'the animal is in the scene');
+assert.ok(built.bounds.max.x >= animalBounds(built.animals[0]).max.x, 'the box holds the animal');
+const above = sceneCamera({position: [1.5, 6, 0.01], target: [1.5, 0, 0], fov: 30, orthoScale: 2, projection: 'perspective'}, 64, 64);
+// the test animal is an upright sheet, so its light comes at a slant to cast an area
+const shadow = shadowMask(built.animals.map(animal => animal.actor), above, new T.Vector3(0, -1, 1).normalize(), 64, 64);
+assert.ok(shadow.some(Boolean), 'the animal casts a shadow on the floor');
+console.log('One scene builder gives every tool the animals, shadows included PASS');
