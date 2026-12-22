@@ -20,6 +20,9 @@ export async function loadModels(read) {
   }
 }
 
+/** Whether a character's body model has been loaded. */
+export const hasModel = id => Boolean(MODELS[id]);
+
 /** Whether a character can be built: it needs no model, its model is loaded, or it has a body of its own without one. */
 export const characterReady = id => !CHARACTERS[id].model || CHARACTERS[id].modelOptional || Boolean(MODELS[id]);
 

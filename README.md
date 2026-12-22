@@ -297,6 +297,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   │   ├── animal-panel.js a chosen animal's place, turn, size, move and moment
 │   │   ├── motion-panel.js a figure's motion file, move and moment
 │   │   ├── panels.js       the scene list (people and animals), joint list, inspector, presets
+│   │   ├── cards.js        collapsible cards (Render & export and Draw start folded)
 │   │   ├── files.js        scene YAML, pose import, exports, overlay and background
 │   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points

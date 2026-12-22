@@ -33,6 +33,7 @@ export const editor = {
   pictures: {overlay: null, background: null},   // the loaded overlay and background picture files
   backdrop: null,          // the background picture as a texture behind the figures
   textures: {},            // each character's textured look once loaded (null while loading)
+  textureErrors: {},       // why a character's drawn views could not load (shown under the look menu)
 };
 
 /** The figure being edited. */

@@ -4,6 +4,7 @@ import {characterTextures} from '../texture.js';
 import {dressFigure} from '../build-scene.js';
 import {createAnimal, disposeAnimal, placeAnimal} from '../animals.js';
 import {editor, status} from './context.js';
+import {readLocalFirst} from './local-files.js';
 import {scene} from './view.js';
 
 let texturesLoaded = () => {};
@@ -50,13 +51,14 @@ export function applyAll() {
   syncAnimals();
   editor.state.figures.forEach((figure, i) => {
     const look = lookOf(figure);
-    dressFigure(editor.rigs[i], figure, {look, textures: look === 'textured' ? texturesOf(figure.character) : null, halo: editor.state.halo});
+    dressFigure(editor.rigs[i], figure, {look, textures: look === 'textured' && !editor.rigs[i].bakedMaterial ? texturesOf(figure.character) : null,   // a baked skin needs no drawn views
+      halo: editor.state.halo});
   });
 }
 
 /** Read a picture file next to index.html as RGBA pixels. */
 async function readPicture(id, file) {
-  const answer = await fetch(file);
+  const answer = await readLocalFirst(file);
   if (!answer.ok) throw Error(`${CHARACTERS[id].name}'s ${file} is missing: put it beside index.html`);
   const bitmap = await createImageBitmap(await answer.blob());
   const canvas = document.createElement('canvas');
@@ -86,8 +88,20 @@ function texturesOf(id) {
       texturesLoaded();
       status(CHARACTERS[id].name + ': textured');
     }, error => {
+      editor.textureErrors[id] = error.message;
       texturesLoaded(error);
       status(error.message, true);
     });
   return null;
+}
+
+/** Forget drawn views that failed to load or are still loading, so the next draw tries again (after files are picked). */
+export function forgetMissingViews() {
+  for (const [id, textures] of Object.entries(editor.textures)) if (!textures) delete editor.textures[id];
+  editor.textureErrors = {};
+}
+
+/** Throw every figure's rig away, so the next draw builds each again (a body file arrived for its character). */
+export function rebuildFigures() {
+  for (const rig of editor.rigs.splice(0)) disposeCharacterRig(rig);
 }
