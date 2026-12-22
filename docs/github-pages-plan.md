@@ -37,7 +37,7 @@ only serves those files and forwards `/comfy/` to ComfyUI. On a Page there is no
    to start ComfyUI with `--enable-cors-header https://sheikkinen.github.io`. Chrome asks the visitor once before a
    public page may reach a program on their own machine (local network access); say so in the card's note. When
    ComfyUI cannot be reached, the card says why and the rest of the studio is unaffected.
-3. **Animals and moves on the Page (done, in the workflow).** A workflow step runs `node tools/fetch-animals.mjs` and
+3. **Animals and moves on the Page (done, in the workflow).** Poly Pizza answers 403 to GitHub's runners, so the animals come from the `animals-cc0` release of this repository (the same CC0 files, uploaded once, 2026-12-22); the moves still come from OpenGameArt. A workflow step runs `node tools/fetch-animals.mjs` and
    `node tools/fetch-motions.mjs` before upload, so the CC0 models ship with the Page but stay out of git. Skip if the
    download sources are unreliable; the menus then say "(model missing)".
 4. **Publish workflow (done: `.github/workflows/pages.yml`).** `.github/workflows/pages.yml`: on push to main, run `npm test`, then (step 3), then

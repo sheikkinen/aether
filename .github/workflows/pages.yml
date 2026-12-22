@@ -27,9 +27,13 @@ jobs:
           node-version: 22
       - name: Tests
         run: npm test
-      - name: Animals (CC0, Quaternius via Poly Pizza)
-        run: node tools/fetch-animals.mjs
-        continue-on-error: true
+      - name: Animals (CC0, Quaternius; from the animals-cc0 release, as Poly Pizza refuses GitHub's runners)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/models/animals
+          gh release download animals-cc0 --dir dist/models/animals --pattern '*.glb' --pattern LICENSE.txt
+          ls dist/models/animals | grep -c '\.glb$' | grep -qx 12
       - name: Moves (CC0, Quaternius via OpenGameArt)
         run: node tools/fetch-motions.mjs
         continue-on-error: true
