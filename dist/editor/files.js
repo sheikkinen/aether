@@ -10,6 +10,7 @@ import {zipStore} from '../zip.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
 import {applyAll} from './figures.js';
+import {closeupControls} from './closeups.js';
 import {inspector, jointButtons, markCustom, refresh} from './panels.js';
 
 const overlayImage = $('overlay');
@@ -99,6 +100,7 @@ export function applyYaml(text) {
   if (editor.backdrop) editor.backdrop.dispose();
   editor.backdrop = null;
   pictureControls();
+  closeupControls();
   keepSelectionOnFigure();
   applyAll();
   jointButtons();

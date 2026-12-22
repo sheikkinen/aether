@@ -56,6 +56,7 @@ export class SoftwareRenderer {
     const w = this.canvas.width, h = this.canvas.height, image = this.ctx.createImageData(w, h);
     const frame = {w, h, camera, pixels: image.data, zbuf: new Float32Array(w * h), depth: scene.overrideMaterial?.uniforms};
     frame.zbuf.fill(Infinity);
+    this.zbuf = frame.zbuf;   // kept after the render: each pixel's clip depth (Infinity where nothing), for node/closeups.mjs
     const background = this.clear, {pixels} = frame;
     for (let i = 0; i < pixels.length; i += 4) {
       pixels[i] = (background >> 16) & 255;

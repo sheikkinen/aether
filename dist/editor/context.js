@@ -1,7 +1,7 @@
 // The editor's shared state: the scene being edited and what the user has selected. Every editor module reads and
 // writes it here; nothing else keeps editor state. Layers, each importing only those before it:
-// context -> view (3D viewport) -> figures (rigs and looks) -> panels (side panels) -> files (import, export,
-// pictures) -> app.js (start-up and wiring).
+// context -> view (3D viewport) -> figures (rigs and looks) -> panels (side panels) -> closeups (kept views) -> files
+// (import, export, pictures) -> app.js (start-up and wiring).
 import * as T from '../vendor/three.module.js';
 import {activeFigure} from '../scene.js';
 import {wearsArms, wearsWings} from '../props.js';
