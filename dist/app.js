@@ -3,19 +3,25 @@
 import {closeupControls, saveViewAsCloseup} from './editor/closeups.js';
 import {loadPoses, PRESETS} from './rig.js';
 import {load} from './vendor/js-yaml.mjs';
-import {CHARACTERS, characterReady, loadModels} from './characters.js';
+import {CHARACTERS, characterReady, hasModel, loadModels} from './characters.js';
+import {loadAnimals} from './animals.js';
+import {loadSceneProps} from './scene-props.js';
+import {loadMotionLibrary} from './motion-library.js';
 import {newScene} from './scene.js';
 import {setupDrawPanel} from './draw-panel.js';
 import {$, editor, F, status} from './editor/context.js';
+import {setupCards} from './editor/cards.js';
+import {forgetMissingViews, rebuildFigures} from './editor/figures.js';
+import {keepPicked, readLocalFirst} from './editor/local-files.js';
 import {cameraFromState, draw, followViewportSize, software, syncCamera, updateProjection, viewPreset} from './editor/view.js';
 import {applyAll} from './editor/figures.js';
-import {addFigure, inspector, jointButtons, markCustom, refresh, removeFigure, setCharacter, setPreset} from './editor/panels.js';
-import {applyYaml, downloadBlob, exportAll, exportImage, importFile, passBlob, pickPicture, pictureControls, sceneText,
-  setPicture} from './editor/files.js';
+import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, removeFromScene, setCharacter, setPreset} from './editor/panels.js';
+import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
+  sceneText, setPicture} from './editor/files.js';
 
 /** Fetch a file beside index.html as text, an ArrayBuffer or RGBA pixels (kind 'text', 'binary' or 'image'); null if missing. */
 async function fetchModelFile(file, kind) {
-  const answer = await fetch(file);
+  const answer = await readLocalFirst(file);
   if (!answer.ok) return null;
   if (kind === 'binary') return answer.arrayBuffer();
   if (kind === 'text') return answer.text();
@@ -25,20 +31,54 @@ async function fetchModelFile(file, kind) {
   return context.getImageData(0, 0, bitmap.width, bitmap.height);
 }
 
+setupCards();
 await loadPoses(async name => {
   const answer = await fetch('poses/' + name);
   if (!answer.ok) throw Error('Missing poses/' + name);
   return answer.text();
 }, load);
 await loadModels(fetchModelFile);
+await loadAnimals(fetchModelFile);
+await loadSceneProps(fetchModelFile);
+Object.assign(editor.motions, await loadMotionLibrary(fetchModelFile));
 editor.state = newScene();
 
 $('preset').replaceChildren(...Object.entries(PRESETS).map(([key, pose]) => new Option(pose.label || pose.name, key)), new Option('Custom', 'custom'));
-for (const [id, character] of Object.entries(CHARACTERS)) {
-  const option = new Option(character.name + (characterReady(id) ? '' : ' (model missing)'), id);
-  option.disabled = !characterReady(id);
-  $('character').add(option);
+/** The character menu: a character whose body file is missing shows so and cannot be chosen. */
+function fillCharacterMenu() {
+  $('character').replaceChildren(...Object.entries(CHARACTERS).map(([id, character]) => {
+    const option = new Option(character.name + (characterReady(id) ? '' : ' (model missing)'), id);
+    option.disabled = !characterReady(id);
+    return option;
+  }));
+  $('character').value = F().character;
 }
+fillCharacterMenu();
+
+/** Take character files from the user's disk (a whole folder when `folder`), load what they complete, and redraw. */
+function openCharacterFiles(folder) {
+  const input = Object.assign(document.createElement('input'), {type: 'file', multiple: true});
+  if (folder) input.webkitdirectory = true;
+  input.onchange = () => takeCharacterFiles(input.files).catch(error => status('Character files: ' + error.message, true));
+  input.click();
+}
+
+/** Keep the picked files, load the bodies they complete, and redraw. */
+async function takeCharacterFiles(files) {
+  const before = Object.keys(CHARACTERS).filter(hasModel);
+  const taken = keepPicked(files);
+  await loadModels(fetchModelFile);
+  forgetMissingViews();
+  rebuildFigures();
+  fillCharacterMenu();
+  refresh();
+  const loaded = Object.keys(CHARACTERS).filter(id => hasModel(id) && !before.includes(id)).map(id => CHARACTERS[id].name);
+  status(`Took ${taken} file${taken === 1 ? '' : 's'} from disk` + (loaded.length ? '; body loaded: ' + loaded.join(', ') : '') + '. They stay in this tab only.');
+}
+$('characterFiles').onclick = () => openCharacterFiles(false);
+$('characterFolder').onclick = () => openCharacterFiles(true);
+
+fillAddMenu();
 
 // figure and pose
 $('preset').onchange = event => setPreset(event.target.value);
@@ -49,8 +89,8 @@ $('look').onchange = event => {
   refresh();
   status('Look: ' + event.target.value);
 };
-$('figureAdd').onclick = addFigure;
-$('figureRemove').onclick = removeFigure;
+$('sceneAdd').onclick = addToScene;
+$('sceneRemove').onclick = removeFromScene;
 $('resetJoint').onclick = () => {
   F().joints[editor.selected] = [0, 0, 0];
   markCustom();
@@ -59,6 +99,7 @@ $('resetJoint').onclick = () => {
 };
 $('reset').onclick = () => {
   editor.state = newScene('standing', F().character);
+  editor.picked = 'figure';
   applyAll();
   jointButtons();
   cameraFromState();
@@ -101,15 +142,15 @@ $('projection').onchange = event => {
 // files
 document.querySelectorAll('[data-export]').forEach(button => button.onclick = () => exportImage(button.dataset.export));
 $('allExport').onclick = exportAll;
-$('saveView').onclick = () => exportImage(editor.mode);
+$('saveView').onclick = () => exportView(editor.mode);
 $('yamlBtn').onclick = () => {
   downloadBlob(new Blob([sceneText()], {type: 'text/yaml'}), 'scene.yaml');
   status('Scene YAML exported');
 };
 $('importBtn').onclick = () => $('fileInput').click();
 $('fileInput').onchange = async event => {
-  const file = event.target.files[0];
-  if (file) await importFile(file);
+  const files = [...event.target.files];
+  if (files.length) await importFiles(files);
   event.target.value = '';
 };
 $('editYaml').onclick = () => {

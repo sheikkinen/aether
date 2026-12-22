@@ -1,0 +1,115 @@
+// Props in a scene (docs/props-plan.md, 2026-12-22): fixed meshes placed, turned and sized, with no moves. A scene lists
+// them under its top-level `props:`, each with its model, a place, a turn about the vertical and a size against its
+// own (file units are metres). A figure's own `props:` (things it carries, props.js) is another list. They show in the
+// RGB and depth passes; the pose pass (a human skeleton) leaves them out. Each wears its own base-colour picture when
+// the page can decode it (a node script builds it in its base colour). The files are CC0 and not part of the
+// repository: the Pages workflow fetches them from the props-cc0 release into dist/models/props/. A prop whose file is
+// missing cannot be chosen.
+import * as T from './vendor/three.module.js';
+import {readGltf} from './import/gltf.js';
+import {addSceneRoots, buildMeshes, buildNodes} from './import/gltf-three.js';
+
+export const MAX_SCENE_PROPS = 8;
+
+/** Each prop: id, menu name, file beside index.html, and the words a drawing prompt uses for it. */
+export const SCENE_PROP_LIST = [
+  ['triceratops', 'Triceratops skeleton (fallen)', 'a fallen triceratops skeleton lying on its side'],
+].map(([id, name, prompt]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt}));
+export const SCENE_PROPS = Object.freeze(Object.fromEntries(SCENE_PROP_LIST.map(prop => [prop.id, prop])));
+
+const LOADED = {};   // each loaded prop: its read glTF file and its decoded base-colour picture (null without one)
+
+/** A picture stored in a read glTF file decoded for the page, or null where the page cannot decode pictures. */
+async function decodeInBrowser(bytes, mimeType) {
+  if (typeof createImageBitmap !== 'function') return null;
+  return createImageBitmap(new Blob([bytes], {type: mimeType}), {imageOrientation: 'none', colorSpaceConversion: 'none'});
+}
+
+/** The bytes and kind of the picture a material's base colour uses, or null when it has none. */
+function baseColourImage(file, gltfMaterial) {
+  const {json, buffers} = file, at = gltfMaterial?.pbrMetallicRoughness?.baseColorTexture?.index;
+  const image = json.images?.[json.textures?.[at]?.source];
+  if (!image || image.bufferView === undefined) return null;
+  const view = json.bufferViews[image.bufferView], bytes = buffers[view.buffer];
+  return {bytes: bytes.subarray(view.byteOffset || 0, (view.byteOffset || 0) + view.byteLength), mimeType: image.mimeType};
+}
+
+/** A three.js texture over a decoded picture, laid out as glTF lays its pictures (no flip, repeating). */
+function pictureTexture(picture) {
+  const texture = new T.Texture(picture);
+  Object.assign(texture, {flipY: false, colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping});
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Give a prop its read glTF file; decode(bytes, mimeType) turns its first material's base-colour picture into a picture. */
+export async function setScenePropFile(id, file, decode = decodeInBrowser) {
+  const image = baseColourImage(file, file.json.materials?.[0]);
+  const picture = image ? await decode(image.bytes, image.mimeType) : null;
+  LOADED[id] = {file, texture: picture ? pictureTexture(picture) : null};
+}
+
+/** Load every prop file by read(path, 'binary'), which gives an ArrayBuffer or null when the file is missing. */
+export async function loadSceneProps(read) {
+  for (const {id, file} of SCENE_PROP_LIST) {
+    if (LOADED[id]) continue;
+    const bytes = await read(file, 'binary');
+    if (bytes) await setScenePropFile(id, await readGltf(new Uint8Array(bytes)));
+  }
+}
+
+/** Whether a prop's file is loaded. */
+export const scenePropReady = id => Boolean(LOADED[id]);
+
+/** Whether a loaded prop wears its picture (false in a node script, or for a file without one). */
+export const scenePropTextured = id => Boolean(LOADED[id]?.texture);
+
+/** A material for a glTF material: its base colour, times its picture when the prop has one. */
+function propMaterial(gltfMaterial, texture) {
+  const pbr = gltfMaterial?.pbrMetallicRoughness ?? {}, [r, g, b] = pbr.baseColorFactor ?? [1, 1, 1, 1];
+  const map = pbr.baseColorTexture !== undefined ? texture : null;
+  return new T.MeshStandardMaterial({color: new T.Color().setRGB(r, g, b), map, roughness: 0.85, metalness: 0});
+}
+
+/** A prop built from its loaded file, standing centred on the floor at the origin at its own size. */
+export function createSceneProp(id) {
+  const loaded = LOADED[id];
+  if (!loaded) throw Error(`${SCENE_PROPS[id]?.name ?? id}'s model ${SCENE_PROPS[id]?.file ?? ''} is missing`);
+  const {file, texture} = loaded, actor = new T.Group(), body = new T.Group(), nodes = buildNodes(file.json);
+  actor.add(body);
+  addSceneRoots(file, nodes, body);
+  const meshes = buildMeshes(file, nodes, at => propMaterial(file.json.materials?.[at], texture));
+  const box = new T.Box3().setFromObject(body, true), centre = box.getCenter(new T.Vector3());
+  body.position.set(-centre.x, -box.min.y, -centre.z);
+  actor.updateMatrixWorld(true);
+  return {id, actor, meshes};
+}
+
+/** Place a prop from its scene entry ({model, position, turn, size}). */
+export function placeSceneProp(prop, entry) {
+  prop.actor.position.fromArray(entry.position);
+  prop.actor.rotation.set(0, T.MathUtils.degToRad(entry.turn), 0);
+  prop.actor.scale.setScalar(entry.size);
+  prop.actor.updateMatrixWorld(true);
+}
+
+/** The box around a placed prop, in the world (its meshes' own boxes carried along: a little loose when turned). */
+export function scenePropBounds(prop) {
+  prop.actor.updateMatrixWorld(true);
+  return new T.Box3().setFromObject(prop.actor);
+}
+
+/** Throw a plain message when a scene's prop cannot be built: its file is missing. */
+export function checkSceneProp(entry) {
+  const prop = SCENE_PROPS[entry.model];
+  if (!scenePropReady(entry.model)) throw Error(`${prop.name}'s model ${prop.file} is missing`);
+}
+
+/** Free a prop's geometry and materials (its picture stays, shared by every copy). */
+export function disposeSceneProp(prop) {
+  prop.actor.removeFromParent();
+  for (const mesh of prop.meshes) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+}

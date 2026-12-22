@@ -163,3 +163,23 @@ Finger poses are not read: Aether's hands have no fingers.
   comes in turned (273° in the test) though its shape is the same. Use `--keep-heading` when the file's turn matters,
   or turn the root in the editor.
 - *Wings.* Skeleton files have no wings. The editor keeps the selected figure's wings; the command writes them folded.
+
+## 5. Motions and the move library (2026-12-22)
+
+An imported file is no longer used once and forgotten: it stays as the figure's *motion*, and every move in it (a glTF's
+animations; a BVH has one) joins the figure panel's move menu, with a *Moment* slider that reads the pose again
+through the same importer. The scene records `motion: {file, clip, time}` beside the joints; the joints stay what a
+render uses. `dist/import/motion.js` holds it: `readMotion` lists a file's moves (leaving out Blender's doubled
+"Armature|Move" copies and the "Move_RM" root-motion copy of a move that also comes in place) and `poseFigureAt`
+poses a figure at its moment, wings and second arms kept.
+
+**The library.** `node tools/fetch-motions.mjs` fetches Quaternius's Universal Animation Library 1 and 2, Standard (CC0,
+from OpenGameArt's zips; only the GLB in each is kept) into `dist/motions/`: 86 moves on Conan or any figure. Library
+1 uses a lighter Rigify rig (`DEF-hips`, `DEF-neck`, `DEF-head`), whose names joined the Rigify map; library 2 uses
+Unreal names, which the map already had. All 86 read at their start and middle.
+
+**Tested** (`tests/figure-motion.test.mjs`, no downloads): a two-frame BVH and a glTF written from Aether's own poses
+pose a figure at the nearest frame or time exactly as the importer reads it, with wings kept; scene files carry the
+motion; the move names in words, the root-motion copies and the zip reader. By hand: Conan given walk, sword attack,
+kneeling and sitting from the library, each judged a believable pose of its move by a separate checker.
+

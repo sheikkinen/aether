@@ -1,43 +1,20 @@
-// The side panels: joint list and inspector, figure list, character, pose preset and look.
+// The side panels: the scene list (people, animals and props), joint list and inspector, character, pose preset and look.
 import {isSecondArm, JOINTS, PRESETS} from '../rig.js';
-import {CHARACTERS} from '../characters.js';
+import {CHARACTERS, characterReady} from '../characters.js';
+import {ANIMAL_LIST, ANIMALS, animalReady, MAX_ANIMALS} from '../animals.js';
 import {wearsArms, wearsWings} from '../props.js';
-import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH} from '../scene.js';
+import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH, sceneBounds} from '../scene.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
-import {bounds, draw, updateProjection, viewPreset} from './view.js';
+import {draw, updateProjection, viewPreset} from './view.js';
 import {applyAll, lookOf, whenTexturesLoad} from './figures.js';
+import {range} from './range.js';
+import {motionPanel} from './motion-panel.js';
+import {addAnimal, animalControls, animalLabel, removeAnimal, sceneAnimals} from './animal-panel.js';
+import {addSceneProp, propControls, propLabel, removeSceneProp, sceneProps} from './prop-panel.js';
+import {MAX_SCENE_PROPS, SCENE_PROP_LIST, scenePropReady} from '../scene-props.js';
+import {moveLabel} from '../motion-library.js';
 
 whenTexturesLoad(error => error ? lookNote() : refresh());
-
-/** A labelled slider with a number box, kept between min and max; change(value) runs on every change. */
-export function range(parent, label, min, max, step, value, change) {
-  const row = document.createElement('label');
-  row.className = 'range-row';
-  const title = document.createElement('span');
-  title.textContent = label;
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  const number = document.createElement('input');
-  number.type = 'number';
-  for (const input of [slider, number]) {
-    input.min = min;
-    input.max = max;
-    input.step = step;
-    input.value = value;
-    input.setAttribute('aria-label', label);
-  }
-  const set = given => {
-    if (!Number.isFinite(given)) return;
-    const kept = Math.min(max, Math.max(min, given));
-    slider.value = kept;
-    number.value = kept;
-    change(kept);
-  };
-  slider.addEventListener('input', () => set(Number(slider.value)));
-  number.addEventListener('change', () => set(Number(number.value)));
-  row.append(title, slider, number);
-  parent.append(row);
-}
 
 /** Mark the active figure's pose as no longer a preset. */
 export function markCustom() {
@@ -63,8 +40,11 @@ function lookNote() {
   for (const option of $('look').options) {
     option.disabled = option.value !== 'mannequin' && (!entry.build || (option.value === 'textured' && !entry.texture && !entry.skin));
   }
+  const failed = editor.textureErrors[figure.character];
   $('lookNote').textContent = figure.look === 'textured'
-    ? (textures ? 'Wearing the drawn views (' + textures.views.map(view => view.name).join(', ') + ')' : 'Loading the drawn views… (bare until they arrive)')
+    ? editor.rigs[editor.state.active]?.bakedMaterial ? 'Wearing its baked skin'
+    : (textures ? 'Wearing the drawn views (' + textures.views.map(view => view.name).join(', ') + ')'
+      : failed ? failed + '. Shown bare.' : 'Loading the drawn views… (bare until they arrive)')
     : figure.look === 'bare' ? 'Clothing hidden, flat skin' : '';
 }
 
@@ -121,7 +101,7 @@ export function inspector() {
     markCustom();
     refresh();
   }));
-  figurePanel();
+  scenePanel();
   const lens = $('cameraControls');
   lens.replaceChildren();
   range(lens, 'FOV °', 15, 95, 1, state.camera.fov, value => {
@@ -136,19 +116,67 @@ export function inspector() {
   });
 }
 
-/** The figure list (click one to edit it) and the active figure's X, Y, Z. */
-function figurePanel() {
-  const state = editor.state;
-  $('figureList').replaceChildren(...state.figures.map((figure, i) => {
-    const button = document.createElement('button');
-    button.className = 'joint' + (i === state.active ? ' active' : '');
-    button.textContent = (i + 1) + ' · ' + CHARACTERS[figure.character].name + ' · ' + figure.name;
-    button.onclick = () => selectFigure(i);
-    return button;
-  }));
-  $('figureAdd').disabled = state.figures.length >= MAX_FIGURES;
-  $('figureRemove').disabled = state.figures.length < 2;
-  const position = $('figurePosition');
+/** The animal or prop chosen in the scene list, or null when a figure is; a chosen kind with no rows falls back to the figure. */
+function chosenThing() {
+  const list = {animal: sceneAnimals(), prop: sceneProps()}[editor.picked];
+  const entry = list?.[editor.picked === 'animal' ? editor.animal : editor.prop] ?? null;
+  if (!entry) editor.picked = 'figure';
+  return entry;
+}
+
+/** A row of the scene list: a button for one figure, animal or prop. */
+function sceneRow(text, chosen, pick, kind) {
+  const button = document.createElement('button');
+  button.className = 'joint ' + kind + (chosen ? ' active' : '');
+  button.textContent = text;
+  button.onclick = pick;
+  return button;
+}
+
+/** The scene list: every figure, then every animal, then every prop; the chosen one's place and move blocks, and what
+ * only a figure has shown or hidden (brief 948, addendum 13; props: docs/props-plan.md). */
+function scenePanel() {
+  const state = editor.state, thing = chosenThing();
+  $('sceneList').replaceChildren(
+    ...state.figures.map((figure, i) => sceneRow(figureLabel(figure, i), !thing && i === state.active, () => selectFigure(i), 'figure')),
+    ...sceneAnimals().map((entry, i) => sceneRow(animalLabel(entry), thing === entry, () => selectAnimal(i), 'animal')),
+    ...sceneProps().map((entry, i) => sceneRow(propLabel(entry), thing === entry, () => selectSceneProp(i), 'prop')));
+  addButtons();
+  $('figureOnly').hidden = $('jointInspector').hidden = Boolean(thing);
+  if (editor.picked === 'animal') {
+    $('selectedTag').textContent = ANIMALS[thing.model].name.toUpperCase();
+    $('sceneName').textContent = animalLabel(thing);
+    animalControls(thing, () => {
+      scenePanel();
+      status('Editing ' + animalLabel(thing));
+    });
+  } else if (editor.picked === 'prop') {
+    $('selectedTag').textContent = propLabel(thing).toUpperCase();
+    $('sceneName').textContent = propLabel(thing);
+    propControls(thing);
+  } else {
+    $('selectedTag').textContent = editor.selected.toUpperCase();
+    figureControls();
+  }
+}
+
+/** A figure's line in the scene list: its number, character, and its move if it has one, else its pose's name. */
+function figureLabel(figure, i) {
+  return (i + 1) + ' · ' + CHARACTERS[figure.character].name + ' · ' + (figure.motion?.clip ? moveLabel(figure.motion.clip) : figure.name);
+}
+
+/** Add is open while the chosen kind has room; Remove while the chosen row can go (the last figure stays). */
+function addButtons() {
+  const kind = $('addWhat').value.split(':')[0];
+  const full = {animal: sceneAnimals().length >= MAX_ANIMALS, prop: sceneProps().length >= MAX_SCENE_PROPS}[kind]
+    ?? editor.state.figures.length >= MAX_FIGURES;
+  $('sceneAdd').disabled = !kind || full;
+  $('sceneRemove').disabled = editor.picked === 'figure' && editor.state.figures.length < 2;
+}
+
+/** The active figure's X, Y, Z and its move block. */
+function figureControls() {
+  const position = $('placeControls');
   position.replaceChildren();
   ['X m', 'Y m', 'Z m'].forEach((label, i) => range(position, label, i === 1 ? 0 : -REACH, i === 1 ? MAX_HEIGHT : REACH, .01,
     F().position[i], value => {
@@ -156,11 +184,38 @@ function figurePanel() {
       if (i === 1) markCustom();
       refresh();
     }));
+  motionPanel({moved: refresh, settled: () => {
+    jointButtons();
+    refresh();
+    inspector();
+  }});
+}
+
+/** Fill the add menu: people (each character), animals and props, a missing model shown and not choosable. */
+export function fillAddMenu() {
+  const menu = $('addWhat');
+  menu.append(new Option('Add…', ''));
+  const group = (label, entries, kind, ready) => {
+    const options = document.createElement('optgroup');
+    options.label = label;
+    for (const [id, name] of entries) {
+      const option = new Option(name + (ready(id) ? '' : ' (model missing)'), kind + ':' + id);
+      option.disabled = !ready(id);
+      options.append(option);
+    }
+    menu.append(options);
+  };
+  group('People', Object.entries(CHARACTERS).map(([id, entry]) => [id, entry.name]), 'figure', characterReady);
+  group('Animals', ANIMAL_LIST.map(({id, name}) => [id, name]), 'animal', animalReady);
+  group('Props', SCENE_PROP_LIST.map(({id, name}) => [id, name]), 'prop', scenePropReady);
+  menu.value = '';
+  menu.onchange = addButtons;
 }
 
 /** Make figure i the one being edited. */
 function selectFigure(i) {
   editor.state.active = i;
+  editor.picked = 'figure';
   keepSelectionOnFigure();
   jointButtons();
   refresh();
@@ -168,18 +223,57 @@ function selectFigure(i) {
   status('Editing figure ' + (i + 1) + ' · ' + CHARACTERS[F().character].name);
 }
 
-/** A new standing figure beside the others, of a character not yet in the scene (else the active one's). */
-export function addFigure() {
+/** Make animal i the one being edited. */
+function selectAnimal(i) {
+  editor.animal = i;
+  editor.picked = 'animal';
+  scenePanel();
+  status('Editing ' + animalLabel(sceneAnimals()[i]));
+}
+
+/** Make prop i the one being edited. */
+function selectSceneProp(i) {
+  editor.prop = i;
+  editor.picked = 'prop';
+  scenePanel();
+  status('Editing ' + propLabel(sceneProps()[i]));
+}
+
+/** Add what the add menu names: a person standing beside the others, an animal at rest beside them, or a prop. */
+export function addToScene() {
+  const [kind, id] = $('addWhat').value.split(':');
+  $('addWhat').value = '';   // the menu names what to add next, never the chosen row
+  if (kind === 'animal') {
+    const at = addAnimal(id);
+    if (at >= 0) selectAnimal(at);
+    return;
+  }
+  if (kind === 'prop') {
+    const at = addSceneProp(id);
+    if (at >= 0) selectSceneProp(at);
+    return;
+  }
   const state = editor.state;
-  if (state.figures.length >= MAX_FIGURES) return;
-  const x = Math.min(REACH, Math.round((bounds().max.x + .45) * 100) / 100);
-  const other = Object.keys(CHARACTERS).find(id => id !== 'angel' && !state.figures.some(figure => figure.character === id)) || F().character;
-  state.figures.push(poseFigure('standing', other, [x, 0]));
+  if (kind !== 'figure' || state.figures.length >= MAX_FIGURES) return;
+  const x = Math.min(REACH, Math.round((sceneBounds(editor.rigs).max.x + .45) * 100) / 100);   // beside the people, in view
+  state.figures.push(poseFigure('standing', id, [x, 0]));
   selectFigure(state.figures.length - 1);
 }
 
-/** Remove the figure being edited (the last one stays). */
-export function removeFigure() {
+/** Remove the chosen row: an animal, a prop, or a figure (the last one stays). */
+export function removeFromScene() {
+  if (editor.picked === 'animal') {
+    removeAnimal();
+    if (!sceneAnimals().length) selectFigure(editor.state.active);
+    else scenePanel();
+    return;
+  }
+  if (editor.picked === 'prop') {
+    removeSceneProp();
+    if (!sceneProps().length) selectFigure(editor.state.active);
+    else scenePanel();
+    return;
+  }
   const state = editor.state;
   if (state.figures.length < 2) return;
   state.figures.splice(state.active, 1);

@@ -1,8 +1,12 @@
-// The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look.
+// The figures' rigs in the 3D scene: one per figure, built for its character, placed, posed and dressed in its look;
+// and the scene's animals and props, built from their files and placed.
 import {CHARACTERS, createCharacterRig, disposeCharacterRig} from '../characters.js';
-import {placeFigure} from '../scene.js';
-import {characterTextures, setLook} from '../texture.js';
+import {characterTextures} from '../texture.js';
+import {dressFigure} from '../build-scene.js';
+import {createAnimal, disposeAnimal, placeAnimal} from '../animals.js';
+import {createSceneProp, disposeSceneProp, placeSceneProp} from '../scene-props.js';
 import {editor, status} from './context.js';
+import {readLocalFirst} from './local-files.js';
 import {scene} from './view.js';
 
 let texturesLoaded = () => {};
@@ -29,20 +33,49 @@ export function lookOf(figure) {
   return CHARACTERS[figure.character].build ? figure.look || 'mannequin' : 'mannequin';
 }
 
-/** Place, dress and pose every figure's rig. */
+/** One built animal per scene animal, of its model, posed and placed; animals of removed entries are thrown away. */
+function syncAnimals() {
+  const entries = editor.state.animals || [], built = editor.animals;
+  entries.forEach((entry, i) => {
+    if (built[i]?.id !== entry.model) {
+      if (built[i]) disposeAnimal(built[i]);
+      built[i] = createAnimal(entry.model);
+      scene.add(built[i].actor);
+    }
+    placeAnimal(built[i], entry);
+  });
+  for (const extra of built.splice(entries.length)) disposeAnimal(extra);
+}
+
+/** One built prop per scene prop, of its model, placed; props of removed entries are thrown away. */
+function syncSceneProps() {
+  const entries = editor.state.props || [], built = editor.props;
+  entries.forEach((entry, i) => {
+    if (built[i]?.id !== entry.model) {
+      if (built[i]) disposeSceneProp(built[i]);
+      built[i] = createSceneProp(entry.model);
+      scene.add(built[i].actor);
+    }
+    placeSceneProp(built[i], entry);
+  });
+  for (const extra of built.splice(entries.length)) disposeSceneProp(extra);
+}
+
+/** Place, dress and pose every figure's rig, and every animal and prop. */
 export function applyAll() {
   syncRigs();
+  syncAnimals();
+  syncSceneProps();
   editor.state.figures.forEach((figure, i) => {
     const look = lookOf(figure);
-    setLook(editor.rigs[i], look, look === 'textured' ? texturesOf(figure.character) : null,
-      (rig, captured) => placeFigure(rig, captured, false));
-    placeFigure(editor.rigs[i], figure, editor.state.halo);
+    dressFigure(editor.rigs[i], figure, {look, textures: look === 'textured' && !editor.rigs[i].bakedMaterial ? texturesOf(figure.character) : null,   // a baked skin needs no drawn views
+      halo: editor.state.halo});
   });
 }
 
 /** Read a picture file next to index.html as RGBA pixels. */
 async function readPicture(id, file) {
-  const answer = await fetch(file);
+  const answer = await readLocalFirst(file);
   if (!answer.ok) throw Error(`${CHARACTERS[id].name}'s ${file} is missing: put it beside index.html`);
   const bitmap = await createImageBitmap(await answer.blob());
   const canvas = document.createElement('canvas');
@@ -72,8 +105,20 @@ function texturesOf(id) {
       texturesLoaded();
       status(CHARACTERS[id].name + ': textured');
     }, error => {
+      editor.textureErrors[id] = error.message;
       texturesLoaded(error);
       status(error.message, true);
     });
   return null;
+}
+
+/** Forget drawn views that failed to load or are still loading, so the next draw tries again (after files are picked). */
+export function forgetMissingViews() {
+  for (const [id, textures] of Object.entries(editor.textures)) if (!textures) delete editor.textures[id];
+  editor.textureErrors = {};
+}
+
+/** Throw every figure's rig away, so the next draw builds each again (a body file arrived for its character). */
+export function rebuildFigures() {
+  for (const rig of editor.rigs.splice(0)) disposeCharacterRig(rig);
 }

@@ -32,8 +32,9 @@ export const BONE_MAPS = {
     shoulder: ['upperarm_{s}'], elbow: ['lowerarm_{s}'], wrist: ['hand_{s}'], handEnd: ['middle_01_{s}'], eye: ['eye_{s}'],
   },
   rigify: {
-    pelvis: ['spine'], spine: ['spine.001'], chest: ['spine.003'], neck: ['spine.004'], head: ['spine.006'],
-    headEnd: ['spine.006_end'], hip: ['thigh.{s}'], knee: ['shin.{s}'], ankle: ['foot.{s}'], toe: ['toe.{s}'],
+    // full Rigify names first, then the lighter rig of Quaternius's Universal Animation Library (hips, neck, head)
+    pelvis: ['spine', 'hips'], spine: ['spine.001'], chest: ['spine.003'], neck: ['spine.004', 'neck'], head: ['spine.006', 'head'],
+    headEnd: ['spine.006_end', 'head_end'], hip: ['thigh.{s}'], knee: ['shin.{s}'], ankle: ['foot.{s}'], toe: ['toe.{s}'],
     shoulder: ['upper_arm.{s}'], elbow: ['forearm.{s}'], wrist: ['hand.{s}'], handEnd: ['f_middle.01.{s}'], eye: ['eye.{s}'],
   },
 };

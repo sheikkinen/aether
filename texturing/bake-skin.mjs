@@ -20,6 +20,7 @@ import {loadPosesFromDisk} from '../node/poses.mjs';
 import {loadModelsFromDisk} from '../node/models-node.mjs';
 import {readPng} from '../node/png-read.mjs';
 import {reliefAt, reliefPicture} from './relief.mjs';
+import {headMeasures, headParts, mainPart, ownedShare, PART_COLOURS, sideGains} from './head-parts.mjs';
 
 const SHARPNESS = 40;        // a view's weight falls by e^(-40 x how much less squarely than the best view it faces the point)
 const GREY = 14;             // a pixel whose channels differ by less than this is the grey backdrop or its shadow
@@ -28,6 +29,12 @@ const SHADE_REACH = 0.02;    // light and shade broader than this share of a pic
 const FACE_SHADE_REACH = 0.06;   // the same for the close-up face, whose features are three times larger
 const HAIR_EDGE = 6;         // pixels next to hair (within this many) are its soft edge and count as hair too
 const HAIR_DARK = 70;        // off the head, a pixel darker than this (the brightest channel) is hair hanging down
+const BOLD = process.env.DRAWN_BOLD === '1';   // drawn with bold lines: the body keeps its ink (skipping it leaves each line's grey fringe as thin double lines)
+const FACE_INK_FACING = 0.5;   // below this the face drawing gives skin only, not its ink (its outline lands on the cheek)
+const FACE_PART_FACING = 0.1;   // drawn by parts: how slanted a face-part point the face drawing still paints, outside the eyes
+const EYES = {behind: 0.06, below: [0.105, 0.14]};   // the eyes' box (metres behind the nose tip, below the top), which keep the usual cut-off
+const inEyes = point => { const m = headParts.measures; return m.front - point.z < EYES.behind && m.top - point.y > EYES.below[0] && m.top - point.y < EYES.below[1]; };
+const PARTS_MAP = process.env.PARTS_MAP === '1';   // write the head parts as flat colours instead of a skin
 const DRAWN = process.env.BAKE_DRAWN === '1';   // a drawn (inked) look: the drawings' own shading is kept and edge-on ink is not taken
 const BACKDROP_NEAR = 36;    // drawn close-ups: a pixel this close (summed channels) to the corners' colour is backdrop
 const INK_DARK = 60;
@@ -119,6 +126,21 @@ function maskedBlur(values, mask, w, h, reach) {
   return top.map((v, i) => bottom[i] > 1e-6 ? v / bottom[i] : 0);
 }
 
+/** Dark masses of a picture (hair): pixels where most of the (2r+1)² square around them is dark; ink lines are too thin. */
+function darkMass({width: w, height: h, data}, r = 6) {
+  const sum = new Float64Array((w + 1) * (h + 1)), mass = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dark = Math.max(data[(y * w + x) * 4], data[(y * w + x) * 4 + 1], data[(y * w + x) * 4 + 2]) < HAIR_DARK ? 1 : 0;
+    sum[(y + 1) * (w + 1) + x + 1] = dark + sum[y * (w + 1) + x + 1] + sum[(y + 1) * (w + 1) + x] - sum[y * (w + 1) + x];
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    const dark = sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0];
+    mass[y * w + x] = dark > 0.6 * (x1 - x0) * (y1 - y0) ? 1 : 0;
+  }
+  return mass;
+}
+
 /** The picture with its broad light and shade divided out and its mean skin colour set to `target` (RGB), and that
  * mean before the change. */
 function evenSkin(picture, target, reach = SHADE_REACH) {
@@ -203,7 +225,7 @@ function sample(view, point, normal, where, p, toEye, faceView) {
   if (where === 'face' ? view.name !== faceView : view.name === 'face' && !view.withHead) return null;   // with head close-ups, all drawn on the head's own depth, the face blends with them
   if ((where === 'head' || where === 'low') && view.headClosed) return null;
   let facing = normal.dot(toEye.copy(view.eye).sub(point).normalize());
-  if (facing < (HEAD_CLOSE_UPS.includes(view.name) ? HEAD_MIN_FACING : MIN_FACING)) return null;
+  if (facing < (DRAWN && headParts.measures && view.name === 'face' && !inEyes(point) ? FACE_PART_FACING : HEAD_CLOSE_UPS.includes(view.name) ? HEAD_MIN_FACING : MIN_FACING)) return null;   // drawn by parts: the face drawing paints its whole part
   if (view.withHead) { const k = Math.min(1, Math.max(0, (normal.z - FACE_FROM) / (FACE_TO - FACE_FROM))); facing += FACE_BONUS * k * k * (3 - 2 * k); }
   p.set(point.x, point.y, point.z, 1).applyMatrix4(view.pv);
   const {width: w, height: h, data} = view.picture, x = Math.floor((p.x / p.w + 1) * w / 2), y = Math.floor((1 - p.y / p.w) * h / 2);
@@ -211,7 +233,9 @@ function sample(view, point, normal, where, p, toEye, faceView) {
   const i = (y * w + x) * 4, [r, g, b] = [data[i], data[i + 1], data[i + 2]];
   const grey = Math.max(r, g, b) - Math.min(r, g, b) < GREY && Math.max(r, g, b) >= HAIR_DARK;   // the backdrop, not black hair
   if (where === 'low' && !HEAD_CLOSE_UPS.includes(view.name) && Math.max(r, g, b) < HAIR_DARK) return null;
-  if (DRAWN && where === 'body' && !INK_KEPT.includes(view.name) && Math.max(r, g, b) < INK_DARK) return null;   // drawn ink off the head: the outline is the renderer's, and drawn toes and fingers sit a little off the model's   // hair hanging down in a whole-body view; the close-ups tie it up
+  if (DRAWN && !BOLD && where === 'body' && !INK_KEPT.includes(view.name) && Math.max(r, g, b) < INK_DARK) return null;
+  if (DRAWN && view.name === 'face' && normal.dot(toEye.copy(view.eye).sub(point).normalize()) < FACE_INK_FACING && where !== 'body' && !inEyes(point) && Math.max(r, g, b) < INK_DARK) return null;   // the face drawing's outline, seen edge-on, is not the cheek
+  if (BOLD && process.env.DRAWN_MASS === '1' && where === 'body' && !view.bodyOnly && (view.mass ??= darkMass(view.picture))[y * w + x]) return null;   // bold: hair masses left out, the lines kept   // drawn ink off the head: the outline is the renderer's, and drawn toes and fingers sit a little off the model's   // hair hanging down in a whole-body view; the close-ups tie it up
   if (DRAWN && view.bodyOnly) {   // a drawn close-up: only its own backdrop colour is backdrop; pale nails and creases are low in colour too
     view.backdrop ??= backdropOf(view.picture);
     if (Math.abs(r - view.backdrop[0]) + Math.abs(g - view.backdrop[1]) + Math.abs(b - view.backdrop[2]) < BACKDROP_NEAR) return null;
@@ -233,7 +257,12 @@ function colourAt(views, point, normal, where, out) {
   const faceView = views.some(view => view.name === 'face') ? 'face' : 'front';
   const headCloseUps = views.some(other => other.name.startsWith('head'));
   for (const view of views) { view.headClosed ??= !HEAD_CLOSE_UPS.includes(view.name) && headCloseUps; view.withHead ??= view.name === 'face' && headCloseUps; }
-  const seen = views.map(view => sample(view, point, normal, where, p, toEye, faceView)).filter(Boolean);
+  let seen = views.map(view => ({...sample(view, point, normal, where, p, toEye, faceView), name: view.name})).filter(one => one.facing !== undefined);
+  if (DRAWN && headParts.measures && where !== 'body') {   // drawn: each head part only from its own drawing (head-parts.mjs)
+    const parts = headParts(point, headParts.measures);
+    const owned = seen.map(one => ({...one, lead: one.lead * ownedShare(one.name, parts, Math.max(one.r, one.g, one.b) < HAIR_DARK)})).filter(one => one.lead > 0);
+    seen = owned.length ? owned : mainPart(parts) === 'scalp' ? [] : parts.nearHair ? seen.filter(one => Math.max(one.r, one.g, one.b) >= HAIR_DARK) : seen;   // hair no drawing shows: its hair neighbours' colour
+  }
   if (!seen.length) return false;
   const best = Math.max(...seen.map(one => one.facing));
   let sum = 0; out[0] = out[1] = out[2] = 0;
@@ -409,6 +438,19 @@ async function bake(id, folder, out, size, basePath) {
   const faceFacing = views.some(view => view.name.startsWith('head')) ? Infinity : FACE_FACING;   // close-ups drawn on the head's own depth blend (FACE_BONUS)
   const region = (onHead, at, facing) => !onHead ? 'body' : facing.z > faceFacing && (at.z - headBack) / (headFront - headBack) > FACE_FRONT ? 'face'
     : (at.y - headLow) / (headHigh - headLow) < LOW_HEAD ? 'low' : 'head';
+  const measures = headMeasures(points, head);
+  headParts.measures = measures;
+  const hair = {sum: [0, 0, 0], count: 0, unseen: []};
+  if (DRAWN) {   // the side drawings' skin brought to the face drawing's along their border, so the face does not change colour
+    const at = new T.Vector3(), facing = new T.Vector3(), p = new T.Vector4(), toEye = new T.Vector3();
+    for (const view of views) { view.headClosed ??= !HEAD_CLOSE_UPS.includes(view.name); view.withHead ??= view.name === 'face'; }
+    const colourOf = (view, i) => { at.fromArray(points, i * 3); facing.fromArray(normals, i * 3); const one = sample(view, at, facing, 'head', p, toEye, 'face'); return one && [one.r, one.g, one.b]; };
+    for (const [name, gain] of sideGains(views, points, normals, head, measures, colourOf, HAIR_DARK)) {
+      const {data} = views.find(view => view.name === name).picture;
+      for (let k = 0; k < data.length; k += 4) for (let d = 0; d < 3; d++) data[k + d] = Math.min(255, data[k + d] * gain[d]);
+      console.log('side match', name, gain.map(g => g.toFixed(3)).join(' '));
+    }
+  }
   const fallback = pointColours(body, (i, at, facing) => region(head[i], at, facing), views);
   triangles(body.index, texels, size, size, (x, y, s, t, r, A, B, C) => {
     for (let d = 0; d < 3; d++) {
@@ -418,15 +460,20 @@ async function bake(id, folder, out, size, basePath) {
     const onHead = head[A / 3] && head[B / 3] && head[C / 3];
     const i = y * size + x, seen = colourAt(views, point, normal.normalize(), region(onHead, point, normal), colour);
     const near = !seen && base && Math.max(s * fallback[A] + t * fallback[B] + r * fallback[C], s * fallback[A + 1] + t * fallback[B + 1] + r * fallback[C + 1]) < HAIR_DARK * 1.5;
-    const filledIn = !seen && (!base || (onHead && near));   // unseen among hair: its neighbours' colour; elsewhere: the model's own skin
+    const filledIn = !seen && (!base || (onHead && near) || (DRAWN && !onHead));   // unseen among hair, or drawn body: its corners' drawn colour; elsewhere: the model's own skin
     if (filledIn) for (let d = 0; d < 3; d++) colour[d] = s * fallback[A + d] + t * fallback[B + d] + r * fallback[C + d];
     const ear = onHead && Math.abs(point.x - headMiddle) > EAR_SIDE && headHigh - point.y > EAR_BELOW_TOP[0] && headHigh - point.y < EAR_BELOW_TOP[1]
       && headFront - point.z > EAR_BEHIND_NOSE[0] && headFront - point.z < EAR_BEHIND_NOSE[1];
     if (reliefViews.length && !onHead) base.relief[i] = reliefAt(reliefViews, point, normal);
     if (base) for (let d = 0; d < 3; d++) base.even[i * 3 + d] = s * evenAt[A + d] + t * evenAt[B + d] + r * evenAt[C + d];
-    share[i] = !base ? 1 : DRAWN ? (seen ? 1 : 0) : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
+    share[i] = !base ? 1 : DRAWN ? (seen || filledIn ? 1 : 0) : (seen || filledIn) && !ear ? drawnShare(s * headShare[A / 3] + t * headShare[B / 3] + r * headShare[C / 3]) : 0;
+    if (DRAWN && onHead && mainPart(headParts(point, measures)) === 'scalp') {   // hair: mean the drawings' hair; fill what none shows
+      if (seen) { hair.sum[0] += colour[0]; hair.sum[1] += colour[1]; hair.sum[2] += colour[2]; hair.count++; } else hair.unseen.push(i);
+    }
+    if (PARTS_MAP) { colour.splice(0, 3, ...PART_COLOURS[onHead ? mainPart(headParts(point, measures)) : 'body']); share[i] = 1; }
     pixels[i * 4] = colour[0]; pixels[i * 4 + 1] = colour[1]; pixels[i * 4 + 2] = colour[2]; filled[i] = 1;
   }, 2);
+  for (const i of hair.unseen) { for (let d = 0; d < 3; d++) pixels[i * 4 + d] = hair.sum[d] / hair.count; share[i] = 1; }
   if (base) overBase(pixels, share, base, filled);
   const seen = filled.reduce((sum, f) => sum + f, 0);
   grow(pixels, filled, size, 64);

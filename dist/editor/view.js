@@ -61,9 +61,9 @@ vD=-mvPosition.z;}`,
 const POSE_COLOURS = ['#ff0000', '#ff5500', '#ffaa00', '#ffff00', '#aaff00', '#55ff00', '#00ff00', '#00ff55', '#00ffaa',
   '#00ffff', '#00aaff', '#0055ff', '#0000ff', '#5500ff', '#aa00ff', '#ff00ff', '#ff00aa', '#ff0055'];
 
-/** The box around every figure. */
+/** The box around every figure, animal and prop. */
 export function bounds() {
-  return sceneBounds(editor.rigs);
+  return sceneBounds(editor.rigs, editor.animals, editor.props);
 }
 
 /** The output's width over its height. */
@@ -174,8 +174,9 @@ function drawPose(target, w, h) {
   }
 }
 
-/** Render one pass at w x h; an export (forExport) leaves out the floor, the joint markers and the background. */
-export function renderPass(pass, w, h, forExport = false) {
+/** Render one pass at w x h; an export (forExport) leaves out the floor, the joint markers and, unless withBackdrop
+ * (Save view), the background. */
+export function renderPass(pass, w, h, forExport = false, withBackdrop = false) {
   renderer.setSize(w, h, false);
   camera.updateMatrixWorld(true);
   const floorShown = floor.visible;
@@ -193,7 +194,7 @@ export function renderPass(pass, w, h, forExport = false) {
     scene.overrideMaterial = null;
     renderer.setClearColor(pass === 'pose' ? 0x000000 : 0x161e29);
   }
-  if (pass === 'rgb' && !forExport && editor.backdrop) scene.background = editor.backdrop;
+  if (pass === 'rgb' && (!forExport || withBackdrop) && editor.backdrop) scene.background = editor.backdrop;
   if (pass !== 'pose') renderer.render(scene, camera);
   scene.overrideMaterial = null;
   scene.background = null;

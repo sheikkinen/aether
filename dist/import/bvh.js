@@ -30,11 +30,11 @@ export function parseBvh(text) {
   if (next().toUpperCase() !== 'FRAMES:') throw Error('BVH: expected Frames:');
   const count = +next();
   if (next().toUpperCase() !== 'FRAME' || next().toUpperCase() !== 'TIME:') throw Error('BVH: expected Frame Time:');
-  next();
+  const frameTime = +next();
   const width = joints.reduce((sum, joint) => sum + joint.channels.length, 0);
   const frames = Array.from({length: count}, () => Array.from({length: width}, () => +next()));
   if (frames.some(frame => frame.some(n => !Number.isFinite(n)))) throw Error('BVH: a frame value is not a number');
-  return {joints, frames};
+  return {joints, frames, frameTime: frameTime > 0 ? frameTime : 1 / 30};
 }
 
 /** One joint's place and turn from its channels (the rest pose when values is null). */

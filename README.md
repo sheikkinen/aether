@@ -20,6 +20,8 @@ npm start
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
+Optional downloads, both CC0 and kept out of the repository: `node tools/fetch-motions.mjs` (the library of human moves, 15 MB, into `dist/motions/`) and `node tools/fetch-animals.mjs` (twelve animals, 12 MB, into `dist/models/animals/`). Without them the move menu offers only imported files and the animal menu shows every animal as missing.
+
 There is no dependency installation step: Three.js and js-yaml are bundled in `dist/vendor/`. The frontend is a static application served by a small local HTTP server. The server binds to loopback by default.
 
 ## Interactive composition editor
@@ -29,9 +31,11 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 - **Presets:** standing Guardian, axial Reclining, Flight, Carrying, Fetus, and three floor poses: Kneeling, On all fours and Jack-O (the chest-down, hips-up crouch). Each is a file in `dist/poses/`.
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
-- **Scene files:** export, import, edit and validate YAML scene specifications.
-- **Pose import:** *Import* also takes a BVH, glTF or GLB pose (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons) and poses the selected figure; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
-- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size.
+- **Scene files:** export, import, edit and validate YAML scene specifications. Every field is described in one place: [AETHER_USAGE.md § 3](AETHER_USAGE.md#3-scene-contract-version-2).
+- **Moves:** any figure can take one of 86 library moves (walk, sword attack, kneeling, sitting...) and be scrubbed through it with a *Moment* slider; see [Moves and moments for figures](#moves-and-moments-for-figures).
+- **Animals:** up to four animals (horse, deer, wolf and nine more), each posed by its own moves at a moment; see [Animals](#animals).
+- **Pose import:** *Import* also takes a BVH, glTF or GLB file (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons): the selected figure takes its pose and keeps the file as its motion, so its moves join the move menu; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
+- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size, as it shows: with the background behind an RGB view and the overlay at its fade when it is on (the plain pass exports leave them out).
 
 Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.
 
@@ -123,6 +127,74 @@ matched by aiming each Aether limb along the file's bone, so a file's proportion
 depth a guess, a second view of the same moment settles it. Method, sources and measured accuracy are in
 `docs/openpose-to-aether.md`.
 
+## Moves and moments for figures
+
+Any figure can take a move from the library: with the figure chosen in the scene list, the *Move* menu lists 86 moves of Quaternius's Universal
+Animation Library 1 and 2 (CC0): walk, jog, sprint, sword attacks and blocks, punches, sitting, kneeling, crouching,
+dances, deaths, spells, farm work, zombie moves... and a **Moment** slider in seconds: drag it and the figure plays
+through the move in place, its feet kept on the floor, as an animal does. The library is not part of the repository:
+
+```bash
+node tools/fetch-motions.mjs
+```
+
+puts its two files (15 MB) in `dist/motions/`. Your own BVH, glTF or GLB files work too: importing one onto a figure
+adds its moves to the menu. Joint edits made afterwards stay until the moment is
+moved again; *Clear motion* keeps the pose and forgets the file. The scene file records it beside the joints:
+
+```yaml
+motion: {file: walk.glb, clip: Walk, time: 0.4}
+```
+
+The joints remain what a render uses, so a headless render needs no motion file. When a scene is loaded again the
+editor finds its motion file the way it finds pictures: one already open (the library always is), one chosen together
+with the scene, else `dist/motions/` (put your own motion files there too).
+
+## Animals
+
+A scene can hold up to four animals beside its figures (added from the *In the scene* menu; `animals:` in the scene
+file). An animal
+is posed by its own moves rather than by Aether's joints: each entry names the model, one of its moves (`clip`) and a
+moment in it in seconds, plus a place, a turn about the vertical in degrees and a size against its natural one:
+
+```yaml
+animals:
+  - {model: horse, clip: Gallop, time: 0.3, position: [1.2, 0, 0], turn: 90, size: 1}
+```
+
+Animals show in the RGB and depth passes and in Draw's prompt ("A brown horse galloping."); the pose pass leaves them
+out, since OpenPose has no animal skeleton. The twelve models (horse, white horse, donkey, cow, bull, alpaca, deer,
+stag, wolf, fox, husky, Shiba Inu; twelve or thirteen moves each: walk, gallop, jump, eat, idle, kick, headbutt,
+death...) are Quaternius's Ultimate Animated Animal Pack, CC0. They are not part of the repository:
+
+```bash
+node tools/fetch-animals.mjs
+```
+
+puts them in `dist/models/animals/`. Until then an animal shows in the menu as "(model missing)".
+
+## Props
+
+A scene can hold up to eight props: fixed meshes with no moves, placed, turned and sized (added from the *In the scene*
+menu; the scene file's top-level `props:`, apart from a figure's own `props:`, which are things it carries). Size 1 is
+the thing at its own size; it stands centred on the floor and wears its own base-colour picture:
+
+```yaml
+props:
+  - {model: triceratops, position: [3.2, 0, 0], turn: 0, size: 1}
+```
+
+Props show in the RGB and depth passes and in Draw's prompt ("A fallen triceratops skeleton lying on its side."); the
+pose pass leaves them out. The first is a fallen Triceratops skeleton scanned by the Smithsonian Institution, National
+Museum of Natural History (Smithsonian Open Access, CC0 1.0), reduced to 28,000 triangles. The files are not part of
+the repository: the page takes them from the `props-cc0` release, and a local copy gets them with
+
+```bash
+gh release download props-cc0 -R sheikkinen/aether --dir dist/models/props
+```
+
+Until then a prop shows in the menu as "(model missing)". Plan: [docs/props-plan.md](docs/props-plan.md).
+
 ## Workflow integration
 
 Aether is designed to be an upstream geometry stage in an image-generation pipeline, rather than a replacement for an image model.
@@ -159,7 +231,9 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
 
 - **Pictures** (left panel): load any picture as an **overlay** over the viewport with a fade slider, to see which
   joint a drawing missed, or as the **background** behind the mannequin. Scene YAML keeps their file names and the
-  overlay's fade (`overlay: {file, opacity, shown}`, `background: {file}`); the pictures themselves are loaded again.
+  overlay's fade (`overlay: {file, opacity, shown}`, `background: {file}`). Loading a scene finds its pictures by file name:
+  the picture already open when the new scene names the same file, a picture chosen together with the scene in Import,
+  or a picture of that name in `dist/pictures/` (kept out of git). Only a picture found none of these ways is loaded again.
 - **Draw** (right panel): choose a workflow and optionally a second one to run on its result; set each picture
   slot's source (depth, pose or RGB pass, the step before, the character's reference, the background, the overlay,
   a file); write the prompt; choose seeds or *Quick* (one seed, half size). Results appear as a strip: click one to
@@ -174,11 +248,14 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   copies the likeness from (`references/<id>.png`, beside `index.html`, not part of the repository; *Reference…*
   replaces it for the session), the base prompt every drawing of the character begins with (untick *Begin with the
   character's prompt* to leave it out; place workflows leave it out), and the body's shapes.
-- **Figures:** a scene holds up to four (*Add figure*, *Remove*; scene YAML version 2, `figures` and `active`;
-  version 1 files open as one figure). Click a figure in the list to edit it: the joints, X/Y/Z position (metres),
-  character and pose menus act on that one alone, the others stay as they are. Every pass shows all figures, the
-  pose pass one skeleton each. Draw's prompt names each figure with its words and pose; klein's reference is the
-  edited figure's.
+- **In the scene:** one list holds every figure (up to four) and every animal (up to four). Choose a person or an
+  animal in the menu under it and press *Add*; *Remove* takes away the chosen row (the last figure stays). Click a
+  row to edit it: the *Place* block (X/Y/Z in metres; an animal also turn and size) and the *Move* block (a figure:
+  the move library and imported motions; an animal: its own moves; each with a *Moment* slider) act on that one
+  alone. A chosen figure also shows its look, character, pose menu and joints; a chosen animal hides them. Scene
+  YAML version 2 keeps `figures`, `active`, `animals` and `props`; version 1 files open as one figure. Every pass shows all
+  figures, the pose pass one skeleton each. Draw's prompt names each figure with its words and pose; klein's reference
+  is the edited figure's.
 - **Poses** are one YAML file each in `dist/poses/` (listed in menu order in `dist/poses/index.yaml`): name, menu
   label, optional character, joint rotations and a `description` in prose. Draw adds the description to the end of
   every step's prompt ("Describe the pose"; `--no-pose-prompt` on the command line), which tells klein what the
@@ -238,31 +315,43 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── editor/             The editor, in layers that import only the ones above them:
 │   │   ├── context.js      shared editor state (the scene, the selection)
 │   │   ├── view.js         3D viewport: renderer, camera, RGB, depth and pose passes
-│   │   ├── figures.js      one rig per figure, posed and dressed in its look
-│   │   ├── panels.js       joint list, inspector, figure list, presets
-│   │   └── files.js        scene YAML, pose import, exports, overlay and background
+│   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals and props
+│   │   ├── animal-panel.js a chosen animal's place, turn, size, move and moment
+│   │   ├── prop-panel.js   a chosen prop's place, turn and size
+│   │   ├── motion-panel.js a figure's motion file, move and moment
+│   │   ├── panels.js       the scene list (people, animals and props), joint list, inspector, presets
+│   │   ├── cards.js        collapsible cards (Render & export and Draw start folded)
+│   │   ├── files.js        scene YAML, pose import, exports, overlay and background
+│   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── scene.js            Scene files: figures, camera, validation
+│   ├── build-scene.js      A scene file's 3D scene and camera, for every headless tool
 │   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
 │   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
+│   ├── animals.js          Animals from glTF, posed by their own clips
+│   ├── scene-props.js      Props from glTF: fixed meshes wearing their own picture
+│   ├── motion-library.js   The library of human moves and their names in words
 │   ├── software.js         CPU triangle rasterizer and depth buffering
 │   ├── texture.js          Looks: bare and textured figures
 │   ├── draw-panel.js       Drawing through ComfyUI (with comfy.js and workflows/)
 │   ├── poses/              One YAML file per pose preset, menu order in index.yaml
-│   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting
+│   ├── import/             Pose import: BVH and glTF readers, glTF to three.js objects, bone maps, retargeting, motions
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
-├── node/                   Node loaders for the command line: poses, body models, textures, PNG reader
+├── node/                   Node loaders and writers for the command line: poses, body models, textures, PNG reader
+│                           and writer, and the render passes (passes.mjs, one function per picture)
 ├── texturing/              The textured look: capture.mjs, bake-skin.mjs, relief.mjs, review-character.mjs
 ├── tools/
 │   ├── pose-import.mjs     BVH, glTF or GLB pose to an Aether pose file
 │   ├── openpose-fit.mjs    OpenPose keypoints (one or two views) fitted to an Aether pose
 │   ├── pose-views.mjs      Front, side and top renders of a pose for checking
 │   ├── pose-contacts.mjs   Where a pose touches the floor
+│   ├── fetch-animals.mjs   Download the animal models (CC0) into dist/models/animals/
+│   ├── fetch-motions.mjs   Download the library of human moves (CC0) into dist/motions/
 │   └── export-human.py     Blender export of a skinned body
 ├── examples/
 │   └── reclining.yaml      Complete reproducible example scene
 ├── tests/                  Unit tests (npm test), skeleton-fixtures.mjs writes test BVH and glTF
-├── render.mjs              Headless rendering CLI and PNG writer
+├── render.mjs              Headless rendering command
 ├── draw.mjs                Drawing from the command line through ComfyUI
 ├── serve.mjs               Local static HTTP server
 └── package.json
