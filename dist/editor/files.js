@@ -123,6 +123,7 @@ export function applyYaml(text, chosen = []) {
   (next.animals || []).forEach(checkAnimal);
   editor.state = next;
   editor.animal = 0;
+  editor.picked = 'figure';
   const found = picturesForScene(editor.state, previous, open, chosen);
   for (const kind of PICTURE_KINDS) {
     if (found[kind]) setPicture(kind, found[kind], editor.state[kind].file, true);

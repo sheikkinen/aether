@@ -1,23 +1,17 @@
-// The animal panel: the scene's animals (click one to edit it), adding and removing, and the edited one's model, move,
-// moment in the move, place, turn and size.
-import {ANIMAL_LIST, ANIMALS, animalClips, animalReady, MAX_ANIMALS, restClip} from '../animals.js';
+// An animal in the scene list (brief 948, addendum 13): its place (X, Y, Z, turn, size) and its move with the moment
+// in it, shown in the same place and move blocks a figure uses; adding and removing one.
+import {ANIMALS, animalClips, MAX_ANIMALS, restClip} from '../animals.js';
 import {newAnimal, REACH, MAX_HEIGHT} from '../scene.js';
 import {$, editor, status} from './context.js';
 import {bounds, draw} from './view.js';
 import {applyAll} from './figures.js';
 import {range} from './range.js';
 
-const entries = () => editor.state.animals || [];
+/** The scene's animals (none: an empty list). */
+export const sceneAnimals = () => editor.state.animals || [];
 
-/** Fill the model menu: every animal, a missing model shown and not choosable. */
-export function fillAnimalMenu() {
-  for (const {id, name} of ANIMAL_LIST) {
-    const option = new Option(name + (animalReady(id) ? '' : ' (model missing)'), id);
-    option.disabled = !animalReady(id);
-    $('animalModel').add(option);
-  }
-  $('animalModel').value = ANIMAL_LIST.find(({id}) => animalReady(id))?.id ?? '';
-}
+/** The animal's line in the scene list. */
+export const animalLabel = entry => ANIMALS[entry.model].name + ' · ' + entry.clip.replaceAll('_', ' ');
 
 /** Pose and place every animal again and show the change. */
 function changed() {
@@ -25,30 +19,19 @@ function changed() {
   draw();
 }
 
-/** The list of the scene's animals and the edited one's controls. */
-export function animalPanel() {
-  const list = entries();
-  editor.animal = Math.min(editor.animal, Math.max(0, list.length - 1));
-  $('animalList').replaceChildren(...list.map((entry, i) => {
-    const button = document.createElement('button');
-    button.className = 'joint' + (i === editor.animal ? ' active' : '');
-    button.textContent = (i + 1) + ' · ' + ANIMALS[entry.model].name + ' · ' + entry.clip;
-    button.onclick = () => {
-      editor.animal = i;
-      animalPanel();
-    };
-    return button;
-  }));
-  $('animalAdd').disabled = list.length >= MAX_ANIMALS || !$('animalModel').value;
-  $('animalRemove').disabled = !list.length;
-  controls(list[editor.animal]);
-}
-
-/** The edited animal's move menu and sliders (nothing when the scene has no animal). */
-function controls(entry) {
-  const panel = $('animalControls');
-  panel.replaceChildren();
-  if (!entry) return;
+/** The chosen animal's place sliders and move block; `relabel` redraws the scene list when its move changes. */
+export function animalControls(entry, relabel) {
+  const place = $('placeControls'), move = $('moveControls');
+  place.replaceChildren();
+  move.replaceChildren();
+  const slider = (parent, label, min, max, step, value, set) => range(parent, label, min, max, step, value, given => {
+    set(given);
+    changed();
+  });
+  ['X m', 'Y m', 'Z m'].forEach((label, i) => slider(place, label, i === 1 ? 0 : -REACH, i === 1 ? MAX_HEIGHT : REACH, .01,
+    entry.position[i], value => { entry.position[i] = value; }));
+  slider(place, 'Turn °', -180, 180, 1, entry.turn, value => { entry.turn = value; });
+  slider(place, 'Size', .25, 4, .01, entry.size, value => { entry.size = value; });
   const clips = animalClips(entry.model), clip = clips.find(each => each.name === entry.clip) ?? clips[0];
   const menu = document.createElement('select');
   menu.setAttribute('aria-label', 'Move');
@@ -58,41 +41,29 @@ function controls(entry) {
     entry.clip = menu.value;
     entry.time = 0;
     changed();
-    animalPanel();
+    relabel();
   };
-  const section = document.createElement('section');
-  section.append(menu);
-  panel.append(section);
-  const slider = (label, min, max, step, value, set) => range(panel, label, min, max, step, value, given => {
-    set(given);
-    changed();
-  });
-  slider('Moment s', 0, Math.max(0.01, clip.duration), 0.01, entry.time, value => { entry.time = value; });
-  ['X m', 'Y m', 'Z m'].forEach((label, i) => slider(label, i === 1 ? 0 : -REACH, i === 1 ? MAX_HEIGHT : REACH, .01, entry.position[i],
-    value => { entry.position[i] = value; }));
-  slider('Turn °', -180, 180, 1, entry.turn, value => { entry.turn = value; });
-  slider('Size', .25, 4, .01, entry.size, value => { entry.size = value; });
+  move.append(menu);
+  slider(move, 'Moment s', 0, Math.max(0.01, clip.duration), 0.01, entry.time, value => { entry.time = value; });
 }
 
-/** A new animal of the chosen model, standing at rest beside the figures. */
-export function addAnimal() {
-  const model = $('animalModel').value;
-  if (!model || entries().length >= MAX_ANIMALS) return;
+/** A new animal of this model, standing at rest beside the others; gives its place in the list, or -1 when full. */
+export function addAnimal(model) {
+  if (sceneAnimals().length >= MAX_ANIMALS) return -1;
   const x = Math.min(REACH, Math.round((bounds().max.x + 1.2) * 100) / 100);
-  editor.state.animals = [...entries(), newAnimal(model, restClip(model), [x, 0])];
-  editor.animal = editor.state.animals.length - 1;
+  editor.state.animals = [...sceneAnimals(), newAnimal(model, restClip(model), [x, 0])];
   changed();
-  animalPanel();
   status('Added ' + ANIMALS[model].name);
+  return editor.state.animals.length - 1;
 }
 
-/** Remove the edited animal. */
+/** Remove the chosen animal. */
 export function removeAnimal() {
-  const list = entries();
+  const list = sceneAnimals();
   if (!list.length) return;
   const [gone] = list.splice(editor.animal, 1);
   if (!list.length) delete editor.state.animals;
+  editor.animal = Math.max(0, editor.animal - 1);
   changed();
-  animalPanel();
   status('Removed ' + ANIMALS[gone.model].name);
 }

@@ -193,7 +193,7 @@ export function setupDrawPanel(editor) {
 
   $('drawFirst').onchange = () => { showSlots(); const first = steps()[0]; if (first) $('drawCharacterPrompt').checked = first.workflow.character_prompt !== false; };
   for (const id of ['character', 'preset']) $(id).addEventListener('change', showCharacterPrompt);
-  for (const id of ['figureList', 'figureAdd', 'figureRemove']) $(id).addEventListener('click', showCharacterPrompt);
+  for (const id of ['sceneList', 'sceneAdd', 'sceneRemove']) $(id).addEventListener('click', showCharacterPrompt);
   showCharacterPrompt();
   $('drawThen').onchange = showSlots;
   $('drawGo').onclick = run;

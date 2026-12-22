@@ -5,13 +5,12 @@ import {load} from './vendor/js-yaml.mjs';
 import {CHARACTERS, characterReady, loadModels} from './characters.js';
 import {loadAnimals} from './animals.js';
 import {loadMotionLibrary} from './motion-library.js';
-import {addAnimal, fillAnimalMenu, removeAnimal} from './editor/animal-panel.js';
 import {newScene} from './scene.js';
 import {setupDrawPanel} from './draw-panel.js';
 import {$, editor, F, status} from './editor/context.js';
 import {cameraFromState, draw, followViewportSize, software, syncCamera, updateProjection, viewPreset} from './editor/view.js';
 import {applyAll} from './editor/figures.js';
-import {addFigure, inspector, jointButtons, markCustom, refresh, removeFigure, setCharacter, setPreset} from './editor/panels.js';
+import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, removeFromScene, setCharacter, setPreset} from './editor/panels.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
   sceneText, setPicture} from './editor/files.js';
 
@@ -44,7 +43,7 @@ for (const [id, character] of Object.entries(CHARACTERS)) {
   $('character').add(option);
 }
 
-fillAnimalMenu();
+fillAddMenu();
 
 // figure and pose
 $('preset').onchange = event => setPreset(event.target.value);
@@ -55,10 +54,8 @@ $('look').onchange = event => {
   refresh();
   status('Look: ' + event.target.value);
 };
-$('figureAdd').onclick = addFigure;
-$('figureRemove').onclick = removeFigure;
-$('animalAdd').onclick = addAnimal;
-$('animalRemove').onclick = removeAnimal;
+$('sceneAdd').onclick = addToScene;
+$('sceneRemove').onclick = removeFromScene;
 $('resetJoint').onclick = () => {
   F().joints[editor.selected] = [0, 0, 0];
   markCustom();
@@ -67,6 +64,7 @@ $('resetJoint').onclick = () => {
 };
 $('reset').onclick = () => {
   editor.state = newScene('standing', F().character);
+  editor.picked = 'figure';
   applyAll();
   jointButtons();
   cameraFromState();

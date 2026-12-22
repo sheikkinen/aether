@@ -10,7 +10,7 @@ import {moveLabel} from '../motion-library.js';
  * imported this session, grouped by file), the moment slider and Clear. `moved` redraws the figure while the moment
  * moves; `settled` redraws every panel once it rests. */
 export function motionPanel({moved, settled}) {
-  const panel = $('figureMotion'), figure = F(), entry = figure.motion;
+  const panel = $('moveControls'), figure = F(), entry = figure.motion;
   panel.replaceChildren();
   const motion = entry && editor.motions[motionKey(entry.file)], open = Object.entries(editor.motions);
   if (entry && !motion) {

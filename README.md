@@ -129,7 +129,7 @@ depth a guess, a second view of the same moment settles it. Method, sources and 
 
 ## Moves and moments for figures
 
-Any figure can take a move from the library: the figure panel's move menu lists 86 moves of Quaternius's Universal
+Any figure can take a move from the library: with the figure chosen in the scene list, the *Move* menu lists 86 moves of Quaternius's Universal
 Animation Library 1 and 2 (CC0): walk, jog, sprint, sword attacks and blocks, punches, sitting, kneeling, crouching,
 dances, deaths, spells, farm work, zombie moves... and a **Moment** slider in seconds: drag it and the figure plays
 through the move in place, its feet kept on the floor, as an animal does. The library is not part of the repository:
@@ -152,7 +152,8 @@ with the scene, else `dist/motions/` (put your own motion files there too).
 
 ## Animals
 
-A scene can hold up to four animals beside its figures (the *Animals* panel; `animals:` in the scene file). An animal
+A scene can hold up to four animals beside its figures (added from the *In the scene* menu; `animals:` in the scene
+file). An animal
 is posed by its own moves rather than by Aether's joints: each entry names the model, one of its moves (`clip`) and a
 moment in it in seconds, plus a place, a turn about the vertical in degrees and a size against its natural one:
 
@@ -225,11 +226,14 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
   copies the likeness from (`references/<id>.png`, beside `index.html`, not part of the repository; *Reference…*
   replaces it for the session), the base prompt every drawing of the character begins with (untick *Begin with the
   character's prompt* to leave it out; place workflows leave it out), and the body's shapes.
-- **Figures:** a scene holds up to four (*Add figure*, *Remove*; scene YAML version 2, `figures` and `active`;
-  version 1 files open as one figure). Click a figure in the list to edit it: the joints, X/Y/Z position (metres),
-  character and pose menus act on that one alone, the others stay as they are. Every pass shows all figures, the
-  pose pass one skeleton each. Draw's prompt names each figure with its words and pose; klein's reference is the
-  edited figure's.
+- **In the scene:** one list holds every figure (up to four) and every animal (up to four). Choose a person or an
+  animal in the menu under it and press *Add*; *Remove* takes away the chosen row (the last figure stays). Click a
+  row to edit it: the *Place* block (X/Y/Z in metres; an animal also turn and size) and the *Move* block (a figure:
+  the move library and imported motions; an animal: its own moves; each with a *Moment* slider) act on that one
+  alone. A chosen figure also shows its look, character, pose menu and joints; a chosen animal hides them. Scene
+  YAML version 2 keeps `figures`, `active` and `animals`; version 1 files open as one figure. Every pass shows all
+  figures, the pose pass one skeleton each. Draw's prompt names each figure with its words and pose; klein's reference
+  is the edited figure's.
 - **Poses** are one YAML file each in `dist/poses/` (listed in menu order in `dist/poses/index.yaml`): name, menu
   label, optional character, joint rotations and a `description` in prose. Draw adds the description to the end of
   every step's prompt ("Describe the pose"; `--no-pose-prompt` on the command line), which tells klein what the
@@ -290,9 +294,9 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   │   ├── context.js      shared editor state (the scene, the selection)
 │   │   ├── view.js         3D viewport: renderer, camera, RGB, depth and pose passes
 │   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals
-│   │   ├── animal-panel.js the animal list and the edited animal's move, place and size
+│   │   ├── animal-panel.js a chosen animal's place, turn, size, move and moment
 │   │   ├── motion-panel.js a figure's motion file, move and moment
-│   │   ├── panels.js       joint list, inspector, figure list, presets
+│   │   ├── panels.js       the scene list (people and animals), joint list, inspector, presets
 │   │   ├── files.js        scene YAML, pose import, exports, overlay and background
 │   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
