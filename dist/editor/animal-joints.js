@@ -46,7 +46,14 @@ function animalJointList(entry) {
     button.className = 'joint' + (editor.animalJoint === joint.id ? ' active' : '');
     button.style.paddingLeft = (15 + joint.indent * 7) + 'px';
     button.innerHTML = '<span class="node"></span>';
-    button.append(document.createTextNode(joint.label + (turned ? ' •' : '')));
+    button.append(document.createTextNode(joint.label));
+    if (turned) {
+      const mark = document.createElement('span');
+      mark.className = 'righttext';
+      mark.textContent = '•';
+      mark.title = 'Turned';
+      button.append(mark);
+    }
     button.onclick = () => {
       editor.animalJoint = joint.id;
       animalJointPanel(entry);
@@ -64,11 +71,12 @@ function animalJointSliders(entry) {
   if (!joint) return;
   $('selectedName').textContent = joint.label;
   ['X °', 'Y °', 'Z °'].forEach((label, i) => range(rotation, label, -180, 180, 1, anglesOf(entry, joint.id)[i], value => {
-    const angles = anglesOf(entry, joint.id).slice();
+    const angles = anglesOf(entry, joint.id).slice(), wasTurned = angles.some(Boolean);
     angles[i] = value;
     setAnimalJoint(entry, joint.id, angles);
     changed();
-    animalJointList(entry);
+    // the list is drawn again only when the joint's mark changes, so a click on another row is not lost to a redraw
+    if (wasTurned !== angles.some(Boolean)) animalJointList(entry);
   }));
 }
 
