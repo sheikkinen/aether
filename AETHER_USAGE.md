@@ -136,6 +136,38 @@ on import with the reason.
 
 Unsupported schema additions must not be presumed functional. In v1, there is no actor array, root X/Z translation field, arbitrary prop manifest, IK target, independent dress control, camera roll field or collision solver. Extend the code deliberately if required.
 
+### Props
+
+A figure may carry props on its joints, so they follow its pose (`dist/props.js`):
+
+```yaml
+props:
+  - prop: halo                # halo, sword, wings or arms
+  - prop: sword
+    joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
+    offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame, at the Angel's size
+    turn: [150, 0, 0]         # optional: XYZ degrees in the joint's frame (sword: 150, the default, points the blade down and forward from a
+                              # hanging hand; 90 points it straight forward, 180 down the forearm)
+    scale: 1                  # optional: 0.1 to 5
+```
+
+`wings` is a pair, one on each wing joint, posed by `joints.wingL` and `joints.wingR` as on the Angel; it takes no
+joint or turn, and its offset moves both roots (x mirrored) in the chest's frame. On a skinned body the roots find the
+back by themselves: below and inside the shoulders (10 cm below, 0.12 of their width out, so the tapering feathers show from the shoulder blade), on the
+back's surface there, and the pair is sized to the body's shoulder width against the Angel's. A figure wearing wings
+shows its wing joints in the editor.
+
+`arms` gives a skinned body (the Human, Conan) a second pair of arms: its own arms, copied onto a second set of
+shoulders 6 cm below and 1 cm behind the first, with the same skin and texture. They are posed by their own joints,
+`shoulder2L`, `elbow2L`, `wrist2L` and the right side's, which every scene stores; the editor lists them (under
+Attachments) for a figure wearing the prop. A prop can hang on them too (`joint: wrist2R`). The prop takes no joint,
+offset, turn or scale, and does nothing on the Angel. From behind, a soft edge shows where the copied shoulder skin
+begins.
+
+At most 8 per figure. A prop grows with its character's scale. On a skinned body (Conan, the Human) the prop stands on
+the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour
+and depth passes, not in the pose pass. The scene-wide `halo` switch is still the Angel's own halo.
+
 ## 4. Coordinate system and FK
 
 Three.js right-handed coordinates. Unrotated mannequin:

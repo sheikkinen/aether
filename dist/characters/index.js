@@ -2,6 +2,7 @@
 import {CHARACTER as angel} from './angel.js';
 import {CHARACTER as conan} from './conan.js';
 import {CHARACTER as human} from './human.js';
+import {CHARACTER as humanFull} from './human-full.js';
 import {CHARACTER as yasmina} from './yasmina.js';
 
-export const CHARACTER_LIST = [angel, conan, yasmina, human];
+export const CHARACTER_LIST = [angel, conan, yasmina, human, humanFull];

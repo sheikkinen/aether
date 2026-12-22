@@ -232,7 +232,7 @@ the side, arms held out hang down instead. The front picture is needed; a missin
 
 ## The skinned human body
 
-The **Human** character is a rigged body made in Blender rather than built from spheres and cylinders: one skin
+The **Nefertiti** character (id `human`) is a rigged body made in Blender rather than built from spheres and cylinders: one skin
 with bone weights, so hips, waist and shoulders bend as one surface. Aether poses it with its own joints, so every
 pose file and scene works unchanged. Each named bone (Pelvis, Spine, Chest, Neck, Head, and UpperArm, Forearm, Hand,
 Thigh, Shin, Foot on each side) takes its joint's turn from rest, after one fixed turn that lays the limb along

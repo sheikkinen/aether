@@ -4,6 +4,8 @@
 // files (import, export, pictures) -> app.js (start-up and wiring); range.js is a slider any panel uses.
 import * as T from '../vendor/three.module.js';
 import {activeFigure} from '../scene.js';
+import {wearsArms, wearsWings} from '../props.js';
+import {isSecondArm} from '../rig.js';
 
 /** The element with this id. */
 export const $ = id => document.getElementById(id);
@@ -34,7 +36,8 @@ export const editor = {
 /** The figure being edited. */
 export const F = () => activeFigure(editor.state);
 
-/** Wings belong to the Angel: when the active figure has none, a selected wing falls back to the root. */
+/** Wings belong to the Angel and to a figure wearing the wings prop: when the active figure has none, a selected wing
+ * falls back to the root. */
 export function keepSelectionOnFigure() {
-  if (F().character !== 'angel' && editor.selected.startsWith('wing')) editor.selected = 'root';
+  if ((!wearsWings(F()) && editor.selected.startsWith('wing')) || (!wearsArms(F()) && isSecondArm(editor.selected))) editor.selected = 'root';
 }

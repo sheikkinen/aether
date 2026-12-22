@@ -1,6 +1,7 @@
 // The side panels: joint list and inspector, figure list, character, pose preset and look.
-import {JOINTS, PRESETS} from '../rig.js';
+import {isSecondArm, JOINTS, PRESETS} from '../rig.js';
 import {CHARACTERS} from '../characters.js';
+import {wearsArms, wearsWings} from '../props.js';
 import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH} from '../scene.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {bounds, draw, updateProjection, viewPreset} from './view.js';
@@ -16,13 +17,14 @@ export function markCustom() {
   $('preset').value = 'custom';
 }
 
-/** Show or hide what only the Angel has (halo, wings) and the character's description. */
+/** Show or hide what only the Angel has (its halo), the wings of any figure that has them, and the character's
+ * description. */
 function angelControls() {
-  const angel = F().character === 'angel';
+  const angel = F().character === 'angel', wings = wearsWings(F()), extra = wings || wearsArms(F());
   $('haloRow').hidden = !angel;
-  $('attachmentHeading').hidden = !angel;
-  $('attachmentList').hidden = !angel;
-  $('wingsMetric').hidden = !angel;
+  $('attachmentHeading').hidden = !extra;
+  $('attachmentList').hidden = !extra;
+  $('wingsMetric').hidden = !wings;
   $('characterNote').textContent = CHARACTERS[F().character].description;
 }
 
@@ -63,11 +65,11 @@ export function jointButtons() {
   joints.replaceChildren();
   attachments.replaceChildren();
   for (const [id, label, , indent] of JOINTS) {
-    const wing = id.startsWith('wing');
-    if (wing && F().character !== 'angel') continue;
+    const wing = id.startsWith('wing'), second = isSecondArm(id);
+    if ((wing && !wearsWings(F())) || (second && !wearsArms(F()))) continue;
     const button = document.createElement('button');
     button.className = 'joint' + (editor.selected === id ? ' active' : '');
-    button.style.paddingLeft = (15 + (wing ? 0 : indent * 7)) + 'px';
+    button.style.paddingLeft = (15 + (wing ? 0 : second ? (indent - 3) * 7 : indent * 7)) + 'px';
     button.innerHTML = '<span class="node"></span>';
     button.append(document.createTextNode(label));
     button.onclick = () => {
@@ -75,7 +77,7 @@ export function jointButtons() {
       jointButtons();
       inspector();
     };
-    (wing ? attachments : joints).append(button);
+    (wing || second ? attachments : joints).append(button);
   }
   $('jointCount').textContent = JOINTS.length;
 }

@@ -6,6 +6,7 @@ import {importPose} from '../import/retarget.js';
 import {isSkeletonFile, skeletonFromBytes} from '../import/skeleton-file.js';
 import {readScene} from '../scene.js';
 import {checkAnimal} from '../animals.js';
+import {isSecondArm} from '../rig.js';
 import {zipStore} from '../zip.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
@@ -118,7 +119,8 @@ export function applyYaml(text) {
 async function importPoseFile(file) {
   const figure = F();
   const pose = importPose(await skeletonFromBytes(file.name, new Uint8Array(await file.arrayBuffer())), {character: figure.character});
-  figure.joints = {...figure.joints, ...pose.joints, wingL: figure.joints.wingL, wingR: figure.joints.wingR};
+  const kept = Object.fromEntries(Object.keys(figure.joints).filter(id => id.startsWith('wing') || isSecondArm(id)).map(id => [id, figure.joints[id]]));
+  figure.joints = {...figure.joints, ...pose.joints, ...kept};   // wings and second arms keep their pose
   figure.position[1] = pose.rootY;
   figure.name = file.name.replace(/\.[^.]+$/, '');
   markCustom();

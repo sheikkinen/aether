@@ -1,7 +1,9 @@
 // A skinned body (brief 947, 2026-12-20): a rigged mesh made in Blender (tools/export-human.py) and posed by Aether's
 // own joints. Each named bone takes its joint's turn from rest, after one fixed turn that lays the bone along Aether's
 // segment at rest (the model's arms hang at another angle than Aether's); its skin follows by the weights painted in
-// Blender, so hips, waist and shoulders bend as one surface. Bones without a joint (fingers) follow their parent.
+// Blender, so hips, waist and shoulders bend as one surface. Bones without a joint follow their parent;
+// fingers fan out a little (FINGER_SPREAD), so a render shows five digits rather than fingers lying behind each other.
+import {SECOND_SHOULDER, withSecondArms} from './second-arms.js';
 
 /** Aether's joint for each model bone; a side's names end in .L or .R in the model and L or R in Aether. */
 const BONE_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head'};
@@ -9,10 +11,42 @@ const SEGMENT_END = {};   // a bone laid along its joint's segment at rest: the 
 for (const side of ['L', 'R']) {
   Object.assign(BONE_JOINT, {[`UpperArm.${side}`]: 'shoulder' + side, [`Forearm.${side}`]: 'elbow' + side, [`Hand.${side}`]: 'wrist' + side,
     [`Thigh.${side}`]: 'hip' + side, [`Shin.${side}`]: 'knee' + side, [`Foot.${side}`]: 'ankle' + side});
+  Object.assign(BONE_JOINT, {[`UpperArm2.${side}`]: 'shoulder2' + side, [`Forearm2.${side}`]: 'elbow2' + side, [`Hand2.${side}`]: 'wrist2' + side});
+  Object.assign(SEGMENT_END, {[`UpperArm2.${side}`]: 'elbow2' + side, [`Forearm2.${side}`]: 'wrist2' + side});
   Object.assign(SEGMENT_END, {[`UpperArm.${side}`]: 'elbow' + side, [`Forearm.${side}`]: 'wrist' + side,
     [`Thigh.${side}`]: 'knee' + side, [`Shin.${side}`]: 'ankle' + side});
 }
-const STRAIGHT_ON = {Hand: 'Forearm'};   // a hand goes on straight from its forearm
+const STRAIGHT_ON = {Hand: 'Forearm', Hand2: 'Forearm2'};   // a hand goes on straight from its forearm
+const FINGER_SPREAD = 15, THUMB_SPREAD = 22;   // degrees each finger turns per finger away from the middle one; the thumb's
+
+/** Each finger root's turn in the model's rest frame, fanning a hand's fingers about its palm's normal; others none. A
+ * finger is a three-bone chain under a hand; the one whose root is nearest the wrist is the thumb. */
+function fingerSpreads(T, bones) {
+  const at = i => new T.Vector3(...bones[i].head), spreads = bones.map(() => new T.Quaternion());
+  const kids = bones.map((_, i) => bones.flatMap((b, j) => b.parent === i ? [j] : []));
+  const chainEnd = i => kids[i].length === 1 && kids[kids[i][0]].length === 1 && !kids[kids[kids[i][0]][0]].length;
+  bones.forEach((hand, h) => {
+    if (!/^Hand2?\./.test(hand.name)) return;
+    const roots = [], walk = i => kids[i].forEach(k => chainEnd(k) ? roots.push(k) : walk(k));
+    walk(h);
+    if (roots.length !== 5) return;
+    const wrist = at(h), tip = i => at(kids[kids[i][0]][0]);
+    roots.sort((a, b) => at(a).distanceTo(wrist) - at(b).distanceTo(wrist));
+    const [thumb, ...fingers] = roots, forward = new T.Vector3();
+    fingers.forEach(i => forward.add(tip(i).sub(at(i))));
+    const across = at(fingers[0]).sub(at(fingers[3])), normal = across.clone().cross(forward).normalize();
+    fingers.sort((a, b) => at(a).dot(across) - at(b).dot(across));   // little finger first, index last
+    const middle = fingers[2];
+    const away = (i, degrees) => {   // the turn about the normal that takes finger i away from the middle finger
+      const q = new T.Quaternion().setFromAxisAngle(normal, degrees * Math.PI / 180), dir = tip(i).sub(at(i)), mid = tip(middle).sub(at(middle));
+      return dir.clone().applyQuaternion(q).angleTo(mid) > dir.angleTo(mid) ? q : q.invert();
+    };
+    fingers.forEach((i, n) => { if (i !== middle) spreads[i] = away(i, FINGER_SPREAD * Math.abs(n - 2)); });
+    spreads[thumb] = away(thumb, THUMB_SPREAD);
+  });
+  return spreads;
+}
+
 
 /** A lit (Lambert) material wearing a baked skin ({width, height, data}, RGBA rows from the top) in the body's UV map, with
  * the CPU renderer's lookup of it. */
@@ -73,7 +107,10 @@ function restTurns(T, bones, rest) {
 
 /** Build the model's skinned mesh on a rig; returns the function that poses it after the rig's joints move. */
 export function makeSkinnedBody(T, rig, model, material) {
-  const {bones: info, arrays} = model, byName = Object.fromEntries(info.map((b, i) => [b.name, i]));
+  const rest = jointFrames(T, rig), bare = model.bones, at = name => new T.Vector3(...bare.find(b => b.name === name).head);
+  const scale = rest.hipL.p.distanceTo(rest.ankleL.p) / at('Thigh.L').distanceTo(at('Foot.L'));
+  const {bones: info, arrays, secondIndex} = withSecondArms(model, side => [SECOND_SHOULDER[0] * side / scale, SECOND_SHOULDER[1] / scale, SECOND_SHOULDER[2] / scale]);
+  const byName = Object.fromEntries(info.map((b, i) => [b.name, i]));
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.BufferAttribute(arrays.position, 3));
   geometry.setAttribute('normal', new T.BufferAttribute(arrays.normal, 3));
@@ -92,10 +129,17 @@ export function makeSkinnedBody(T, rig, model, material) {
   body.add(bones[0], mesh);
   body.updateMatrixWorld(true);
   mesh.bind(new T.Skeleton(bones));
+  const arms = new T.BufferGeometry();   // the second arms: the same points, their own triangles (second-arms.js)
+  for (const name of Object.keys(geometry.attributes)) arms.setAttribute(name, geometry.attributes[name]);
+  arms.setIndex(new T.BufferAttribute(secondIndex, 1));
+  const secondArms = new T.SkinnedMesh(arms, material);
+  secondArms.name = 'Second arms'; secondArms.frustumCulled = false; secondArms.visible = false; secondArms.userData.skin = true;
+  body.add(secondArms);
+  secondArms.bind(mesh.skeleton, mesh.bindMatrix);
+  rig.secondArms = secondArms;
   rig.actor.add(body);
-  const rest = jointFrames(T, rig), turns = restTurns(T, info, rest);
+  const turns = restTurns(T, info, rest), spreads = fingerSpreads(T, info);
   const head = name => new T.Vector3(...info[byName[name]].head);
-  const scale = rest.hipL.p.distanceTo(rest.ankleL.p) / head('Thigh.L').distanceTo(head('Foot.L'));
   const thighs = head('Thigh.L').add(head('Thigh.R')).multiplyScalar(0.5), hips = rest.hipL.p.clone().add(rest.hipR.p).multiplyScalar(0.5);
   const pelvisFromRoot = head('Pelvis').sub(thighs).multiplyScalar(scale).add(hips).sub(rest.root.p);   // where the pelvis sits against the root joint
   body.scale.setScalar(scale);
@@ -108,7 +152,7 @@ export function makeSkinnedBody(T, rig, model, material) {
     const now = jointFrames(T, rig), world = [];
     info.forEach((b, i) => {
       const joint = BONE_JOINT[b.name] ?? (b.name.startsWith('Clavicle.') ? 'chest' : null);   // a collarbone rides on the chest
-      world[i] = joint ? fromRest(joint)(now).multiply(turns[i]) : world[b.parent].clone();
+      world[i] = joint ? fromRest(joint)(now).multiply(turns[i]) : world[b.parent].clone().multiply(spreads[i]);
       bones[i].quaternion.copy(b.parent >= 0 ? world[b.parent].clone().invert().multiply(world[i]) : world[i]);
     });
     bones[0].position.copy(pelvisFromRoot.clone().applyQuaternion(fromRest('root')(now)).add(now.root.p).divideScalar(scale));

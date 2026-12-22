@@ -1,5 +1,7 @@
 import * as T from './vendor/three.module.js';
 import {bendSpine, CHEST_HEIGHT} from './bend.js';
+import {addWingFeathers, WING_ROOT} from './wings.js';
+import {SECOND_SHOULDER} from './second-arms.js';
 export {CHEST_HEIGHT};
 export const rad = n => T.MathUtils.degToRad(n);
 export const JOINTS = [
@@ -8,8 +10,12 @@ export const JOINTS = [
  ['shoulderR','Right shoulder','chest',3],['elbowR','Right elbow','shoulderR',4],['wristR','Right wrist','elbowR',5],
  ['hipL','Left hip','root',1],['kneeL','Left knee','hipL',2],['ankleL','Left ankle','kneeL',3],
  ['hipR','Right hip','root',1],['kneeR','Right knee','hipR',2],['ankleR','Right ankle','kneeR',3],
- ['wingL','Left wing','chest',3],['wingR','Right wing','chest',3]
+ ['wingL','Left wing','chest',3],['wingR','Right wing','chest',3],
+ ['shoulder2L','Second left shoulder','chest',3],['elbow2L','Second left elbow','shoulder2L',4],['wrist2L','Second left wrist','elbow2L',5],
+ ['shoulder2R','Second right shoulder','chest',3],['elbow2R','Second right elbow','shoulder2R',4],['wrist2R','Second right wrist','elbow2R',5]
 ];
+/** Whether a joint belongs to the second pair of arms (second-arms.js), shown only on a figure wearing them. */
+export const isSecondArm = id => /^(shoulder|elbow|wrist)2[LR]$/.test(id);
 // The poses, one file each in poses/ (poses/index.yaml lists them in menu order); loadPoses fills this before use.
 export const PRESETS = {};
 /** Read the pose files listed in poses/index.yaml into PRESETS; readText(name) gives a file's text. */
@@ -27,8 +33,8 @@ const mat=(color,metalness=0,roughness=.65)=>new T.MeshStandardMaterial({color,m
 export function createRig(){
  const actor=new T.Group();actor.name='Armoured mannequin';
  const joints={}; const markers=new T.Group();markers.name='Joint markers';
- const steel=mat(0x899cae,.68,.33), edge=mat(0xcab17c,.55,.42), dark=mat(0x273440,.25), cloth=mat(0xe4e0d5,.0,.9), ivory=mat(0xd6d0c3,.05,.79), face=mat(0xbfc4c9,.05,.54), feather=mat(0xd9e1e6,.05,.67), feather2=mat(0x9caab5,.03,.75);
- const sphere=new T.SphereGeometry(1,24,16), featherGeo=new T.SphereGeometry(1,12,8);
+ const steel=mat(0x899cae,.68,.33), edge=mat(0xcab17c,.55,.42), dark=mat(0x273440,.25), cloth=mat(0xe4e0d5,.0,.9), face=mat(0xbfc4c9,.05,.54);
+ const sphere=new T.SphereGeometry(1,24,16);
  function mesh(parent,g,m,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;}
  function ell(parent,m,x,y,z,sx,sy,sz,g=sphere){let o=mesh(parent,g,m,x,y,z);o.scale.set(sx,sy,sz);return o;}
  function link(parent,a,b,r1,r2,m){a=V(...a);b=V(...b);const d=b.clone().sub(a);const o=mesh(parent,new T.CylinderGeometry(r2,r1,d.length(),16),m);o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o;}
@@ -68,18 +74,10 @@ export function createRig(){
  link(knee,[0,-.045,0],[0,-.41,0],.075,.047,cloth);ell(knee,steel,0,-.20,.029,.064,.18,.057);
  const ankle=j('ankle'+side,knee,0,-.41,0);
  ell(ankle,dark,0,0,0,.054,.06,.055);ell(ankle,steel,0,-.055,.064,.066,.059,.125);ell(ankle,edge,0,-.044,.15,.057,.015,.025);
- const wing=j('wing'+side,chest,.14*s,.32-CHEST_HEIGHT,-.13);
- // Paired sculptural wing geometry, feather rows follow a common scapular origin.
- const f=(a,b,w,th,m)=>{const start=V(...a),end=V(...b),d=end.clone().sub(start);const o=ell(wing,m,0,0,0,w,d.length()/2,th,featherGeo);o.position.copy(start).lerp(end,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o;};
- f([0,0,0],[s*.52,.24,-.12],.15,.095,feather2);
- f([s*.22,.12,-.07],[s*.88,.39,-.18],.16,.085,feather);
- for(let i=0;i<12;i++){
-  const t=i/11, ax=s*(.15+.69*t), ay=.02+.34*t;
-  const bx=s*(.42+.99*t), by=-.67+1.02*t;
-  f([ax,ay,-.09],[bx,by,-.15-.10*t],.066+.018*t,.036, i%3===0?feather2:feather);
- }
- for(let i=0;i<11;i++){let t=i/10;f([s*(.035+.64*t),.025+.29*t,.015],[s*(.25+.83*t),-.35+.72*t,-.055],.067,.048,feather)}
- for(let i=0;i<8;i++){let t=i/7;f([s*(.02+.48*t),.055+.20*t,.045],[s*(.18+.62*t),-.15+.43*t,.012],.067,.04,ivory)}
+ const wing=j('wing'+side,chest,WING_ROOT[0]*s,WING_ROOT[1],WING_ROOT[2]);addWingFeathers(wing,s);   // the feathers: wings.js
+ // The second arms' joints (no shapes of their own: a skinned body copies its arms onto them, second-arms.js).
+ const shoulder2=j('shoulder2'+side,chest,(.218+SECOND_SHOULDER[0])*s,.395-CHEST_HEIGHT+SECOND_SHOULDER[1],SECOND_SHOULDER[2]);
+ j('wrist2'+side,j('elbow2'+side,shoulder2,0,-.285,0),0,-.25,0);
  }
  // Continuous closed overskirt with a folded rim. Ring centres follow leg joints.
  const rings=5,N=48,positions=new Float32Array(rings*N*3),indices=[];
@@ -88,7 +86,7 @@ export function createRig(){
  for(let i=1;i<N-1;i++)indices.push((rings-1)*N,(rings-1)*N+i,(rings-1)*N+i+1);
  const skirtGeo=new T.BufferGeometry();skirtGeo.setAttribute('position',new T.BufferAttribute(positions,3));skirtGeo.setIndex(indices);const robe=mesh(actor,skirtGeo,cloth);robe.name='Draped gown';robe.frustumCulled=false;robe.material.side=T.DoubleSide;
  const markerMat=new T.MeshBasicMaterial({color:0xe9b86f,depthTest:false});const markerNodes={};
- for(const [id] of JOINTS){markerNodes[id]=ell(markers,markerMat,0,0,0,.025,.025,.025);markerNodes[id].renderOrder=10}
+ for(const [id] of JOINTS){markerNodes[id]=ell(markers,markerMat,0,0,0,.025,.025,.025);markerNodes[id].renderOrder=10;if(isSecondArm(id))markerNodes[id].visible=false}
  function refresh(){
   bendSpine(spine,chest);
   actor.updateMatrixWorld(true);
