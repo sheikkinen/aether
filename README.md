@@ -20,6 +20,8 @@ npm start
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
+Optional downloads, both CC0 and kept out of the repository: `node tools/fetch-motions.mjs` (the library of human moves, 15 MB, into `dist/motions/`) and `node tools/fetch-animals.mjs` (twelve animals, 12 MB, into `dist/models/animals/`). Without them the move menu offers only imported files and the animal menu shows every animal as missing.
+
 There is no dependency installation step: Three.js and js-yaml are bundled in `dist/vendor/`. The frontend is a static application served by a small local HTTP server. The server binds to loopback by default.
 
 ## Interactive composition editor
@@ -30,7 +32,9 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
 - **Scene files:** export, import, edit and validate YAML scene specifications.
-- **Pose import:** *Import* also takes a BVH, glTF or GLB pose (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons) and poses the selected figure; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
+- **Moves:** any figure can take one of 86 library moves (walk, sword attack, kneeling, sitting...) and be scrubbed through it with a *Moment* slider; see [Moves and moments for figures](#moves-and-moments-for-figures).
+- **Animals:** up to four animals (horse, deer, wolf and nine more), each posed by its own moves at a moment; see [Animals](#animals).
+- **Pose import:** *Import* also takes a BVH, glTF or GLB file (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons): the selected figure takes its pose and keeps the file as its motion, so its moves join the move menu; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
 - **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size, as it shows: with the background behind an RGB view and the overlay at its fade when it is on (the plain pass exports leave them out).
 
 Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.

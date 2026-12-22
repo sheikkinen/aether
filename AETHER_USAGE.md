@@ -13,6 +13,8 @@ Relevant implementation:
 - `dist/rig.js`: `JOINTS`, `PRESETS`, `defaultState()`, `createRig()`, `posePoints()`, `POSE_KEYS`, `POSE_EDGES`.
 - `render.mjs`: CLI, camera creation, depth normalization, software rendering, pose projection, PNG encoding.
 - `dist/software.js`: CPU rasterizer, projection, z-buffer and depth interpolation.
+- `dist/animals.js`: animals from glTF (`ANIMALS`, `loadAnimals`, `createAnimal`, `placeAnimal`, `animalClips`, `animalBounds`), posed by their own clips.
+- `dist/import/motion.js` and `dist/motion-library.js`: a figure's motion (`readMotion`, `poseFigureAt`) and the library of human moves (`MOTION_LIBRARY`, `loadMotionLibrary`, `moveLabel`).
 - `dist/app.js` and `dist/editor/`: the browser editor (start-up in app.js; viewport, figures, panels and files in editor/).
 - `examples/reclining.yaml`: complete resolved example.
 - `tests/rig.test.mjs`: executable geometric assertions.
@@ -65,6 +67,9 @@ It emits a JSON summary to stdout:
 ~~~
 
 Use the exit code, output files, decoded PNG dimensions and pixel content to confirm success. The existence of a JSON summary alone does not establish geometric correctness.
+
+A scene with `animals:` needs their models in `dist/models/animals/` (`node tools/fetch-animals.mjs`); without them the
+render stops and names the command. A figure's `motion:` is not needed to render: its joints are used.
 
 ## 3. Scene v1 contract
 
@@ -392,9 +397,12 @@ The initial success used **only the RGB pass** as a reference to an image-editin
 
 ## 10. Decision boundary
 
-Use Aether as-is when the composition can be described by a single mannequin, two wing attachments and one camera.
+Use Aether as-is when the composition can be described by up to four figures (each posed by joints, a preset or one
+moment of a move), their props and wings, up to four animals (each at one moment of one of its own moves) and one
+camera. Aether renders still frames: a move is a source of poses, not an animation to export.
 
-If requirements exceed the scene contract (multiple actors, arbitrary props, exact facial rig, rigged fingers, contact constraints, cloth, motion), choose one of:
+If requirements exceed the scene contract (more figures, arbitrary props, an animal posed bone by bone, exact facial
+rig, rigged fingers, contact constraints, cloth, a rendered sequence of frames), choose one of:
 
 - Extend the deterministic scene representation and add geometry tests.
 - Switch to a suitable existing 3D tool (e.g. Blender with an appropriate rig).
