@@ -44,7 +44,8 @@ only serves those files and forwards `/comfy/` to ComfyUI. On a Page there is no
    `actions/upload-pages-artifact` with `path: dist` and `actions/deploy-pages`. Pages cannot serve `dist/` from a branch
    directly (only root or `docs/`), hence the workflow. The gitignored folders are never in the checkout, so no
    private model or skin can reach the Page.
-5. **Check before going live.** Run the built artifact locally with a plain static server (no `/comfy`), open it in a
+5. **Check before going live (done 2026-12-22).** Result: the built site ran from a plain file server with 12 animals, 87 moves, 4 Draw workflows, RGB/depth/pose exports, Render & export and Draw folded; the only missing files were the private bodies (menus say "model missing") and `/comfy`. Found and fixed: a textured look whose drawn views are missing now says so instead of "Loading…" forever. A separate check found no private model, skin, reference, picture or secret in the build.
+   Plan: Run the built artifact locally with a plain static server (no `/comfy`), open it in a
    browser: no console errors, every card, each export, Import of a scene with its picture, Draw showing its
    "not reachable" message. A separate checker reads the artifact's file list for anything from `models/`,
    `references/` or `pictures/`.

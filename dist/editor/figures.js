@@ -86,6 +86,7 @@ function texturesOf(id) {
       texturesLoaded();
       status(CHARACTERS[id].name + ': textured');
     }, error => {
+      editor.textureErrors[id] = error.message;
       texturesLoaded(error);
       status(error.message, true);
     });
