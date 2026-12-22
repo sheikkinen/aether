@@ -12,6 +12,7 @@ import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
 import {applyAll} from './figures.js';
 import {inspector, jointButtons, markCustom, refresh} from './panels.js';
+import {PICTURE_KINDS, picturesForScene} from './scene-pictures.js';
 
 const overlayImage = $('overlay');
 
@@ -73,6 +74,28 @@ export function exportImage(pass) {
   });
 }
 
+/** The pass on screen at [w, h] as it shows: the background behind an RGB view, and the overlay at its fade when shown. */
+async function viewBlob(pass, w, h) {
+  renderPass(pass, w, h, true, true);
+  const overlay = editor.state.overlay;
+  const source = pass === 'pose' ? poseCanvas : canvas;
+  if (!(editor.pictures.overlay && overlay?.shown)) return toBlob(source);
+  const picture = Object.assign(document.createElement('canvas'), {width: w, height: h}), context = picture.getContext('2d');
+  context.drawImage(source, 0, 0, w, h);
+  context.globalAlpha = overlay.opacity;
+  context.drawImage(await createImageBitmap(editor.pictures.overlay), 0, 0, w, h);
+  return toBlob(picture);
+}
+
+/** Save view: download the pass on screen at output size, with the background and overlay if they are on. */
+export function exportView(pass) {
+  return exporting(async (w, h) => {
+    downloadBlob(await viewBlob(pass, w, h), 'aether-view-' + pass + '.png');
+    const extras = [editor.backdrop && pass === 'rgb' && 'background', editor.pictures.overlay && editor.state.overlay?.shown && 'overlay'].filter(Boolean);
+    return 'View saved · ' + w + ' × ' + h + (extras.length ? ' · with ' + extras.join(' and ') : '');
+  });
+}
+
 /** Download the three passes and the scene YAML in one ZIP. */
 export function exportAll() {
   return exporting(async (w, h) => {
@@ -92,16 +115,21 @@ export function sceneText() {
   return dump(editor.state);
 }
 
-/** Replace the scene with one read from YAML text (only resolutions the menu offers); its pictures must be loaded again. */
-export function applyYaml(text) {
+/** Replace the scene with one read from YAML text (only resolutions the menu offers); a scene whose animal is missing
+ * or lacks its move is refused. Its overlay and background are the open pictures when it names the same files, else
+ * pictures chosen with it (`chosen`), else the studio's pictures/ folder; any still missing is named "(load it again)". */
+export function applyYaml(text, chosen = []) {
+  const previous = editor.state, open = {...editor.pictures};
   const next = readScene(load(text), size => [...$('resolution').options].some(option => option.value === size.join(',')));
   (next.animals || []).forEach(checkAnimal);
   editor.state = next;
   editor.animal = 0;
-  editor.pictures.overlay = editor.pictures.background = null;
-  overlayImage.src = '';
-  if (editor.backdrop) editor.backdrop.dispose();
-  editor.backdrop = null;
+  const found = picturesForScene(editor.state, previous, open, chosen);
+  for (const kind of PICTURE_KINDS) {
+    if (found[kind]) setPicture(kind, found[kind], editor.state[kind].file, true);
+    else dropPicture(kind);
+  }
+  fetchScenePictures();
   pictureControls();
   keepSelectionOnFigure();
   applyAll();
@@ -130,11 +158,14 @@ async function importPoseFile(file) {
   status('Imported pose from ' + file.name + ' (' + pose.profile + ' skeleton)');
 }
 
-/** Open a file from the Import button: a pose file poses the selected figure, anything else is read as a scene. */
-export async function importFile(file) {
+/** Open files from the Import button: a pose file poses the selected figure, a scene is read with any pictures chosen
+ * beside it as its overlay and background (matched by file name). */
+export async function importFiles(files) {
+  const pictures = files.filter(file => file.type.startsWith('image/')), file = files.find(file => !file.type.startsWith('image/'));
   try {
+    if (!file) throw Error('Choose a scene or pose file (pictures can come with a scene)');
     if (isSkeletonFile(file.name)) await importPoseFile(file);
-    else applyYaml(await file.text());
+    else applyYaml(await file.text(), pictures);
   } catch (error) {
     status(error.message, true);
   }
@@ -149,14 +180,38 @@ export function pictureControls() {
   $('backgroundName').textContent = pictures.background ? background.file : (background ? background.file + ' (load it again)' : 'none');
 }
 
-/** Lay a picture over the viewport ('overlay') or behind the mannequin ('background'); null clears it. */
-export function setPicture(kind, blob, file) {
+/** Forget a loaded picture without changing the scene, which still names its file. */
+function dropPicture(kind) {
+  editor.pictures[kind] = null;
+  if (kind === 'overlay') {
+    if (overlayImage.src) URL.revokeObjectURL(overlayImage.src);
+    overlayImage.src = '';
+  } else {
+    if (editor.backdrop) editor.backdrop.dispose();
+    editor.backdrop = null;
+  }
+}
+
+/** Fetch each picture the scene names but none is loaded for from the studio's pictures/ folder (dist/pictures/, kept
+ * out of git); a missing file stays "(load it again)". */
+async function fetchScenePictures() {
+  const state = editor.state;
+  for (const kind of PICTURE_KINDS) {
+    if (!state[kind] || editor.pictures[kind]) continue;
+    const file = state[kind].file, answer = await fetch('pictures/' + encodeURIComponent(file.split(/[\\/]/).pop())).catch(() => null);
+    if (answer?.ok && editor.state === state) setPicture(kind, await answer.blob(), file, true);
+  }
+}
+
+/** Lay a picture over the viewport ('overlay') or behind the mannequin ('background'); null clears it. From a scene
+ * (`fromScene`), the overlay keeps the scene's fade and switch. */
+export function setPicture(kind, blob, file, fromScene = false) {
   const state = editor.state;
   editor.pictures[kind] = blob;
   if (kind === 'overlay') {
     if (overlayImage.src) URL.revokeObjectURL(overlayImage.src);
     overlayImage.src = blob ? URL.createObjectURL(blob) : '';
-    if (blob) state.overlay = {file, opacity: state.overlay?.opacity ?? 0.5, shown: true};
+    if (blob) state.overlay = fromScene && state.overlay ? {...state.overlay, file} : {file, opacity: state.overlay?.opacity ?? 0.5, shown: true};
     else delete state.overlay;
   } else {
     if (editor.backdrop) editor.backdrop.dispose();

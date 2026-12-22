@@ -31,7 +31,7 @@ There is no dependency installation step: Three.js and js-yaml are bundled in `d
 - **Inspection:** RGB, depth and pose preview modes; optional floor grid and joint markers.
 - **Scene files:** export, import, edit and validate YAML scene specifications.
 - **Pose import:** *Import* also takes a BVH, glTF or GLB pose (Mixamo, CMU, Daz and Poser, SMPL, Unreal and Rigify skeletons) and poses the selected figure; `tools/pose-import.mjs` does the same from the command line and `tools/openpose-fit.mjs` reads OpenPose keypoints. See `docs/openpose-to-aether.md`.
-- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size.
+- **Exports:** individual PNG files or one ZIP containing the aligned image passes and scene YAML. Preview-only helpers are excluded from the exported images. *Save view* in the viewport toolbar saves the pass on screen (RGB, depth or pose) as a PNG at the output size, as it shows: with the background behind an RGB view and the overlay at its fade when it is on (the plain pass exports leave them out).
 
 Try **Reclining · axial** followed by the **Head-end** camera preset to reproduce the composition study that motivated this project. Switch to Top or Side to inspect the geometry before rendering.
 
@@ -181,7 +181,9 @@ COMFY_URL=http://127.0.0.1:8199 node serve.mjs     # the page reaches ComfyUI th
 
 - **Pictures** (left panel): load any picture as an **overlay** over the viewport with a fade slider, to see which
   joint a drawing missed, or as the **background** behind the mannequin. Scene YAML keeps their file names and the
-  overlay's fade (`overlay: {file, opacity, shown}`, `background: {file}`); the pictures themselves are loaded again.
+  overlay's fade (`overlay: {file, opacity, shown}`, `background: {file}`). Loading a scene finds its pictures by file name:
+  the picture already open when the new scene names the same file, a picture chosen together with the scene in Import,
+  or a picture of that name in `dist/pictures/` (kept out of git). Only a picture found none of these ways is loaded again.
 - **Draw** (right panel): choose a workflow and optionally a second one to run on its result; set each picture
   slot's source (depth, pose or RGB pass, the step before, the character's reference, the background, the overlay,
   a file); write the prompt; choose seeds or *Quick* (one seed, half size). Results appear as a strip: click one to
@@ -263,7 +265,8 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals
 │   │   ├── animal-panel.js the animal list and the edited animal's move, place and size
 │   │   ├── panels.js       joint list, inspector, figure list, presets
-│   │   └── files.js        scene YAML, pose import, exports, overlay and background
+│   │   ├── files.js        scene YAML, pose import, exports, overlay and background
+│   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── scene.js            Scene files: figures, camera, validation
 │   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)

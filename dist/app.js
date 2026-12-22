@@ -11,8 +11,8 @@ import {$, editor, F, status} from './editor/context.js';
 import {cameraFromState, draw, followViewportSize, software, syncCamera, updateProjection, viewPreset} from './editor/view.js';
 import {applyAll} from './editor/figures.js';
 import {addFigure, inspector, jointButtons, markCustom, refresh, removeFigure, setCharacter, setPreset} from './editor/panels.js';
-import {applyYaml, downloadBlob, exportAll, exportImage, importFile, passBlob, pickPicture, pictureControls, sceneText,
-  setPicture} from './editor/files.js';
+import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
+  sceneText, setPicture} from './editor/files.js';
 
 /** Fetch a file beside index.html as text, an ArrayBuffer or RGBA pixels (kind 'text', 'binary' or 'image'); null if missing. */
 async function fetchModelFile(file, kind) {
@@ -107,15 +107,15 @@ $('projection').onchange = event => {
 // files
 document.querySelectorAll('[data-export]').forEach(button => button.onclick = () => exportImage(button.dataset.export));
 $('allExport').onclick = exportAll;
-$('saveView').onclick = () => exportImage(editor.mode);
+$('saveView').onclick = () => exportView(editor.mode);
 $('yamlBtn').onclick = () => {
   downloadBlob(new Blob([sceneText()], {type: 'text/yaml'}), 'scene.yaml');
   status('Scene YAML exported');
 };
 $('importBtn').onclick = () => $('fileInput').click();
 $('fileInput').onchange = async event => {
-  const file = event.target.files[0];
-  if (file) await importFile(file);
+  const files = [...event.target.files];
+  if (files.length) await importFiles(files);
   event.target.value = '';
 };
 $('editYaml').onclick = () => {

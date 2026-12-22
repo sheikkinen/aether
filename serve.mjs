@@ -6,7 +6,7 @@ const root=fileURLToPath(new URL('./dist/',import.meta.url));
 const port=Number(process.env.PORT||8080);
 // The ComfyUI the Draw panel talks to, forwarded under /comfy/ so the page needs no CORS change in ComfyUI.
 const comfy=new URL(process.env.COMFY_URL||'http://127.0.0.1:8199');
-const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.txt':'text/plain;charset=utf-8','.yaml':'text/yaml;charset=utf-8','.json':'application/json','.png':'image/png'};
+const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.txt':'text/plain;charset=utf-8','.yaml':'text/yaml;charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'};
 /** Forward one request to ComfyUI and stream its answer back; a refused connection answers 502. */
 function forward(req,res,name){
  const target=new URL(name.slice('/comfy'.length)+new URL(req.url,'http://localhost').search,comfy);
