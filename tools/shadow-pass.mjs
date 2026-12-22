@@ -98,7 +98,7 @@ async function main(args) {
   const state = readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
   const [width, height] = state.resolution, cs = state.camera;
   const {rigs, animals} = await buildScene(state, {halo: false});   // shapes only: no drawn skins, no halo
-  const actors = [...rigs, ...animals].map(each => each.actor);
+  const actors = [...rigs, ...animals].map(body => body.actor);
   const camera = sceneCamera(cs, width, height);
   const light = at >= 0 ? new T.Vector3(...args[at + 1].split(',').map(Number)).normalize() : lightFromBehind(camera, new T.Vector3(...cs.target));
   if (light.y >= -0.05) throw new Error('the light must fall downwards (its y below -0.05)');

@@ -90,14 +90,17 @@ scene with `newScene(preset, character)` (`dist/scene.js`), or render a preset a
 keeps the preset's automatically framed camera. `dist/scene.js` `readScene` is the validator: a field it does not read
 is dropped, and a field it rejects stops the render with the reason.
 
-**Important:** `node render.mjs reclining ...` frames a head-end camera for the preset; a YAML input uses its camera
-verbatim, whatever its figures' `preset`.
+**Important:** `node render.mjs <preset> ...` frames the camera on the figure (from the front right and above; the
+Reclining preset from its head end); a YAML input uses its camera verbatim, whatever its figures' `preset`.
+
+Required: `version`, `figures` (each with `position` and `joints`), `active` (version 2), `halo`, `floor`, `skeleton`,
+`resolution` and `camera`. Everything marked optional below may be left out.
 
 ~~~yaml
 version: 2
 active: 0                     # the figure the editor edits
 figures:                      # 1 to 4
-  - character: conan          # angel (default), conan, yasmina or human (Nefertiti)
+  - character: conan          # angel (default), conan, yasmina, human or human-full (CHARACTER_LIST)
     preset: standing          # the pose it started from, or custom
     name: Guardian
     description: ...          # optional: the pose in prose, added to Draw's prompt
@@ -119,13 +122,14 @@ floor: false                  # editor helpers only; renders leave floor and mar
 skeleton: false
 resolution: [1280, 720]       # 64..4096 each on the command line; the editor's menu sizes in the browser
 camera:
-  position: [0, 1.05, -3.08]  # each -30..30, at least 0.1 from the target
+  position: [0, 1.05, -3.08]  # each -30..30, more than 0.1 from the target
   target: [0, 0.48, -0.06]
   fov: 42                     # vertical, 15..95 degrees
   projection: perspective     # or orthographic
   orthoScale: 3.6             # vertical span 0.6..12
-overlay: {file: sketch.png, opacity: 0.5, shown: true}   # optional: a picture over the viewport (editor)
+overlay: {file: sketch.png, opacity: 0.5, shown: true}   # optional: a picture over the viewport (editor); opacity 0..1
 background: {file: room.png}  # optional: behind the figures; render.mjs writes aether-scene.png with it
+# file names are kept to 200 characters
 ~~~
 
 A version 1 file (one figure: `rootY`, `joints` and the scene fields at the top level) still opens, as one figure at
@@ -147,15 +151,16 @@ root
 
 The rig transforms are not the same as the 18 exported human pose landmarks (section 8).
 
-**Figure motion.** `motion: {file, clip, time}` records the BVH, glTF or GLB file a figure's joints were read from,
+**Figure motion.** `motion: {file, clip, time}` records the BVH, glTF or GLB file (a name ending .bvh, .gltf or
+.glb, at most 200 characters) a figure's joints were read from,
 the move (`clip`, a glTF animation name; omitted for a BVH) and the moment in seconds (0..600). Renders use `joints`
 only, so a render needs no motion file; the editor uses `motion` to read the joints again when the moment moves
 (`dist/import/motion.js` `readMotion`, `poseFigureAt`), finding the file among open ones (the move library, fetched by
 `node tools/fetch-motions.mjs`, always is), files chosen with the scene, and `dist/motions/`.
 
 **Animals.** Each entry is `{model, clip, time, position: [x, y, z], turn, size}`. `model` is one of `dist/animals.js`
-`ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, husky, shiba-inu); `clip` names one of
-the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...); `time` is seconds into it, held at its
+`ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, husky, shiba-inu); `clip` (required,
+at most 100 characters) names one of the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...); `time` is seconds into it, held at its
 end (0..60); `turn` is degrees about +Y (0 faces +Z, -360..360); `size` is 0.25..4 times the animal's natural height in
 metres. At `position` y 0 an animal stands on the floor. Animals show in every picture but the pose picture and its
 keypoints. Their models come from `node tools/fetch-animals.mjs`; a model that is missing stops a render with that
@@ -175,8 +180,8 @@ props:
   - prop: halo                # halo, sword, wings or arms
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
-    offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame, at the Angel's size
-    turn: [150, 0, 0]         # optional: XYZ degrees in the joint's frame (sword: 150, the default, points the blade down and forward from a
+    offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame (each -2..2), at the Angel's size
+    turn: [150, 0, 0]         # optional: XYZ degrees in the joint's frame, each -180..180 (sword: 150, the default, points the blade down and forward from a
                               # hanging hand; 90 points it straight forward, 180 down the forearm)
     scale: 1                  # optional: 0.1 to 5
 ```
