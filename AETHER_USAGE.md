@@ -203,6 +203,30 @@ At most 8 per figure. A prop grows with its character's scale. On a skinned body
 the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour
 and depth passes, not in the pose pass. The scene-wide `halo` switch is still the Angel's own halo.
 
+### Close-ups
+
+A scene may keep close-ups: detail pictures, each with the camera it was seen from, so a full picture can be built up
+from them (`dist/scene.js` readCloseups, `node/closeups.mjs`):
+
+```yaml
+closeups:                    # optional, at most 8
+  - name: face               # 1-40 characters, unique in the scene
+    file: closeups/face.png  # optional until the picture exists: a path from the scene file's folder
+    camera: {position: [-0.27, 0.41, 0.91], target: [0.03, 0.65, -0.04], fov: 40}   # perspective
+```
+
+- `node render.mjs <scene> <out> --closeup face` renders all passes from that close-up's camera at the scene's
+  resolution: picture 1 for drawing the close-up.
+- A plain render of a scene whose close-ups have pictures also writes `aether-closeups.png`: the render (or
+  `aether-scene.png` with its background) with each close-up's picture laid onto the surfaces its camera sees, and
+  `aether-closeups-mask.png`, white where a close-up was used. A point the close-up does not see (hidden, facing away
+  or seen edge-on) keeps the render; a close-up fades out over the last 8 % of its frame; transparent pixels (a
+  cut-out's backdrop) are never laid on.
+- The figures must keep the pose the close-up was drawn on: the landing place follows the 3D surface, so a moved
+  figure takes its close-ups with it, and a drawing whose body differs from the model's lands only where the two agree.
+- In the studio, Pictures > Close-ups: "Add this view" keeps the current camera as a close-up; each row's View looks
+  through it again, Picture… names its file, Remove drops it. Export and Import keep them.
+
 ## 4. Coordinate system and FK
 
 Three.js right-handed coordinates. Unrotated mannequin:

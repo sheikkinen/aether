@@ -1,5 +1,6 @@
 // The editor's start-up: load poses and body models, fill the menus, wire every control, show the first scene.
-// The editor itself is in editor/ (context, view, figures, panels, files; see editor/context.js).
+// The editor itself is in editor/ (context, view, figures, panels, closeups, files; see editor/context.js).
+import {closeupControls, saveViewAsCloseup} from './editor/closeups.js';
 import {loadPoses, PRESETS} from './rig.js';
 import {load} from './vendor/js-yaml.mjs';
 import {CHARACTERS, characterReady, hasModel, loadModels} from './characters.js';
@@ -178,6 +179,7 @@ $('overlayLoad').onclick = () => pickPicture('overlay');
 $('overlayClear').onclick = () => setPicture('overlay', null);
 $('backgroundLoad').onclick = () => pickPicture('background');
 $('backgroundClear').onclick = () => setPicture('background', null);
+$('closeupSave').onclick = saveViewAsCloseup;
 $('overlayOpacity').oninput = event => {
   if (!editor.state.overlay) return;
   editor.state.overlay.opacity = Number(event.target.value);
@@ -191,6 +193,7 @@ $('overlayShown').onchange = event => {
 
 setupDrawPanel({state: () => editor.state, passBlob, picture: kind => editor.pictures[kind], setPicture, download: downloadBlob});
 pictureControls();
+closeupControls();
 applyAll();
 jointButtons();
 cameraFromState();

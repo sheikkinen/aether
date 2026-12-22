@@ -1,7 +1,8 @@
 // Render a scene headless: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]
 // Writes the colour, depth, ink, mask and OpenPose pictures, each figure's keypoints and the resolved scene; with a
 // background picture in the scene, the colour picture over it too; with AETHER_FLAT=1, the unlit skin and the skin
-// coordinate of each pixel (texturing/patch-skin.mjs writes a repainted flat picture back into the skin).
+// coordinate of each pixel (texturing/patch-skin.mjs writes a repainted flat picture back into the skin); with close-ups
+// that have pictures, the close-ups laid onto the figures; with --closeup <name>, every pass from that close-up's camera.
 import * as T from './dist/vendor/three.module.js';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
 import {PRESETS} from './dist/rig.js';
@@ -13,6 +14,7 @@ import {loadModelsFromDisk} from './node/models-node.mjs';
 import {readPng} from './node/png-read.mjs';
 import {pngBytes} from './node/png-write.mjs';
 import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
+import {closeupViews, layCloseups} from './node/closeups.mjs';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -42,17 +44,36 @@ function checkCamera(entry) {
   ensure(Number.isFinite(entry.fov) && entry.fov >= 15 && entry.fov <= 95 && Number.isFinite(entry.orthoScale) && entry.orthoScale > 0, 'Invalid camera scale');
 }
 
-/** Render one scene or preset into the output folder. */
-async function render(input, out) {
+/** Look through the named close-up's camera instead of the scene's. */
+function useCloseupCamera(state, name) {
+  const closeup = (state.closeups || []).find(c => c.name === name);
+  ensure(closeup, 'No close-up named ' + name);
+  state.camera = {...state.camera, ...closeup.camera, fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};   // the scene camera's floor
+}
+
+/** The scene's close-ups that have pictures, laid onto shown (node/closeups.mjs): the picture and where they were used. */
+async function closeupPass(state, input, scene, camera, zbuf, shown, w, h) {
+  const drawn = state.closeups.filter(c => c.file);   // a close-up with no picture yet is only a place
+  const pictures = await Promise.all(drawn.map(c => readPng(path.resolve(path.dirname(input), c.file))));
+  const laid = layCloseups({camera, zbuf, w, h, base: shown, views: closeupViews(scene, drawn.map((c, k) => ({...c, picture: pictures[k]})))});
+  const grey = new Uint8ClampedArray(w * h * 4);
+  laid.mask.forEach((m, i) => grey.set([m, m, m, 255], i * 4));
+  return {rgba: laid.rgba, mask: grey};
+}
+
+/** Render one scene or preset into the output folder (from the named close-up's camera when closeupName is given). */
+async function render(input, out, closeupName) {
   const preset = Object.hasOwn(PRESETS, input);
   const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
   const [w, h] = state.resolution;
   const {scene, rigs, bounds} = await buildScene(state, {texturesFor});
   if (preset) presetCamera(state, input, bounds);
+  if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
   const camera = sceneCamera(state.camera, w, h), view = softwareView(w, h), write = (name, pixels) => writeFile(path.join(out, name), pngBytes(pixels, w, h));
   await mkdir(out, {recursive: true});
   const colour = colourPass(view, scene, camera);
+  const zbuf = view.renderer.zbuf.slice();   // each pixel's depth in the colour pass, for the close-ups
   await write('aether-rgb.png', colour);
   if (process.env.AETHER_FLAT === '1') {
     const flat = flatPass(view, scene, camera);
@@ -64,17 +85,25 @@ async function render(input, out) {
   await write('aether-ink.png', inkPass(colour, depth, w, h));
   const mask = maskPass(depth, w, h);
   await write('aether-mask.png', mask);
-  if (state.background && !preset) await write('aether-scene.png', backgroundPass(colour, mask, await readPng(path.resolve(path.dirname(input), state.background.file)), w, h));
+  let shown = colour;
+  if (state.background && !preset) await write('aether-scene.png', shown = backgroundPass(colour, mask, await readPng(path.resolve(path.dirname(input), state.background.file)), w, h));
+  if (state.closeups?.some(c => c.file) && !preset && !closeupName) {
+    const laid = await closeupPass(state, input, scene, camera, zbuf, shown, w, h);
+    await write('aether-closeups.png', laid.rgba);
+    await write('aether-closeups-mask.png', laid.mask);
+  }
   await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
   await writeFile(path.join(out, 'scene.yaml'), dump(state));
   console.log(JSON.stringify({output: path.resolve(out), resolution: [w, h], passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu'}, null, 2));
 }
 
-const args = process.argv.slice(2);
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory]');
+const argv = process.argv.slice(2), flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
+const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--closeup <name>: every pass from that close-up\'s camera]');
 else {
+  ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
   await loadPosesFromDisk();
   await loadModelsFromDisk();
-  await render(args[0], args[1] || 'output');
+  await render(args[0], args[1] || 'output', closeupName);
 }

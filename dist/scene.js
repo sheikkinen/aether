@@ -170,7 +170,27 @@ export function readScene(raw, resolutionOk) {
     scene.overlay = {file: overlay.file.slice(0, 200), opacity: overlay.opacity, shown: overlay.shown};
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
+  if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups);
   return scene;
+}
+
+export const MAX_CLOSEUPS = 8;
+
+/** Check a scene's close-ups: each the perspective camera it was seen from and its picture file (none until drawn), names unique. */
+export function readCloseups(list) {
+  demand(Array.isArray(list) && list.length <= MAX_CLOSEUPS, `closeups holds at most ${MAX_CLOSEUPS}`);
+  const names = new Set();
+  return list.map(raw => {
+    demand(raw && typeof raw.name === 'string' && /^.{1,40}$/.test(raw.name) && !names.has(raw.name), 'a close-up needs a unique name of 1-40 characters');
+    names.add(raw.name);
+    demand(raw.file === undefined || (typeof raw.file === 'string' && raw.file.length > 0), `close-up ${raw.name}: file must be a path`);   // none yet: a place saved before its picture is drawn
+    const camera = raw.camera;
+    demand(camera && number(camera.fov, 5, 95), `close-up ${raw.name} needs a camera with fov 5-95`);
+    for (const key of ['position', 'target']) demand(Array.isArray(camera[key]) && camera[key].length === 3 && camera[key].every(value => number(value, -30, 30)), `close-up ${raw.name}: invalid camera ${key}`);
+    demand(new T.Vector3(...camera.position).distanceTo(new T.Vector3(...camera.target)) >= .05, `close-up ${raw.name}: camera and target overlap`);
+    const closeup = {name: raw.name, camera: {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov}};
+    return raw.file === undefined ? closeup : {name: closeup.name, file: raw.file.slice(0, 200), camera: closeup.camera};
+  });
 }
 
 /** The figures of any scene object, version 1 included, without checking it. */
