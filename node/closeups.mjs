@@ -11,6 +11,7 @@ import {SoftwareRenderer} from '../dist/software.js';
 const SAME_POINT = 0.02;     // metres: the close-up sees the point when its nearest surface there is no nearer than this
 const EDGE_FADE = 0.08;      // share of the close-up's frame over which it fades out toward each edge
 const FACING = [0.03, 0.15];   // a surface the close-up sees more edge-on than the first (cosine) is not taken, fully from the second
+const FEATHER = 0.003;       // share of the frame's height over which a close-up fades into the render on the figure
 const DEPTH_WIDTH = 1024;    // the close-up's depth buffer is this wide, whatever the picture's size (sampled at its own)
 
 /** The perspective camera of a close-up, for a picture of w x h. */
@@ -92,30 +93,59 @@ export function closeupViews(scene, closeups) {
   });
 }
 
+/** The close-ups' colour (already weighted) and share at one world point seen with surface direction normal. */
+function closeupColour(views, point, normal) {
+  let kept = 0, colour = [0, 0, 0];
+  for (const view of views) {
+    const q = point.clone().project(view.camera);
+    if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || Math.abs(q.z) > 1) continue;
+    const u = (q.x + 1) / 2, v = (1 - q.y) / 2;
+    const near = nearestAround(view, Math.floor(u * view.w), Math.floor(v * view.h));
+    if (near === Infinity || ahead(view.camera, point) > near + SAME_POINT) continue;   // not seen, or something nearer hides it
+    const seen = sample(view.picture, u, v);   // a cut-out's transparent backdrop is never laid on
+    const weight = edgeWeight(u, v) * facingWeight(normal, point, view.camera) * (seen[3] / 255) * (1 - kept);
+    if (weight <= 0) continue;
+    colour = colour.map((c, k) => c + seen[k] * weight);   // (the first three: red, green, blue)
+    kept += weight;
+  }
+  return {kept, colour};
+}
+
+/** Soften the shares inward where a close-up gives way to the render on the figure (a hidden cheek, a frame edge):
+ * each share becomes at most the mean of its figure neighbours within radius, so the close-up fades over a few pixels
+ * there; the figure's outline against the background keeps its full share (background pixels are not counted). */
+function featherShares(shares, zbuf, w, h, radius) {
+  const soft = new Float32Array(shares.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!shares[i]) continue;
+    let sum = 0, count = 0;
+    for (let j = Math.max(0, y - radius); j <= Math.min(h - 1, y + radius); j++)
+      for (let k = Math.max(0, x - radius); k <= Math.min(w - 1, x + radius); k++)
+        if (zbuf[j * w + k] !== Infinity) { sum += shares[j * w + k]; count++; }
+    soft[i] = Math.min(shares[i], sum / count);
+  }
+  return soft;
+}
+
 /** Lay the close-up views onto a w x h RGBA picture of the scene seen through camera, whose depth buffer is zbuf:
  * returns the picture with the close-ups in and a grey mask (255 where a close-up was taken in full). */
 export function layCloseups({camera, zbuf, w, h, base, views}) {
-  const rgba = base.slice(), mask = new Uint8ClampedArray(w * h);
+  const rgba = base.slice(), mask = new Uint8ClampedArray(w * h), shares = new Float32Array(w * h), colours = new Float32Array(w * h * 3);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, z = zbuf[i];
     if (z === Infinity) continue;
-    const point = worldPoint(camera, x, y, z, w, h), normal = surfaceNormal(camera, zbuf, x, y, w, h, point);
-    let kept = 0, colour = [0, 0, 0];
-    for (const view of views) {
-      const q = point.clone().project(view.camera);
-      if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || Math.abs(q.z) > 1) continue;
-      const u = (q.x + 1) / 2, v = (1 - q.y) / 2;
-      const near = nearestAround(view, Math.floor(u * view.w), Math.floor(v * view.h));
-      if (near === Infinity || ahead(view.camera, point) > near + SAME_POINT) continue;   // not seen, or something nearer hides it
-      const seen = sample(view.picture, u, v);   // a cut-out's transparent backdrop is never laid on
-      const weight = edgeWeight(u, v) * facingWeight(normal, point, view.camera) * (seen[3] / 255) * (1 - kept);
-      if (weight <= 0) continue;
-      colour = colour.map((c, k) => c + seen[k] * weight);   // (the first three: red, green, blue)
-      kept += weight;
-    }
+    const point = worldPoint(camera, x, y, z, w, h);
+    const {kept, colour} = closeupColour(views, point, surfaceNormal(camera, zbuf, x, y, w, h, point));
     if (!kept) continue;
-    for (let k = 0; k < 3; k++) rgba[i * 4 + k] = Math.round(rgba[i * 4 + k] * (1 - kept) + colour[k]);
-    mask[i] = Math.round(255 * kept);
+    shares[i] = kept;
+    colours.set(colour.map(c => c / kept), i * 3);   // the close-ups' own colour, before any share
+  }
+  const soft = featherShares(shares, zbuf, w, h, Math.max(1, Math.round(h * FEATHER)));
+  for (let i = 0; i < w * h; i++) {
+    if (!soft[i]) continue;
+    for (let k = 0; k < 3; k++) rgba[i * 4 + k] = Math.round(rgba[i * 4 + k] * (1 - soft[i]) + colours[i * 3 + k] * soft[i]);
+    mask[i] = Math.round(255 * soft[i]);
   }
   return {rgba, mask};
 }
