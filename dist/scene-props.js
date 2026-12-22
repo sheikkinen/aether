@@ -20,13 +20,13 @@ export const SCENE_PROPS = Object.freeze(Object.fromEntries(SCENE_PROP_LIST.map(
 const LOADED = {};   // each loaded prop: its read glTF file and its decoded base-colour picture (null without one)
 
 /** A picture stored in a read glTF file decoded for the page, or null where the page cannot decode pictures. */
-async function decodeInBrowser(bytes, mimeType) {
+export async function decodeInBrowser(bytes, mimeType) {
   if (typeof createImageBitmap !== 'function') return null;
   return createImageBitmap(new Blob([bytes], {type: mimeType}), {imageOrientation: 'none', colorSpaceConversion: 'none'});
 }
 
 /** The bytes and kind of the picture a material's base colour uses, or null when it has none. */
-function baseColourImage(file, gltfMaterial) {
+export function baseColourImage(file, gltfMaterial) {
   const {json, buffers} = file, at = gltfMaterial?.pbrMetallicRoughness?.baseColorTexture?.index;
   const image = json.images?.[json.textures?.[at]?.source];
   if (!image || image.bufferView === undefined) return null;
@@ -35,7 +35,7 @@ function baseColourImage(file, gltfMaterial) {
 }
 
 /** A three.js texture over a decoded picture, laid out as glTF lays its pictures (no flip, repeating). */
-function pictureTexture(picture) {
+export function pictureTexture(picture) {
   const texture = new T.Texture(picture);
   Object.assign(texture, {flipY: false, colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping});
   texture.needsUpdate = true;

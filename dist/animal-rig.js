@@ -10,7 +10,7 @@ const sides = joints => ['L', 'R'].flatMap(end => joints.map(([id, label, bones,
   return [id + end, named[0].toUpperCase() + named.slice(1), bones.map(bone => bone + '.' + end), indent];
 }));
 
-/** Every animal joint: id, label, the bone names of its chain (a `Tail*` bone stands for all the tail bones there
+/** Every farm animal joint: id, label, the bone names of its chain (a `Tail*` bone stands for all the tail bones there
  * are), and the joint list's indent. Parents come before children, as the turns are added in this order; the feet
  * are turned last, after they are carried with their legs. */
 export const ANIMAL_JOINTS = Object.freeze([
@@ -26,6 +26,26 @@ export const ANIMAL_JOINTS = Object.freeze([
 ].map(([id, label, bones, indent]) => Object.freeze({id, label, bones: Object.freeze(bones), indent})));
 
 export const ANIMAL_JOINT_IDS = Object.freeze(ANIMAL_JOINTS.map(joint => joint.id));
+
+/** The rigged standing Triceratops skeleton (game-engine content/models/triceratops-standing): its own 20 bones, one
+ * per long bone, so each joint is one bone (the tail four). The ids are the farm animals' where the joint is the same. */
+export const TRICERATOPS_JOINTS = Object.freeze([
+  ['neck', 'Neck', ['neck'], 0],
+  ['head', 'Skull', ['skull'], 1],
+  ['tail', 'Tail', ['tail1', 'tail2', 'tail3', 'tail4'], 0],
+  ...sides([['frontShoulder', 'Front % shoulder', ['arm'], 0], ['frontKnee', 'Front % elbow', ['forearm'], 1],
+    ['frontFoot', 'Front % foot', ['hand'], 2]]),
+  ...sides([['hip', 'Hind % hip', ['thigh'], 0], ['knee', 'Hind % knee', ['shin'], 1], ['hindFoot', 'Hind % foot', ['foot'], 2]]),
+].map(([id, label, bones, indent]) => Object.freeze({id, label, bones: Object.freeze(bones), indent})));
+
+/** Each rig's joint set, by the rig an animal's catalogue entry names (the farm animals share `quaternius`). */
+const JOINT_SETS = Object.freeze({quaternius: ANIMAL_JOINTS, triceratops: TRICERATOPS_JOINTS});
+
+/** The joints of a rig, by name; an unknown or absent rig is the farm animals' one. */
+export const jointsOfRig = rig => JOINT_SETS[rig] ?? ANIMAL_JOINTS;
+
+/** The joint ids a scene may give an animal of this rig. */
+export const jointIdsOfRig = rig => jointsOfRig(rig).map(joint => joint.id);
 
 /** Each leg: the last bone of its chain and the foot (IK) bone that is carried with it. */
 const LEGS = ['L', 'R'].flatMap(end => [[`FrontLowerLeg.${end}`, `IKFrontLeg.${end}`], [`BackLowerLeg.${end}`, `IKBackLeg.${end}`]]);
@@ -48,7 +68,7 @@ function chainNodes(animal, joint) {
 
 /** The joints this built animal has (a cow has no ear bones): the entries of ANIMAL_JOINTS whose chain it holds. */
 export function animalJointsOf(animal) {
-  return ANIMAL_JOINTS.filter(joint => chainNodes(animal, joint).length > 0);
+  return jointsOfRig(animal.rig).filter(joint => chainNodes(animal, joint).length > 0);
 }
 
 /** A turn in degrees [x, y, z] (order XYZ) as a quaternion in the animal's own frame. */
@@ -104,8 +124,9 @@ export function poseAnimalJoints(animal, joints) {
     for (const node of nodes) turnNode(animal, node, step);
   };
   const isFoot = joint => joint.bones.every(bone => FOOT_BONES.has(bone));
-  for (const joint of ANIMAL_JOINTS) if (!isFoot(joint) && joints[joint.id]) turnChain(joint, joints[joint.id]);
+  const set = jointsOfRig(animal.rig);
+  for (const joint of set) if (!isFoot(joint) && joints[joint.id]) turnChain(joint, joints[joint.id]);
   carryFeet(animal, feet);
-  for (const joint of ANIMAL_JOINTS) if (isFoot(joint) && joints[joint.id]) turnChain(joint, joints[joint.id]);
+  for (const joint of set) if (isFoot(joint) && joints[joint.id]) turnChain(joint, joints[joint.id]);
   animal.actor.updateMatrixWorld(true);
 }

@@ -48,7 +48,7 @@ function tinyAnimal() {
   return packGltf({json, bin}, true);
 }
 
-setAnimalFile('fox', await readGltf(tinyAnimal()));
+await setAnimalFile('fox', await readGltf(tinyAnimal()));
 const height = ANIMALS.fox.height, near = (a, b, within = 1e-4) => Math.abs(a - b) <= within;
 
 // clips: Blender's doubled copies are left out; the rest clip is the idle

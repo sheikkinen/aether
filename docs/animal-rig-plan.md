@@ -130,3 +130,19 @@ pose pass.
 - The joint list keeps each limb's joints together, left side first (front left shoulder, knee, foot; then front
   right; hind left hip, knee, hock, foot; then hind right), as the mannequin lists its arms. The ids are those of the
   table above.
+
+## Addendum, 2026-12-22, the Triceratops (operator: "when rigging is done, create similar controls as to farm animals. intent is to adjust the triceratops pose in aether")
+
+- The rigged standing Triceratops (game-engine `content/models/triceratops-standing/triceratops-rigged.glb`) is the
+  animal `triceratops-standing`, rig `triceratops`. Its joint set is `TRICERATOPS_JOINTS` in `animal-rig.js`: one bone
+  per joint (the tail's four bones share its turn), no IK feet, ids reused from the farm animals' table. The right
+  shoulder-blade bone is left out of the front right shoulder joint, so both shoulders turn alike.
+- A scene's animal joints are checked against its model's rig (`jointIdsOfRig`), so an ear on a Triceratops is refused.
+- A model without clips stands in a clip named `Stand`, of no length: its pose as built.
+- An animal wears its first material's base-colour picture when the page can decode it, as a prop does (the farm
+  animals have none; a node render keeps the base colour).
+- The fallen skeleton stays the prop `triceratops`, unchanged.
+- Tests: `tests/triceratops-rig.test.mjs`, with a three.js skeleton named like the Triceratops and a clip-less glTF
+  written in the test.
+- Not done: the Pages workflow counts exactly twelve files from the animals-cc0 release; adding the Triceratops to a
+  release needs that count changed too, and the operator's yes.

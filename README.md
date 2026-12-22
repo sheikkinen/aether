@@ -173,6 +173,20 @@ node tools/fetch-animals.mjs
 
 puts them in `dist/models/animals/`. Until then an animal shows in the menu as "(model missing)".
 
+The **Triceratops skeleton** (`triceratops-standing`) is a thirteenth animal with its own rig: the Smithsonian scan
+(CC0) re-posed standing in game-engine `content/models/triceratops-standing/`, 20 bones, 28,000 triangles, wearing
+its scan picture. It has no moves: its one clip, `Stand`, is the pose it was built in, and it is shaped through its
+joints: neck, skull, tail (the four tail bones share the turn), and each leg's shoulder or hip, elbow or knee and foot,
+with the farm animals' ids (`neck`, `head`, `tail`, `frontShoulderL`, `frontKneeL`, `frontFootL`, `hipL`, `kneeL`,
+`hindFootL` and the same with `R`). It is not fetched by `tools/fetch-animals.mjs`; copy `triceratops-rigged.glb` to
+`dist/models/animals/triceratops-standing.glb`. The fallen skeleton stays a prop.
+
+```yaml
+animals:
+  - {model: triceratops-standing, clip: Stand, time: 0, position: [3, 0, 0], turn: 90, size: 1,
+     joints: {neck: [-30, 0, 0], frontShoulderL: [-35, 0, 0]}}
+```
+
 ## Props
 
 A scene can hold up to eight props: fixed meshes with no moves, placed, turned and sized (added from the *In the scene*
