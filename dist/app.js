@@ -9,6 +9,7 @@ import {addAnimal, fillAnimalMenu, removeAnimal} from './editor/animal-panel.js'
 import {newScene} from './scene.js';
 import {setupDrawPanel} from './draw-panel.js';
 import {$, editor, F, status} from './editor/context.js';
+import {setupCards} from './editor/cards.js';
 import {cameraFromState, draw, followViewportSize, software, syncCamera, updateProjection, viewPreset} from './editor/view.js';
 import {applyAll} from './editor/figures.js';
 import {addFigure, inspector, jointButtons, markCustom, refresh, removeFigure, setCharacter, setPreset} from './editor/panels.js';
@@ -27,6 +28,7 @@ async function fetchModelFile(file, kind) {
   return context.getImageData(0, 0, bitmap.width, bitmap.height);
 }
 
+setupCards();
 await loadPoses(async name => {
   const answer = await fetch('poses/' + name);
   if (!answer.ok) throw Error('Missing poses/' + name);
