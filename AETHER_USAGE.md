@@ -126,6 +126,11 @@ Validation constraints:
 - `orthoScale`: positive vertical span; use 0.6..12 to preserve browser compatibility.
 - `halo`, `floor`, `skeleton`: boolean. CLI exports the figure and halo selection, but omits preview floor and joint-marker helpers regardless of the latter two flags.
 
+Figure motion (optional): `motion: {file, clip, time}` on a figure records the BVH, glTF or GLB file its joints were
+read from, the move (`clip`, a glTF animation name; omitted for a BVH) and the moment in seconds (0..600). Renders use
+`joints` only; the editor uses `motion` to re-read the joints when the moment moves (`dist/import/motion.js`
+`readMotion`, `poseFigureAt`), looking for the file among open files, files chosen with the scene and `dist/motions/`.
+
 Animals (v2 scenes, optional): `animals` is a list of at most 4 entries `{model, clip, time, position: [x,y,z], turn, size}`.
 `model` is one of `dist/animals.js` `ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox,
 husky, shiba-inu); `clip` names one of the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...);

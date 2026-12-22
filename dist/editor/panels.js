@@ -7,6 +7,7 @@ import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {bounds, draw, updateProjection, viewPreset} from './view.js';
 import {applyAll, lookOf, whenTexturesLoad} from './figures.js';
 import {range} from './range.js';
+import {motionPanel} from './motion-panel.js';
 import {animalPanel} from './animal-panel.js';
 
 whenTexturesLoad(error => error ? lookNote() : refresh());
@@ -129,6 +130,11 @@ function figurePanel() {
       if (i === 1) markCustom();
       refresh();
     }));
+  motionPanel({moved: refresh, settled: () => {
+    jointButtons();
+    refresh();
+    inspector();
+  }});
 }
 
 /** Make figure i the one being edited. */

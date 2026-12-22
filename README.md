@@ -123,6 +123,21 @@ matched by aiming each Aether limb along the file's bone, so a file's proportion
 depth a guess, a second view of the same moment settles it. Method, sources and measured accuracy are in
 `docs/openpose-to-aether.md`.
 
+## Moves and moments for figures
+
+Importing a BVH, glTF or GLB file onto a figure keeps it as the figure's motion. The figure panel then shows the file,
+its moves (a glTF's animations; a BVH has one) and a **Moment** slider in seconds: drag it and the figure plays through
+the move in place, its feet kept on the floor, as an animal does. Joint edits made afterwards stay until the moment is
+moved again; *Clear motion* keeps the pose and forgets the file. The scene file records it beside the joints:
+
+```yaml
+motion: {file: walk.glb, clip: Walk, time: 0.4}
+```
+
+The joints remain what a render uses, so a headless render needs no motion file. When a scene is loaded again the
+editor finds its motion file the way it finds pictures: one already open, one chosen together with the scene, else
+`dist/motions/` (not part of the repository; put your own motion files there).
+
 ## Animals
 
 A scene can hold up to four animals beside its figures (the *Animals* panel; `animals:` in the scene file). An animal
@@ -264,6 +279,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   │   ├── view.js         3D viewport: renderer, camera, RGB, depth and pose passes
 │   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals
 │   │   ├── animal-panel.js the animal list and the edited animal's move, place and size
+│   │   ├── motion-panel.js a figure's motion file, move and moment
 │   │   ├── panels.js       joint list, inspector, figure list, presets
 │   │   ├── files.js        scene YAML, pose import, exports, overlay and background
 │   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
@@ -276,7 +292,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── texture.js          Looks: bare and textured figures
 │   ├── draw-panel.js       Drawing through ComfyUI (with comfy.js and workflows/)
 │   ├── poses/              One YAML file per pose preset, menu order in index.yaml
-│   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting
+│   ├── import/             Pose import: BVH and glTF readers, bone maps, retargeting, motions
 │   └── vendor/             Bundled Three.js, OrbitControls and js-yaml
 ├── node/                   Node loaders for the command line: poses, body models, textures, PNG reader
 ├── texturing/              The textured look: capture.mjs, bake-skin.mjs, relief.mjs, review-character.mjs

@@ -2,11 +2,10 @@
 // pictures.
 import * as T from '../vendor/three.module.js';
 import {load, dump} from '../vendor/js-yaml.mjs';
-import {importPose} from '../import/retarget.js';
-import {isSkeletonFile, skeletonFromBytes} from '../import/skeleton-file.js';
+import {isSkeletonFile} from '../import/skeleton-file.js';
+import {findSceneMotions, takeMotion} from './motion-panel.js';
 import {readScene} from '../scene.js';
 import {checkAnimal} from '../animals.js';
-import {isSecondArm} from '../rig.js';
 import {zipStore} from '../zip.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
@@ -141,31 +140,36 @@ export function applyYaml(text, chosen = []) {
   refresh();
   inspector();
   status('Imported scene YAML');
+  const state = editor.state;
+  findSceneMotions(chosen).then(missing => {
+    if (editor.state !== state) return;
+    inspector();
+    if (missing.length) status('Imported scene YAML; load its motion again: ' + missing.join(', '), true);
+  }, error => status(error.message, true));
 }
 
-/** A BVH, glTF or GLB file poses the selected figure (brief 948): its bones are mapped onto Aether's joints, wings kept. */
+/** A BVH, glTF or GLB file becomes the selected figure's motion (brief 948, addendum 10): posed at the start of its
+ * first move, its bones mapped onto Aether's joints, wings and second arms kept; the moment can then be moved. */
 async function importPoseFile(file) {
-  const figure = F();
-  const pose = importPose(await skeletonFromBytes(file.name, new Uint8Array(await file.arrayBuffer())), {character: figure.character});
-  const kept = Object.fromEntries(Object.keys(figure.joints).filter(id => id.startsWith('wing') || isSecondArm(id)).map(id => [id, figure.joints[id]]));
-  figure.joints = {...figure.joints, ...pose.joints, ...kept};   // wings and second arms keep their pose
-  figure.position[1] = pose.rootY;
-  figure.name = file.name.replace(/\.[^.]+$/, '');
+  const {motion, pose} = await takeMotion(file);
   markCustom();
   applyAll();
   refresh();
   inspector();
-  status('Imported pose from ' + file.name + ' (' + pose.profile + ' skeleton)');
+  status('Imported ' + file.name + ' (' + pose.profile + ' skeleton, ' + motion.clips.length + (motion.clips.length === 1 ? ' move)' : ' moves)'));
 }
 
 /** Open files from the Import button: a pose file poses the selected figure, a scene is read with any pictures chosen
  * beside it as its overlay and background (matched by file name). */
 export async function importFiles(files) {
-  const pictures = files.filter(file => file.type.startsWith('image/')), file = files.find(file => !file.type.startsWith('image/'));
+  const others = files.filter(file => !file.type.startsWith('image/'));
+  const file = others.find(each => !isSkeletonFile(each.name)) ?? others[0];
   try {
-    if (!file) throw Error('Choose a scene or pose file (pictures can come with a scene)');
+    if (!file) throw Error('Choose a scene or pose file (pictures and motion files can come with a scene)');
     if (isSkeletonFile(file.name)) await importPoseFile(file);
-    else applyYaml(await file.text(), pictures);
+    else {
+      applyYaml(await file.text(), files.filter(each => each !== file));
+    }
   } catch (error) {
     status(error.message, true);
   }

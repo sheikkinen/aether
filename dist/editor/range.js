@@ -1,7 +1,8 @@
 // A slider with a number box, shared by the editor's panels.
 
-/** A labelled slider with a number box, kept between min and max; change(value) runs on every change. */
-export function range(parent, label, min, max, step, value, change) {
+/** A labelled slider with a number box, kept between min and max; change(value) runs on every change and settled()
+ * once a drag or a typed number is done. Gives the row. */
+export function range(parent, label, min, max, step, value, change, settled = null) {
   const row = document.createElement('label');
   row.className = 'range-row';
   const title = document.createElement('span');
@@ -26,6 +27,8 @@ export function range(parent, label, min, max, step, value, change) {
   };
   slider.addEventListener('input', () => set(Number(slider.value)));
   number.addEventListener('change', () => set(Number(number.value)));
+  if (settled) for (const input of [slider, number]) input.addEventListener('change', settled);
   row.append(title, slider, number);
   parent.append(row);
+  return row;
 }

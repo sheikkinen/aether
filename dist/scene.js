@@ -72,10 +72,20 @@ function readFigure(raw, index) {
   const position = raw.position;
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
-  const props = readProps(raw.props, who);
+  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who);
   return {character: characterFor(raw), preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who),
-    ...(props ? {props} : {})};
+    ...(props ? {props} : {}), ...(motion ? {motion} : {})};
+}
+
+/** A figure's motion: the file its joints were read from, the move in it (optional) and the moment in seconds. */
+function readMotionEntry(raw, who) {
+  if (raw === undefined || raw === null) return null;
+  demand(typeof raw === 'object' && typeof raw.file === 'string' && raw.file.length > 0 && raw.file.length <= 200
+    && /\.(bvh|gltf|glb)$/i.test(raw.file), `${who}: motion.file must name a .bvh, .gltf or .glb file`);
+  demand(raw.clip === undefined || (typeof raw.clip === 'string' && raw.clip.length <= 100), `${who}: motion.clip must name a move`);
+  demand(number(raw.time, 0, 600), `${who}: motion.time must be 0–600 seconds`);
+  return {file: raw.file, ...(raw.clip !== undefined ? {clip: raw.clip} : {}), time: raw.time};
 }
 
 /** One animal of a scene: a known model, a clip by name, a moment in it, a place, a turn (degrees about the vertical)

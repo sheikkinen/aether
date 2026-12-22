@@ -25,6 +25,7 @@ export const editor = {
   mode: 'rgb',             // the pass the viewport shows: rgb, depth or pose
   rigs: [],                // one built rig per figure, in figure order
   animals: [],             // one built animal per scene animal, in order
+  motions: {},             // read motion files by motionKey (file name), for the figures that carry one
   animal: 0,               // the animal the animal panel edits
   applying: false,         // true while the camera is set from the scene, so its change event is not a user's
   exportBusy: false,       // true while an export renders at output size
