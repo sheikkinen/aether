@@ -146,3 +146,5 @@ pose pass.
   written in the test.
 - Not done: the Pages workflow counts exactly twelve files from the animals-cc0 release; adding the Triceratops to a
   release needs that count changed too, and the operator's yes.
+- Done the same day on the operator's "Push with the triceratops in the release": `triceratops-standing.glb` and its
+  licence paragraph are in the animals-cc0 release, and the workflow counts thirteen files.

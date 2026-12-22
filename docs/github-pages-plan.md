@@ -22,7 +22,7 @@ only serves those files and forwards `/comfy/` to ComfyUI. On a Page there is no
 | Mannequin figures, angel, wings, second arms, halo, sword | works (geometry in the repo) |
 | Pose and motion files, background and overlay pictures picked from disk | works |
 | Human body, Nefertiti, full figure, textured Conan (`dist/models/`, `dist/references/`) | not published: gitignored and private; menus show "(model missing)" |
-| Animals (12, CC0) and the move library (Quaternius UAL 1-2, CC0) | optional, about 27 MB: step 3 |
+| Animals (12 Quaternius and, since 2026-12-22, the standing Triceratops; CC0) and the move library (Quaternius UAL 1-2, CC0) | optional, about 27 MB: step 3 |
 | `dist/pictures/`, `dist/motions/` | gitignored; a scene's pictures are picked with it in Import |
 | Draw (ComfyUI) | needs a local ComfyUI and an address setting: step 2 |
 | `render.mjs`, `draw.mjs`, director scripts | Node tools, stay local |

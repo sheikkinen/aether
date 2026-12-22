@@ -20,7 +20,7 @@ npm start
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-Optional downloads, both CC0 and kept out of the repository: `node tools/fetch-motions.mjs` (the library of human moves, 15 MB, into `dist/motions/`) and `node tools/fetch-animals.mjs` (twelve animals, 12 MB, into `dist/models/animals/`). Without them the move menu offers only imported files and the animal menu shows every animal as missing.
+Optional downloads, both CC0 and kept out of the repository: `node tools/fetch-motions.mjs` (the library of human moves, 15 MB, into `dist/motions/`) and `node tools/fetch-animals.mjs` (twelve animals, 12 MB, into `dist/models/animals/`). The standing Triceratops (CC0, Smithsonian) is not on Poly Pizza: `gh release download animals-cc0 -R sheikkinen/aether -p triceratops-standing.glb -D dist/models/animals`. Without them the move menu offers only imported files and the animal menu shows every animal as missing.
 
 There is no dependency installation step: Three.js and js-yaml are bundled in `dist/vendor/`. The frontend is a static application served by a small local HTTP server. The server binds to loopback by default.
 

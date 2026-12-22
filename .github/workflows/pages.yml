@@ -27,13 +27,13 @@ jobs:
           node-version: 22
       - name: Tests
         run: npm test
-      - name: Animals (CC0, Quaternius; from the animals-cc0 release, as Poly Pizza refuses GitHub's runners)
+      - name: Animals (CC0, Quaternius and the Smithsonian Triceratops; from the animals-cc0 release, as Poly Pizza refuses GitHub's runners)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist/models/animals
           gh release download animals-cc0 --dir dist/models/animals --pattern '*.glb' --pattern LICENSE.txt
-          ls dist/models/animals | grep -c '\.glb$' | grep -qx 12
+          ls dist/models/animals | grep -c '\.glb$' | grep -qx 13
       - name: Props (CC0, Smithsonian; from the props-cc0 release)
         env:
           GH_TOKEN: ${{ github.token }}
