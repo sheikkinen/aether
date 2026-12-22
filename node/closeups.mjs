@@ -11,7 +11,8 @@ import {SoftwareRenderer} from '../dist/software.js';
 const SAME_POINT = 0.02;     // metres: the close-up sees the point when its nearest surface there is no nearer than this
 const EDGE_FADE = 0.08;      // share of the close-up's frame over which it fades out toward each edge
 const FACING = [0.03, 0.15];   // a surface the close-up sees more edge-on than the first (cosine) is not taken, fully from the second
-const FEATHER = 0.003;       // share of the frame's height over which a close-up fades into the render on the figure
+const FEATHER = 0.003;       // share of the frame's height over which a close-up fades into the render on the figure,
+                             // and over which surface directions are smoothed
 const DEPTH_WIDTH = 1024;    // the close-up's depth buffer is this wide, whatever the picture's size (sampled at its own)
 
 /** The perspective camera of a close-up, for a picture of w x h. */
@@ -111,6 +112,27 @@ function closeupColour(views, point, normal) {
   return {kept, colour};
 }
 
+/** The surface direction of every figure pixel, each the mean over its figure neighbours within radius, so a small
+ * depth seam (an eyelid, a triangle's edge) does not read as a surface seen edge-on. */
+function smoothNormals(camera, zbuf, w, h, radius) {
+  const raw = new Float32Array(w * h * 3), smooth = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (zbuf[i] === Infinity) continue;
+    const normal = surfaceNormal(camera, zbuf, x, y, w, h, worldPoint(camera, x, y, zbuf[i], w, h));
+    if (normal) raw.set(normal.toArray(), i * 3);
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (zbuf[i] === Infinity) continue;
+    const sum = new T.Vector3();
+    for (let j = Math.max(0, y - radius); j <= Math.min(h - 1, y + radius); j++)
+      for (let k = Math.max(0, x - radius); k <= Math.min(w - 1, x + radius); k++) sum.x += raw[(j * w + k) * 3], sum.y += raw[(j * w + k) * 3 + 1], sum.z += raw[(j * w + k) * 3 + 2];
+    if (sum.lengthSq() > 0) smooth.set(sum.normalize().toArray(), i * 3);
+  }
+  return smooth;
+}
+
 /** Soften the shares inward where a close-up gives way to the render on the figure (a hidden cheek, a frame edge):
  * each share becomes at most the mean of its figure neighbours within radius, so the close-up fades over a few pixels
  * there; the figure's outline against the background keeps its full share (background pixels are not counted). */
@@ -132,16 +154,17 @@ function featherShares(shares, zbuf, w, h, radius) {
  * returns the picture with the close-ups in and a grey mask (255 where a close-up was taken in full). */
 export function layCloseups({camera, zbuf, w, h, base, views}) {
   const rgba = base.slice(), mask = new Uint8ClampedArray(w * h), shares = new Float32Array(w * h), colours = new Float32Array(w * h * 3);
+  const radius = Math.max(1, Math.round(h * FEATHER)), normals = smoothNormals(camera, zbuf, w, h, radius);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, z = zbuf[i];
     if (z === Infinity) continue;
-    const point = worldPoint(camera, x, y, z, w, h);
-    const {kept, colour} = closeupColour(views, point, surfaceNormal(camera, zbuf, x, y, w, h, point));
+    const normal = new T.Vector3().fromArray(normals, i * 3);
+    const {kept, colour} = closeupColour(views, worldPoint(camera, x, y, z, w, h), normal.lengthSq() > 0 ? normal : null);
     if (!kept) continue;
     shares[i] = kept;
     colours.set(colour.map(c => c / kept), i * 3);   // the close-ups' own colour, before any share
   }
-  const soft = featherShares(shares, zbuf, w, h, Math.max(1, Math.round(h * FEATHER)));
+  const soft = featherShares(shares, zbuf, w, h, radius);
   for (let i = 0; i < w * h; i++) {
     if (!soft[i]) continue;
     for (let k = 0; k < 3; k++) rgba[i * 4 + k] = Math.round(rgba[i * 4 + k] * (1 - soft[i]) + colours[i * 3 + k] * soft[i]);
