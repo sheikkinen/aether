@@ -5,6 +5,7 @@ import {load, dump} from '../vendor/js-yaml.mjs';
 import {importPose} from '../import/retarget.js';
 import {isSkeletonFile, skeletonFromBytes} from '../import/skeleton-file.js';
 import {readScene} from '../scene.js';
+import {checkAnimal} from '../animals.js';
 import {zipStore} from '../zip.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
@@ -92,7 +93,10 @@ export function sceneText() {
 
 /** Replace the scene with one read from YAML text (only resolutions the menu offers); its pictures must be loaded again. */
 export function applyYaml(text) {
-  editor.state = readScene(load(text), size => [...$('resolution').options].some(option => option.value === size.join(',')));
+  const next = readScene(load(text), size => [...$('resolution').options].some(option => option.value === size.join(',')));
+  (next.animals || []).forEach(checkAnimal);
+  editor.state = next;
+  editor.animal = 0;
   editor.pictures.overlay = editor.pictures.background = null;
   overlayImage.src = '';
   if (editor.backdrop) editor.backdrop.dispose();

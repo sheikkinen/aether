@@ -2,6 +2,7 @@
 import {CHARACTERS, createCharacterRig, disposeCharacterRig} from '../characters.js';
 import {placeFigure} from '../scene.js';
 import {characterTextures, setLook} from '../texture.js';
+import {createAnimal, disposeAnimal, placeAnimal} from '../animals.js';
 import {editor, status} from './context.js';
 import {scene} from './view.js';
 
@@ -29,9 +30,24 @@ export function lookOf(figure) {
   return CHARACTERS[figure.character].build ? figure.look || 'mannequin' : 'mannequin';
 }
 
-/** Place, dress and pose every figure's rig. */
+/** One built animal per scene animal, of its model, posed and placed; animals of removed entries are thrown away. */
+function syncAnimals() {
+  const entries = editor.state.animals || [], built = editor.animals;
+  entries.forEach((entry, i) => {
+    if (built[i]?.id !== entry.model) {
+      if (built[i]) disposeAnimal(built[i]);
+      built[i] = createAnimal(entry.model);
+      scene.add(built[i].actor);
+    }
+    placeAnimal(built[i], entry);
+  });
+  for (const extra of built.splice(entries.length)) disposeAnimal(extra);
+}
+
+/** Place, dress and pose every figure's rig, and every animal. */
 export function applyAll() {
   syncRigs();
+  syncAnimals();
   editor.state.figures.forEach((figure, i) => {
     const look = lookOf(figure);
     setLook(editor.rigs[i], look, look === 'textured' ? texturesOf(figure.character) : null,

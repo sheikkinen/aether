@@ -33,7 +33,7 @@ export async function readGltf(source, readExternal = null) {
 }
 
 /** An accessor's values as a list of numbers per element. */
-function readAccessor({json, buffers}, index) {
+export function readAccessor({json, buffers}, index) {
   const accessor = json.accessors[index], view = json.bufferViews[accessor.bufferView];
   const [getter, size, scale] = NUMBER_TYPES[accessor.componentType];
   const width = COMPONENTS[accessor.type];

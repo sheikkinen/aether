@@ -3,6 +3,8 @@
 import {loadPoses, PRESETS} from './rig.js';
 import {load} from './vendor/js-yaml.mjs';
 import {CHARACTERS, characterReady, loadModels} from './characters.js';
+import {loadAnimals} from './animals.js';
+import {addAnimal, fillAnimalMenu, removeAnimal} from './editor/animal-panel.js';
 import {newScene} from './scene.js';
 import {setupDrawPanel} from './draw-panel.js';
 import {$, editor, F, status} from './editor/context.js';
@@ -30,6 +32,7 @@ await loadPoses(async name => {
   return answer.text();
 }, load);
 await loadModels(fetchModelFile);
+await loadAnimals(fetchModelFile);
 editor.state = newScene();
 
 $('preset').replaceChildren(...Object.entries(PRESETS).map(([key, pose]) => new Option(pose.label || pose.name, key)), new Option('Custom', 'custom'));
@@ -38,6 +41,8 @@ for (const [id, character] of Object.entries(CHARACTERS)) {
   option.disabled = !characterReady(id);
   $('character').add(option);
 }
+
+fillAnimalMenu();
 
 // figure and pose
 $('preset').onchange = event => setPreset(event.target.value);
@@ -50,6 +55,8 @@ $('look').onchange = event => {
 };
 $('figureAdd').onclick = addFigure;
 $('figureRemove').onclick = removeFigure;
+$('animalAdd').onclick = addAnimal;
+$('animalRemove').onclick = removeAnimal;
 $('resetJoint').onclick = () => {
   F().joints[editor.selected] = [0, 0, 0];
   markCustom();

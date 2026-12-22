@@ -4,6 +4,7 @@
 import * as T from './vendor/three.module.js';
 import {defaultState, JOINTS, PRESETS} from './rig.js';
 import {CHARACTERS, characterBounds, characterFor} from './characters.js';
+import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -31,11 +32,17 @@ export function placeFigure(rig, figure, halo) {
   rig.apply({rootY: figure.position[1], joints: figure.joints, halo});
 }
 
-/** The box around every figure's rig. */
-export function sceneBounds(rigs) {
+/** The box around every figure's rig and every animal. */
+export function sceneBounds(rigs, animals = []) {
   const box = new T.Box3();
   for (const rig of rigs) box.union(characterBounds(rig));
+  for (const animal of animals) box.union(animalBounds(animal));
   return box;
+}
+
+/** A new animal entry: the model in a clip at time 0, standing at x, z, turned to face the camera's right. */
+export function newAnimal(model, clip, [x, z] = [0, 0]) {
+  return {model, clip, time: 0, position: [x, 0, z], turn: 90, size: 1};
 }
 
 const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -67,6 +74,22 @@ function readFigure(raw, index) {
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), position: position.slice(), joints: readJoints(raw.joints, who)};
 }
 
+/** One animal of a scene: a known model, a clip by name, a moment in it, a place, a turn (degrees about the vertical)
+ * and a size against its natural one. Whether the clip exists is known only once the model is loaded. */
+function readAnimal(raw, index) {
+  const who = `Animal ${index + 1}`;
+  demand(raw && typeof raw === 'object', `${who}: not an animal`);
+  demand(typeof raw.model === 'string' && Object.hasOwn(ANIMALS, raw.model), `${who}: model must be one of ${Object.keys(ANIMALS).join(', ')}`);
+  demand(typeof raw.clip === 'string' && raw.clip.length > 0 && raw.clip.length <= 100, `${who}: clip must name one of the model's clips`);
+  demand(number(raw.time, 0, 60), `${who}: time must be 0–60 seconds`);
+  const position = raw.position;
+  demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
+    && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] like a figure's`);
+  demand(number(raw.turn, -360, 360), `${who}: turn must be -360–360 degrees`);
+  demand(number(raw.size, .25, 4), `${who}: size must be 0.25–4`);
+  return {model: raw.model, clip: raw.clip, time: raw.time, position: position.slice(), turn: raw.turn, size: raw.size};
+}
+
 /** The figures of a version 1 or 2 scene object, unchecked shape aside. */
 function rawFigures(raw) {
   if (raw.version === 2) return raw.figures;
@@ -83,6 +106,10 @@ export function readScene(raw, resolutionOk) {
   const active = raw.version === 2 ? raw.active : 0;
   demand(Number.isInteger(active) && active >= 0 && active < figures.length, 'active must name one of the figures');
   const scene = {version: 2, figures, active};
+  if (raw.animals !== undefined) {
+    demand(Array.isArray(raw.animals) && raw.animals.length <= MAX_ANIMALS, `animals must be a list of at most ${MAX_ANIMALS}`);
+    if (raw.animals.length) scene.animals = raw.animals.map(readAnimal);
+  }
   for (const key of ['halo', 'floor', 'skeleton']) { demand(typeof raw[key] === 'boolean', 'Expected boolean for ' + key); scene[key] = raw[key]; }
   demand(Array.isArray(raw.resolution) && raw.resolution.length === 2 && resolutionOk(raw.resolution.map(Number)), 'Unsupported output dimensions');
   scene.resolution = raw.resolution.map(Number);
@@ -108,20 +135,34 @@ function figureWords(figure, {character, pose}, named) {
   return said.length && named ? [own.name + ':', ...said].join(' ') : said.join(' ');   // a figure with nothing to say adds nothing
 }
 
+// What an animal is doing in each kind of clip, for the prompt; a clip not listed only names the animal.
+const CLIP_WORDS = [[/gallop_jump|jump/i, 'leaping'], [/gallop/i, 'galloping'], [/walk/i, 'walking'], [/eat/i, 'grazing'],
+  [/kick/i, 'kicking'], [/headbutt/i, 'butting with its head'], [/death/i, 'lying dead'], [/hitreact/i, 'flinching'],
+  [/sit/i, 'sitting'], [/idle/i, 'standing']];
+
+/** One sentence per animal in the scene: what it is and, from its clip, what it is doing. */
+export function animalWords(scene) {
+  return (scene.animals || []).map(({model, clip}) => {
+    const doing = CLIP_WORDS.find(([pattern]) => pattern.test(clip))?.[1];
+    const words = ANIMALS[model].prompt + (doing ? ' ' + doing : '');
+    return words[0].toUpperCase() + words.slice(1) + '.';
+  }).join(' ');
+}
+
 /** The first step's prompt: one figure gives its words, the action, then its pose; several give each figure's words
- * and pose, led by its name, then the action. */
+ * and pose, led by its name, then the action; the animals follow. */
 export function firstStepPrompt(scene, action, words) {
   const figures = sceneFigures(scene);
   if (figures.length === 1) {
     const [figure] = figures;
-    return [words.character ? CHARACTERS[figure.character].prompt : '', action, words.pose ? figure.description : ''].filter(Boolean).join(' ');
+    return [words.character ? CHARACTERS[figure.character].prompt : '', action, words.pose ? figure.description : '', animalWords(scene)].filter(Boolean).join(' ');
   }
-  return [...figures.map(figure => figureWords(figure, words, true)), action].filter(Boolean).join(' ');
+  return [...figures.map(figure => figureWords(figure, words, true)), action, animalWords(scene)].filter(Boolean).join(' ');
 }
 
 /** A later step's own prompt followed by the pose of each figure (named when there are several). */
 export function laterStepPrompt(scene, prompt, {pose}) {
   const figures = sceneFigures(scene);
   if (!pose) return prompt;
-  return [prompt, ...figures.map(figure => figureWords(figure, {character: false, pose}, figures.length > 1))].filter(Boolean).join(' ');
+  return [prompt, ...figures.map(figure => figureWords(figure, {character: false, pose}, figures.length > 1)), animalWords(scene)].filter(Boolean).join(' ');
 }

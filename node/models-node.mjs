@@ -3,20 +3,25 @@ import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadModels} from '../dist/characters.js';
+import {loadAnimals} from '../dist/animals.js';
 import {readPng} from './png-read.mjs';
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
-/** Load every character's model that is present in dist/models/. */
+/** Load every character's model and every animal that is present in dist/models/. */
 export async function loadModelsFromDisk() {
-  await loadModels(async (file, kind) => {
-    try {
-      if (kind === 'image') return await readPng(path.join(DIST, file));
-      const bytes = await readFile(path.join(DIST, file));
-      return kind === 'binary' ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes.toString('utf8');
-    } catch (error) {
-      if (error.code === 'ENOENT') return null;
-      throw error;
-    }
-  });
+  await loadModels(readDist);
+  await loadAnimals(readDist);
+}
+
+/** A file under dist/ as text, bytes (an ArrayBuffer) or RGBA pixels, or null when it is missing. */
+async function readDist(file, kind) {
+  try {
+    if (kind === 'image') return await readPng(path.join(DIST, file));
+    const bytes = await readFile(path.join(DIST, file));
+    return kind === 'binary' ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes.toString('utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
 }

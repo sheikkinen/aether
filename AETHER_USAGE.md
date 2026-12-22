@@ -126,6 +126,14 @@ Validation constraints:
 - `orthoScale`: positive vertical span; use 0.6..12 to preserve browser compatibility.
 - `halo`, `floor`, `skeleton`: boolean. CLI exports the figure and halo selection, but omits preview floor and joint-marker helpers regardless of the latter two flags.
 
+Animals (v2 scenes, optional): `animals` is a list of at most 4 entries `{model, clip, time, position: [x,y,z], turn, size}`.
+`model` is one of `dist/animals.js` `ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox,
+husky, shiba-inu); `clip` names one of the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...);
+`time` is seconds into it (held at the clip's end), `turn` degrees about +Y (0 faces +Z), `size` 0.25..4 times the
+animal's natural height in metres. An animal at `position` y 0 stands on the floor. Animals show in RGB and depth, not in
+the pose pass. Their files come from `node tools/fetch-animals.mjs`; a scene naming a missing model or clip is refused
+on import with the reason.
+
 Unsupported schema additions must not be presumed functional. In v1, there is no actor array, root X/Z translation field, arbitrary prop manifest, IK target, independent dress control, camera roll field or collision solver. Extend the code deliberately if required.
 
 ## 4. Coordinate system and FK

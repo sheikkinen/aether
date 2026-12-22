@@ -123,6 +123,28 @@ matched by aiming each Aether limb along the file's bone, so a file's proportion
 depth a guess, a second view of the same moment settles it. Method, sources and measured accuracy are in
 `docs/openpose-to-aether.md`.
 
+## Animals
+
+A scene can hold up to four animals beside its figures (the *Animals* panel; `animals:` in the scene file). An animal
+is posed by its own moves rather than by Aether's joints: each entry names the model, one of its moves (`clip`) and a
+moment in it in seconds, plus a place, a turn about the vertical in degrees and a size against its natural one:
+
+```yaml
+animals:
+  - {model: horse, clip: Gallop, time: 0.3, position: [1.2, 0, 0], turn: 90, size: 1}
+```
+
+Animals show in the RGB and depth passes and in Draw's prompt ("A brown horse galloping."); the pose pass leaves them
+out, since OpenPose has no animal skeleton. The twelve models (horse, white horse, donkey, cow, bull, alpaca, deer,
+stag, wolf, fox, husky, Shiba Inu; twelve or thirteen moves each: walk, gallop, jump, eat, idle, kick, headbutt,
+death...) are Quaternius's Ultimate Animated Animal Pack, CC0. They are not part of the repository:
+
+```bash
+node tools/fetch-animals.mjs
+```
+
+puts them in `dist/models/animals/`. Until then an animal shows in the menu as "(model missing)".
+
 ## Workflow integration
 
 Aether is designed to be an upstream geometry stage in an image-generation pipeline, rather than a replacement for an image model.
@@ -238,13 +260,15 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── editor/             The editor, in layers that import only the ones above them:
 │   │   ├── context.js      shared editor state (the scene, the selection)
 │   │   ├── view.js         3D viewport: renderer, camera, RGB, depth and pose passes
-│   │   ├── figures.js      one rig per figure, posed and dressed in its look
+│   │   ├── figures.js      one rig per figure, posed and dressed in its look; the animals
+│   │   ├── animal-panel.js the animal list and the edited animal's move, place and size
 │   │   ├── panels.js       joint list, inspector, figure list, presets
 │   │   └── files.js        scene YAML, pose import, exports, overlay and background
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── scene.js            Scene files: figures, camera, validation
 │   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
 │   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
+│   ├── animals.js          Animals from glTF, posed by their own clips
 │   ├── software.js         CPU triangle rasterizer and depth buffering
 │   ├── texture.js          Looks: bare and textured figures
 │   ├── draw-panel.js       Drawing through ComfyUI (with comfy.js and workflows/)
@@ -258,6 +282,7 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   ├── openpose-fit.mjs    OpenPose keypoints (one or two views) fitted to an Aether pose
 │   ├── pose-views.mjs      Front, side and top renders of a pose for checking
 │   ├── pose-contacts.mjs   Where a pose touches the floor
+│   ├── fetch-animals.mjs   Download the animal models (CC0) into dist/models/animals/
 │   └── export-human.py     Blender export of a skinned body
 ├── examples/
 │   └── reclining.yaml      Complete reproducible example scene
