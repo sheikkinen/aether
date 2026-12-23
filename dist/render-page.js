@@ -1,6 +1,7 @@
 // The render page (B-24): render.html#yaml=<scene> solves and draws the scene with the CPU renderer render.mjs uses
 // (no WebGL needed), shows the colour, depth and pose pictures side by side with a Download PNG link each, and writes
 // the report and any error with its hint as plain text, for an agent that reads the page instead of the pictures.
+// B-27: each named close-up follows the main pictures, seen from its own camera; #closeup=<name>& draws only that one.
 import {load} from './vendor/js-yaml.mjs';
 import {readScene} from './scene.js';
 import {renderSize} from './resolutions.js';
@@ -20,14 +21,27 @@ function say(line) {
   $('report').textContent += line + '\n';
 }
 
-/** Draw one read scene's three pictures: {lines, missed, pictures: [[id, pixels]], size}. */
-async function drawScene(state) {
+/** The three pictures of a built, staged scene seen through a scene camera entry: [[id, pixels]]. */
+function passesThrough(state, built, bounds, entry) {
+  const [w, h] = state.resolution, camera = sceneCamera(entry, w, h), view = softwareView(w, h);
+  return [['rgb', colourPass(view, built.scene, camera)], ['depth', depthPass(view, built.scene, camera, bounds)], ['pose', posePass(built.rigs, camera, w, h)]];
+}
+
+/** A named close-up's camera as a scene camera entry (render.mjs --closeup's): its own place, aim and roll. */
+function closeupEntry(state, closeup) {
+  const {shot, roll, ...camera} = state.camera;
+  return {...camera, ...structuredClone(closeup.camera), fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};
+}
+
+/** Draw one read scene: {lines, missed, pictures: [[id, pixels]], size, closeups: [[name, pictures]]}; with `only`,
+ * the pictures are that close-up's alone (an error when the scene has no close-up of that name). */
+async function drawScene(state, only = null) {
   const built = await buildScene(state, {texturesFor});
-  const {solved, bounds, lines} = stageScene(state, built);
-  const [w, h] = state.resolution, camera = sceneCamera(state.camera, w, h), view = softwareView(w, h);
-  const pictures = [['rgb', colourPass(view, built.scene, camera)]];
-  pictures.push(['depth', depthPass(view, built.scene, camera, bounds)], ['pose', posePass(built.rigs, camera, w, h)]);
-  return {lines, missed: solved?.missed ?? 0, pictures, size: [w, h]};
+  const {solved, bounds, lines} = stageScene(state, built), closeups = state.closeups ?? [];
+  if (only && !closeups.some(c => c.name === only)) throw Error(`No close-up named ${only}: the scene's are ${closeups.map(c => c.name).join(', ') || 'none'}`);
+  const shown = only ? [] : closeups;
+  const pictures = only ? passesThrough(state, built, bounds, closeupEntry(state, closeups.find(c => c.name === only))) : passesThrough(state, built, bounds, state.camera);
+  return {lines, missed: solved?.missed ?? 0, pictures, size: state.resolution, closeups: shown.map(c => [c.name, passesThrough(state, built, bounds, closeupEntry(state, c))])};
 }
 
 /** A canvas showing RGBA pixels, and a Download PNG link for it named aether-<pass>.png (prefixed by the beat). */
@@ -43,12 +57,18 @@ function pictureFigure([id, pixels], [w, h], prefix) {
   return figure;
 }
 
-/** Show one drawn scene as a row of its pictures under a heading, and its report lines. */
-function showDrawn(drawn, heading, prefix) {
+/** A row of pictures under a heading (none: no heading). */
+function showRow(pictures, size, heading, prefix) {
   const row = Object.assign(document.createElement('section'), {className: 'row'});
   if (heading) row.append(Object.assign(document.createElement('h2'), {textContent: heading}));
-  row.append(...drawn.pictures.map(picture => pictureFigure(picture, drawn.size, prefix)));
+  row.append(...pictures.map(picture => pictureFigure(picture, size, prefix)));
   $('pictures').append(row);
+}
+
+/** Show one drawn scene as a row of its pictures under a heading, a row per close-up, and its report lines. */
+function showDrawn(drawn, heading, prefix) {
+  showRow(drawn.pictures, drawn.size, heading, prefix);
+  for (const [name, pictures] of drawn.closeups) showRow(pictures, drawn.size, `close-up ${name}`, `${prefix}closeup-${name}-`);
   if (heading) say(heading + ':');
   drawn.lines.forEach(say);
   if (!drawn.lines.length) say('(no constraints)');
@@ -56,7 +76,7 @@ function showDrawn(drawn, heading, prefix) {
 
 /** Read the link, load what the scene names, draw it (or each beat) and say how it went. */
 async function renderFromLink() {
-  const {yaml, beats} = await sceneFromHash(location.hash);
+  const {yaml, beats, closeup} = await sceneFromHash(location.hash);
   $('scene').textContent = yaml;
   await loadForScene(yaml);
   const state = readScene(load(yaml), renderSize);
@@ -65,9 +85,10 @@ async function renderFromLink() {
   let missed = 0;
   for (const [name, scene] of shown) {
     await pause();
-    const drawn = await drawScene(scene);
+    const drawn = await drawScene(scene, closeup);
     missed += drawn.missed;
-    showDrawn(drawn, name && `beat ${name} (${scene.camera.shot ? shotWords(scene) : 'camera'})`, name ? name + '-' : '');
+    const heading = closeup ? `close-up ${closeup}` : name && `beat ${name} (${scene.camera.shot ? shotWords(scene) : 'camera'})`;
+    showDrawn(drawn, name && closeup ? `beat ${name}, ${heading}` : heading, (name ? name + '-' : '') + (closeup ? `closeup-${closeup}-` : ''));
   }
   return missed;
 }

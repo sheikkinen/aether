@@ -23,7 +23,8 @@ function percentDecoded(text) {
   catch { return text.replace(/%[0-9A-Fa-f]{2}/g, code => { try { return decodeURIComponent(code); } catch { return code; } }); }
 }
 
-/** Read a link's hash ("#beats&yaml=..." or "#z=..."): {yaml, beats}; an error says how to write the link. */
+/** Read a link's hash ("#beats&yaml=...", "#closeup=<name>&yaml=..." or "#z=..."): {yaml, beats} and the close-up's
+ * name when one is asked for (B-27); an error says how to write the link. */
 export async function sceneFromHash(hash) {
   const text = hash.replace(/^#/, ''), at = text.search(/(^|&)(yaml|z)=/);
   if (at < 0) throw Error('The link holds no scene: write render.html#yaml=<the scene YAML, URL-encoded>');
@@ -31,18 +32,20 @@ export async function sceneFromHash(hash) {
   let [, kind, value] = /^(yaml|z)=([\s\S]*)$/.exec(rest);
   const trailing = /&beats$/.test(value);   // "...&beats" after the scene is read as the flag too
   if (trailing) value = value.slice(0, -'&beats'.length);
-  const beats = flags.includes('beats') || trailing;
-  if (kind === 'yaml') return {yaml: percentDecoded(value), beats};
+  const beats = flags.includes('beats') || trailing, named = flags.find(flag => flag.startsWith('closeup='));
+  const asked = named ? {closeup: percentDecoded(named.slice('closeup='.length))} : {};
+  if (kind === 'yaml') return {yaml: percentDecoded(value), beats, ...asked};
   try {
-    return {yaml: new TextDecoder().decode(await streamed(fromBase64url(percentDecoded(value)), DecompressionStream)), beats};
+    return {yaml: new TextDecoder().decode(await streamed(fromBase64url(percentDecoded(value)), DecompressionStream)), beats, ...asked};
   } catch {
     throw Error('#z= must be base64url of the YAML compressed with raw deflate (see AGENTS.md); or use #yaml= with the YAML URL-encoded');
   }
 }
 
-/** The hash of a link to a scene: #yaml= (URL-encoded) or, with compress, #z= (base64url of raw deflate). */
-export async function hashForScene(yaml, {beats = false, compress = false} = {}) {
-  const flag = beats ? 'beats&' : '';
+/** The hash of a link to a scene: #yaml= (URL-encoded) or, with compress, #z= (base64url of raw deflate); with
+ * closeup, only that close-up is drawn (B-27). */
+export async function hashForScene(yaml, {beats = false, compress = false, closeup = null} = {}) {
+  const flag = (beats ? 'beats&' : '') + (closeup ? `closeup=${encodeURIComponent(closeup)}&` : '');
   if (!compress) return `#${flag}yaml=${encodeURIComponent(yaml)}`;
   return `#${flag}z=${toBase64url(await streamed(new TextEncoder().encode(yaml), CompressionStream))}`;
 }

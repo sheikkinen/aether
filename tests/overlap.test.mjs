@@ -34,7 +34,7 @@ await test('A figure\'s hand pushed into its own trunk is reported; arms resting
   assert.ok(lines.some(line => /^overlap: A's left (hand|forearm) is \d+\.\d cm inside its own (hips|waist|chest)$/.test(line)), lines.join('\n'));
   assert.ok(overlap > STRICT_DEPTH);
   const resting = sceneOf(['A']);
-  assert.deepEqual(stageScene(resting, await buildScene(resting)).lines, []);
+  assert.deepEqual(stageScene(resting, await buildScene(resting)).lines, ['overlap: A: clear']);   // B-27: a lone figure says it is clear
 });
 
 await test('The overlap line stands beside a report with nothing missed, and held hands do not count against each other', async () => {
@@ -49,5 +49,10 @@ await test('The overlap line stands beside a report with nothing missed, and hel
 
 await test('A body whose whole trunk is one shape (Yasmine) is split by height, so her hanging arms are not inside it', async () => {
   const scene = readScene({figures: [{name: 'Yasmine', character: 'yasmina', position: [0, 0.99, 0]}], camera: {shot: 'full shot, on yasmine'}}, () => true);
-  assert.deepEqual(overlapLines(scene.figures, (await buildScene(scene)).rigs).lines, []);
+  assert.deepEqual(overlapLines(scene.figures, (await buildScene(scene)).rigs).lines, ['overlap: Yasmine: clear']);
+});
+
+await test('A lone figure gets its overlap line too: clear, or its own self-overlap (B-27)', async () => {
+  const scene = sceneOf(['Nefertiti']);
+  assert.deepEqual(overlapLines(scene.figures, (await buildScene(scene)).rigs), {lines: ['overlap: Nefertiti: clear'], deepest: 0});
 });

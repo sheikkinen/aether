@@ -47,3 +47,12 @@ await test('The page fetches only what the scene names: its characters, a textur
   assert.deepEqual([...named.props], ['cross']);
   assert.deepEqual([...namedModels(null).characters], []);
 });
+
+await test('#closeup=<name>& names the one close-up the page draws, plain or compressed, beside beats (B-27)', async () => {
+  for (const compress of [false, true]) {
+    const hash = await hashForScene(SCENE, {compress, closeup: 'praying hands'});
+    assert.ok(hash.startsWith('#closeup=praying%20hands&'), hash.slice(0, 40));
+    assert.deepEqual(await sceneFromHash(hash), {yaml: SCENE, beats: false, closeup: 'praying hands'});
+  }
+  assert.deepEqual(await sceneFromHash('#beats&closeup=hands&yaml=' + encodeURIComponent(SCENE)), {yaml: SCENE, beats: true, closeup: 'hands'});
+});

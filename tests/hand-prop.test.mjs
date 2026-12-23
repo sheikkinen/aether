@@ -2,43 +2,20 @@
 // hand bones in tests/hand-bones.json (Nefertiti's right hand under a forearm bone, one triangle per bone), cut by
 // tools/cut-hand.mjs, written and read back as the released model would be.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import * as T from '../dist/vendor/three.module.js';
-import {cutHand, handFiles} from '../tools/cut-hand.mjs';
-import {readModel} from '../dist/skinned.js';
 import {HAND_FILES, hasHandModel, setHandModel} from '../dist/hand-prop.js';
 import {readProps} from '../dist/props.js';
 import {gripLines} from '../dist/grips.js';
 import {buildScene} from '../dist/build-scene.js';
 import {namedModels, neededFiles} from '../dist/scene-files.js';
 import {sceneOf} from './hand-fixtures.mjs';
+import {smallHand} from './hand-model-fixture.mjs';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 
 await loadPosesFromDisk();
 const test = (name, run) => Promise.resolve().then(run).then(() => console.log(name, 'PASS'));
-const HAND_BONES = JSON.parse(readFileSync(new URL('./hand-bones.json', import.meta.url), 'utf8')).human;
-
-/** A body of a forearm and Nefertiti's right hand: one small triangle on each bone, one on the forearm (cut away). */
-function smallBody() {
-  const right = HAND_BONES.findIndex(bone => bone.name === 'Hand.R'), from = new Map();
-  const bones = [{name: 'Forearm.R', parent: -1, head: [-0.33, 1.17, -0.01]}];
-  HAND_BONES.forEach((bone, i) => {
-    if (i < right) return;
-    from.set(i, bones.length);
-    bones.push({...bone, parent: i === right ? 0 : from.get(bone.parent)});
-  });
-  const position = [], skinIndex = [], skinWeight = [], index = [];
-  bones.forEach((bone, b) => [[0, 0, 0], [0.004, 0, 0], [0, 0.004, 0]].forEach(([x, y, z], k) => {
-    position.push(bone.head[0] + x, bone.head[1] + y, bone.head[2] + z);
-    skinIndex.push(b, 0, 0, 0); skinWeight.push(1, 0, 0, 0); index.push(b * 3 + k);
-  }));
-  const n = position.length / 3, arrays = {position: new Float32Array(position), normal: new Float32Array(n * 3).fill(0.5),
-    skinIndex: new Uint16Array(skinIndex), skinWeight: new Float32Array(skinWeight), index: new Uint32Array(index)};
-  return {bones, arrays};
-}
-
-const hand = cutHand(smallBody()), files = handFiles(hand), info = JSON.parse(files.json);
-setHandModel({...readModel(info, files.bin.buffer.slice(files.bin.byteOffset, files.bin.byteOffset + files.bin.byteLength)), side: info.side, forearm: info.forearm});
+const {hand, info, model: HAND_MODEL} = smallHand();
+setHandModel(HAND_MODEL);
 
 await test('The cut keeps the hand bones from the hand down (root first) and only the triangles wholly on them', () => {
   assert.equal(hand.bones.length, 20);
@@ -95,7 +72,7 @@ await test('Without the model the prop is skipped with a warning and the grip is
     assert.match(gripLines(scene.figures, [rig])[0], /fist not shown/);
   } finally {
     console.warn = warn;
-    setHandModel({...readModel(info, files.bin.buffer.slice(files.bin.byteOffset, files.bin.byteOffset + files.bin.byteLength)), side: info.side, forearm: info.forearm});
+    setHandModel(HAND_MODEL);
   }
   assert.ok(hasHandModel());
   assert.match(warnings.join('\n'), /the hand prop needs models\/hand\.json/);

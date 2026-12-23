@@ -152,5 +152,6 @@ export function overlapLines(figures, rigs, held = new Map()) {
   const shapes = rigs.map(bodyShape), found = [];
   figures.forEach((a, i) => figures.slice(i + 1).forEach((b, k) => found.push(pairLine(a.name, b.name, shapes[i], shapes[i + 1 + k], held.get(`${i}:${i + 1 + k}`)))));
   figures.forEach((figure, i) => { const own = selfLine(figure.name, shapes[i]); if (own) found.push(own); });
+  if (figures.length === 1 && !found.length) found.push({line: `overlap: ${figures[0].name}: clear`, depth: 0});   // B-27: a lone figure says so too
   return {lines: found.map(entry => entry.line), deepest: Math.max(0, ...found.map(entry => entry.depth))};
 }

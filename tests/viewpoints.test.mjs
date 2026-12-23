@@ -160,8 +160,8 @@ await test('A Dutch angle rolls the picture by its degrees within 0.5°, the pos
 await test('A two-shot holds both figures; over the shoulder looks past the first at the second', async () => {
   const world = await worldOf(sceneOf(['Kali', 'Nefertiti'], {turn: 90}));
   const two = shotCamera(world, 'two-shot, on kali and nefertiti');
-  const boxes = shotPoints(two.shot, world);
-  assert.equal(boxes.length, 16);
+  const boxes = shotPoints(two.shot, world);   // B-27: each figure's drawn surface, not its box's corners
+  for (const rig of world.rigs) assert.ok(boxes.some(point => point.distanceTo(figurePoint(rig, 'chest')) < .3), 'both figures framed');
   const seen = pictureBox(boxes, two.camera);
   assert.ok(seen.halfX <= 1 && seen.halfY <= 1 && Math.max(seen.halfX, seen.halfY) > .75, 'both figures inside and filling');
   const over = shotCamera(world, 'over the shoulder, three-quarter right, on kali and nefertiti').entry;

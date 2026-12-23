@@ -11,6 +11,7 @@ import {ANGLES, LENSES, SHOT_SIZES, SIDES, isPart} from './shots.js';
 import {pointOf} from '../constraints/refs.js';
 import {pointIn} from '../constraints/points.js';
 import {rollCamera} from './roll.js';
+import {fingersOf} from '../constraints/praying.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const LOOK_UP = new Set(['low', 'worms-eye']), FLAT_UP = 20, CENTRED = .05;   // a low angle that looks up less than this many degrees (of its 30) reads as nearly level
@@ -28,12 +29,28 @@ function headPoint(rig, offset) {
   return rig.keypoint ? rig.keypoint('head', offset) : rig.joints.head.localToWorld(V(...offset));
 }
 
+const SURFACE = 900;   // drawn points sampled from a figure for a full or wide shot (B-27)
+
+/** Points of a figure's drawn surface as posed (skin, shapes, gown, wings, props), about SURFACE of them: what a full
+ * shot frames (B-27), so a kneeling, sitting or lying body is framed by its own extent, not its box's corners. */
+function surfaceOf(rig) {
+  rig.actor.updateMatrixWorld(true);
+  const meshes = [];
+  rig.actor.traverseVisible(node => { if (node.isMesh && node.geometry?.attributes?.position) meshes.push(node); });
+  const total = meshes.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count, 0), step = Math.max(1, Math.floor(total / SURFACE)), out = [];
+  for (const mesh of meshes) {
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i += step) out.push((mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(positions, i)).applyMatrix4(mesh.matrixWorld));
+  }
+  return out;
+}
+
 /** A figure's landmarks in the world: face points, chest, waist, mid-thigh, its shoulders and its box. */
 function figureMarks(rig, box) {
   const marks = Object.fromEntries(Object.entries(HEAD_MARKS).map(([name, offset]) => [name, headPoint(rig, offset)]));
   const thigh = ['hipL', 'kneeL', 'hipR', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(4);
   return {...marks, crown: CROWN.map(offset => headPoint(rig, offset)), eyePair: [[.042, .103, .114], [-.042, .103, .114]].map(offset => headPoint(rig, offset)), chest: figurePoint(rig, 'chest'), waist: figurePoint(rig, 'belly'), midThigh: thigh, knees: ['kneeL', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(2),
-    leftShoulder: figurePoint(rig, 'leftShoulder'), rightShoulder: figurePoint(rig, 'rightShoulder'), box};
+    leftShoulder: figurePoint(rig, 'leftShoulder'), rightShoulder: figurePoint(rig, 'rightShoulder'), box, surface: () => surfaceOf(rig)};
 }
 
 /** An animal's or prop's head in the world, or null when it names none. */
@@ -68,7 +85,7 @@ const corners = box => [box.min.x, box.max.x].flatMap(x => [box.min.y, box.max.y
 /** The points a shot size must fit on one subject, erroring when the subject lacks the landmark. */
 function spanPoints(marks, size) {
   const shape = SHOT_SIZES[size];
-  if (shape.box) return corners(marks.box);
+  if (shape.box) return marks.figure ? marks.surface() : corners(marks.box);   // B-27: a figure by its posed surface
   if (!marks.figure && !marks.head && ['extreme-close-up', 'close-up'].includes(size)) throw Error(`camera.shot: a ${size} needs a head, and ${marks.name} has none`);
   const extra = shape.top === 'headTop' ? marks.crown : shape.top === 'brow' ? marks.eyePair : null;   // the whole crown; both eyes
   return [marks[shape.top], marks[shape.bottom], ...(extra ?? [])];
@@ -85,13 +102,24 @@ function pairYaw(world, a, b) {
 }
 
 const PART_REACH = {'close-up': .11, 'extreme-close-up': .05};   // metres round a framed part (B-25): a hand fills a close-up
+const HAND_LENGTH = .19;   // metres from wrist to fingertips at the Angel's size (B-27): a hand close-up holds them all
+const HAND_SIDE = Object.freeze({leftHand: 'L', leftWrist: 'L', wristL: 'L', rightHand: 'R', rightWrist: 'R', wristR: 'R'});
 
-/** A close-up on one or two body parts (B-25): a small ball round each part, turned from the first part's entity's
- * facing (two parts: square to the line between them, as a pair). */
+/** The balls a part close-up holds, [centre, radius]: a ball round the part; for a hand (B-27), half-size balls round
+ * its wrist and its fingertips, along the hand's fingers, so the whole hand fills the frame with a margin. */
+function partBalls(world, ref, reach) {
+  const centre = pointIn(world, ref), side = ref.kind === 'figure' ? HAND_SIDE[ref.point] : null;
+  if (!side) return [[centre, reach]];
+  const rig = builtOf(world, ref), wrist = figurePoint(rig, side === 'L' ? 'leftWrist' : 'rightWrist');
+  return [[wrist.clone(), reach / 2], [wrist.addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x), reach / 2]];
+}
+
+/** A close-up on one or two body parts (B-25): a small ball round each part (and round a hand's fingertips, B-27),
+ * turned from the first part's entity's facing (two parts: square to the line between them, as a pair). */
 function partPlan(shot, world, names, list) {
   const reach = PART_REACH[shot.size], refs = list.map(name => pointOf(names, name, `camera.shot subject ${name}`));
   const centres = refs.map(ref => pointIn(world, ref)), offsets = [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)];
-  const points = centres.flatMap(centre => offsets.map(offset => centre.clone().addScaledVector(offset, reach)));
+  const points = refs.flatMap(ref => partBalls(world, ref, reach)).flatMap(([centre, radius]) => offsets.map(offset => centre.clone().addScaledVector(offset, radius)));
   const ends = refs.map((ref, k) => ({ref: {kind: ref.kind, index: ref.index}, box: new T.Box3().setFromPoints([centres[k]])}));
   const pair = ends.length === 2 && centres[0].distanceTo(centres[1]) > .05;
   return {fill: SHOT_SIZES[shot.size].fill, points, pair, yaw: pair ? pairYaw(world, ...ends) : entityYaw(world, ends[0].ref)};
@@ -177,7 +205,7 @@ const lookUp = ({position, target}) => Math.asin((target[1] - position[1]) / Mat
 function solveWithLens(shot, world, [w, h], fov) {
   const plan = framePlan(shot, world), aspect = w / h, roll = shot.angle === 'dutch' ? shot.dutch : 0;
   const target = new T.Box3().setFromPoints(plan.points).getCenter(V()), tan = Math.tan(fov * RAD / 2);
-  const square = Math.max(NEAREST, firstDistance(plan, fov, aspect)), near = square * .75, far = square * 1.6;   // a tilted span may not pull the camera in or push it off far
+  const square = Math.max(NEAREST, firstDistance(plan, fov, aspect)), near = square * (plan.box ? .25 : .75), far = square * 1.6;   // a tilted span may not pull the camera in or push it off far; a figure's surface (B-27) is seldom as wide as its widest side
   let d = square, camera;
   for (let round = 0; round < 24; round++) {
     camera = aimedCamera(target.clone().addScaledVector(directionOf(shot, plan, target, d), d), target, fov, aspect, roll);
