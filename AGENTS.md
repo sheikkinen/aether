@@ -111,7 +111,9 @@ Props.
 - A point is `name.point` or a world point `[x, y, z]` in metres (y up; the floor is y 0).
 - Figure points: `head`, `face`, `neck`, `chest`, `back`, `belly`, `pelvis`, `leftShoulder`, `leftElbow`, `leftHand`,
   `leftWrist`, `leftHip`, `leftKnee`, `leftFoot`, `leftAnkle`, `leftSole`, the same with `right`, and `centre`, `top`.
-  Left and right are the figure's own.
+  Left and right are the figure's own. On a hand with fingers (B-27): `leftHand` is the middle of the palm,
+  `leftFingertips` the middle fingertip, `leftHeel` the heel of the palm, `leftThumb` the thumb tip (and `right...`);
+  each works in `reach`, `contact`, `look_at` and a close-up.
 - Animal points are its joints: `head`, `neck`, `spine`, `tail`, `frontFootL`, `hindFootR`, ...
 - Prop points: the cross has `leftNail`, `rightNail`, `feetNail` and `footrest`; the fallen Triceratops `skull`,
   `hornTip` and `ribcage`; the hill `crest`.
@@ -172,12 +174,15 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   prop on that wrist: `props: [{prop: hand, joint: wristR}, {prop: hand, joint: wristL}]` (B-26), a hand with fingers
   that replaces its own. The hand model comes with the bodies (`node tools/fetch-characters.mjs`, or
   `node tools/cut-hand.mjs` from `human.bin`); without it the prop is skipped with a warning.
-- **Praying hands** (B-27): `{contact: [who.leftHand, who.rightHand], at: who.chest, offset: [0, -0.08, 0.18]}`, a
-  figure's own two hands. They take `flat` (an explicit `hands:` wins) and are pressed palm to palm, fingers up. It is
-  met only when the wrists are within 2 cm, the palms within 15° of facing, each hand's fingers within 25° of up, and
-  the wrists above the elbows: `met (0.7 cm, palms 1°, fingers 0° from up)`, or `MISSED by fingers 32° from up
-  (1.0 cm, palms 4°)`. Meet them in front of the chest, 15 to 20 cm out: lower, the wrist cannot bend the fingers up.
-  `elbow: down` keeps the elbows in. The recipe is in § 6.
+- **Praying hands** (B-27): `{contact: [who.leftHand, who.rightHand], at: who.chest, offset: [0, -0.04, 0.22]}`, a
+  figure's own two hands. They take `flat` (an explicit `hands:` wins) and are pressed flat together along their length,
+  heels and fingertips touching, fingers up. It is met only when the palms are pressed (within 1 cm), the palms face
+  within 15°, the fingers point within 25° of the chest's up and within 15° of each other, the middle fingertips are
+  within 1.5 cm, the thumbs lie nearer the chest than the palms, and the wrists sit between the elbows and the
+  fingertips in height: `met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)`, or
+  `MISSED by tips 3.3 cm (...)`, `MISSED by wrists 2.1 cm below the elbows (...)`. Meet them about 22 cm in front of the
+  chest: nearer, a forearm passes into the chest; lower, the wrists drop under the elbows. `elbow: down` keeps the
+  elbows in. The recipe is in § 6.
 - **`fingers: up`, `forward` or `down`** on `contact` and `hold_hands` turns the hands' fingers that way (own-hands
   `contact` defaults to `up`); the line adds `fingers N° from forward`.
 - **Holding hands:** `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}`. Grips: `clasp` (the default),
@@ -479,13 +484,14 @@ figures:
 constraints:
   - {pose: nefertiti, base: kneeling}
   - {on_ground: nefertiti}
-  - {contact: [nefertiti.leftHand, nefertiti.rightHand], at: nefertiti.chest, offset: [0, -0.08, 0.18], elbow: down}
+  - {contact: [nefertiti.leftHand, nefertiti.rightHand], at: nefertiti.chest, offset: [0, -0.04, 0.22], elbow: down}
   - {look_at: nefertiti, target: [0, 0, 1.2]}
 camera: {shot: "full shot, three-quarter right, on nefertiti"}
 closeups:
   - {name: hands, shot: "close-up, three-quarter right, on nefertiti.leftHand and nefertiti.rightHand"}
 ```
 
-The report: `3. contact: ...: met (0.7 cm, palms 1°, fingers 0° from up)` and `overlap: Nefertiti: clear`.
+The report: `3. contact: ...: met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)` and
+`overlap: Nefertiti: clear`. Conan prays from the same lines (`met (0.0 cm, palms 10°, ...)`).
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).

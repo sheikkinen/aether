@@ -526,18 +526,29 @@ closeups:
 - `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
   `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
   figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).
-- Praying hands (B-27, `dist/constraints/praying.js`): `contact` on a figure's own `leftHand` and `rightHand` gives
-  both hands `flat` (an explicit `hands:` wins), presses them with the fingers up, and is met only when the wrists are
-  within 2 cm past the hands' thickness, the palms within 15° of facing each other, each hand's fingers (wrist to the
-  mean fingertip) within 25° of the word's way, and the wrists above the elbows. The solve tries the elbow leans
-  (`elbow:` first) and keeps the first that holds. The line gives the numbers: `met (0.7 cm, palms 1°, fingers 0° from
-  up)`; a miss leads with what is over: `MISSED by fingers 32° from up (1.0 cm, palms 4°)`, `MISSED by wrists 3 cm
-  below the elbows (...)`.
+- Hand points (B-27 addendum, `dist/hand-points.js`): on a hand with finger bones (a skinned body's, or the hand prop
+  on that wrist) everything is measured by structure from its finger chains (`dist/fingers.js`) in the posed bones and
+  skin: `leftHand` is the middle of the skin owned by the hand bone and every bone under it that is not a finger chain
+  (Conan's hand bone; the Nefertitis' metacarpals, where the hand bone alone owns only a strip at the wrist);
+  `leftFingertips` the middle finger's farthest skin along its last bone; `leftThumb` the same on the thumb;
+  `leftHeel` the palm point moved back half the palm's length (wrist to the middle knuckle). All four are reach and
+  contact ends of the arm (`LIMB_OF`). A hand without finger bones (the mannequin, the Angel) keeps the points of
+  `refs.js` `FIGURE_POINTS`.
+- Hand axes (`palmAxes`): on a hand with finger bones, the line from the wrist to the four knuckles and the palm's
+  normal across the knuckles, from the posed bones, whatever the grip, so `palm:` words turn the hand the picture
+  shows; a hand without them hangs its fingers down, the palm forward (shapes) or toward the thigh (a skin).
+- Praying hands (`dist/constraints/praying.js`): `contact` on a figure's own `leftHand` and `rightHand` gives both
+  hands `flat` (an explicit `hands:` wins) and presses them flat together along their length: each hand's line from
+  heel to middle fingertip (`pressAxes`) turned up the chest, the palms facing, the palm points as far apart as puts
+  the fingertips 1 cm apart (`pressGap`: the skin of the palm stands off that line, so the palm points may meet). The
+  solve tries the elbow leans (`elbow:` first) and keeps the best. Met when: the palm points within 1 cm of that gap;
+  the palms facing within 15°; the finger lines within 25° of the chest's up and within 15° of each other; the middle
+  fingertips within 1.5 cm; each thumb tip nearer the chest than its palm; each wrist above its elbow and below its
+  fingertips. The line: `met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)`; a miss leads
+  with what is over: `MISSED by tips 3.3 cm (0.0 cm, palms 4°, ...)`, `MISSED by wrists 2.1 cm below the elbows (...)`,
+  `a thumb 2.2 cm out from the chest`. A hand without finger bones is measured without its thumb.
 - `fingers: up|forward|down` on `contact` and `hold_hands` turns the hands so their fingers point that way (`up` and
   `down` the world's, `forward` the first figure's front); own-hands `contact` defaults to `up`, others have none.
-- Hand axes: a skinned body's palm and finger directions are measured from its own hand bones at rest
-  (`skinned.js` handAxesOf), so `palm:` and `fingers:` turn the hand the picture shows; a body without finger bones
-  uses the forearm's line, and a hand prop the axes it was built to.
 - Overlap report (`dist/constraints/overlap.js`): each body is a set of capsules round its segments (radius: the median
   distance of its own surface points). One `overlap:` line per pair: `clear` (over 0.5 cm apart), `touch near ...`
   (2 cm or less inside), or `X's <part> is n cm inside Y near the <part>`; held hands and hand-on-forearm pairs of a
