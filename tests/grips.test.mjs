@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../dist/vendor/three.module.js';
 import {fingerChains, fingerTurns} from '../dist/fingers.js';
+import {handRoots} from '../dist/skinned.js';
 import {GRIP_WORDS, gripLines, readHands} from '../dist/grips.js';
 import {newScene, poseFigure, readScene} from '../dist/scene.js';
 import {buildScene} from '../dist/build-scene.js';
@@ -36,7 +37,7 @@ function reachOf(bones, chain, hand, {world, at}) {
 
 for (const [body, bones] of Object.entries(BODIES)) {
   await test(`${body}: five finger chains in each hand, the thumb found, and fist curls all five`, () => {
-    const chains = fingerChains(T, bones);
+    const chains = fingerChains(T, bones, handRoots(bones));
     assert.deepEqual(chains.map(chain => chain.side).sort(), ['L', 'R']);
     for (const chain of chains) {
       assert.equal(Object.keys(chain.chains).length, 5);
@@ -51,7 +52,7 @@ for (const [body, bones] of Object.entries(BODIES)) {
 }
 
 await test('Only the three chain bones turn: a metacarpal keeps its turn, and every grip leaves other bones alone', () => {
-  const bones = BODIES.human, chains = fingerChains(T, bones), inChain = new Set(chains.flatMap(chain => Object.values(chain.chains).flat()));
+  const bones = BODIES.human, chains = fingerChains(T, bones, handRoots(bones)), inChain = new Set(chains.flatMap(chain => Object.values(chain.chains).flat()));
   for (const grip of GRIP_WORDS) {
     fingerTurns(T, bones, grip, chains).forEach((turn, i) => {
       if (!inChain.has(i)) assert.ok(turn.equals(new T.Quaternion()), `${grip}: ${bones[i].name} keeps its turn`);
@@ -61,7 +62,7 @@ await test('Only the three chain bones turn: a metacarpal keeps its turn, and ev
 });
 
 await test('point keeps the index finger out while the others curl; left and right take their own grips', () => {
-  const bones = BODIES.conan, chains = fingerChains(T, bones), pose = posed(bones, fingerTurns(T, bones, {right: 'point'}, chains));
+  const bones = BODIES.conan, chains = fingerChains(T, bones, handRoots(bones)), pose = posed(bones, fingerTurns(T, bones, {right: 'point'}, chains));
   const right = chains.find(chain => chain.side === 'R'), left = chains.find(chain => chain.side === 'L'), rest = posed(bones, fingerTurns(T, bones, null, chains));
   const index = right.chains[right.fingers[3]], middle = right.chains[right.fingers[2]];
   assert.ok(Math.abs(reachOf(bones, index, right.hand, pose) - reachOf(bones, index, right.hand, rest)) < 0.005, 'the index stays out');
@@ -91,6 +92,19 @@ await test('A hand whose five chains are not found (one finger missing) has no g
   const bones = BODIES.conan, cut = new Set(bones.flatMap((bone, i) => /^pinky_0\d_l$/.test(bone.name) ? [i] : []));
   const kept = bones.filter((_, i) => !cut.has(i)), index = new Map(bones.map((bone, i) => [i, kept.indexOf(bone)]));
   const fewer = kept.map(bone => ({...bone, parent: bone.parent < 0 ? -1 : index.get(bone.parent)}));
-  assert.deepEqual(fingerChains(T, fewer).map(chain => chain.side), ['R']);
+  assert.deepEqual(fingerChains(T, fewer, handRoots(fewer)).map(chain => chain.side), ['R']);
   assert.match(gripLines([{name: 'A', character: 'conan', hands: 'fist'}], [{fingerHands: ['R']}])[0], /fist not shown .* in its left hand/);
+});
+
+await test('A lone hand with every bone renamed (a hand prop, B-26) is found from the root the caller names, no names read', () => {
+  const bones = BODIES.human, [root] = handRoots(bones).filter(hand => hand.side === 'R');
+  const under = new Set([root.bone]);
+  bones.forEach((bone, i) => { if (under.has(bone.parent)) under.add(i); });
+  const kept = bones.flatMap((bone, i) => under.has(i) ? [i] : []), index = new Map(kept.map((old, i) => [old, i]));
+  const lone = kept.map((old, i) => ({name: `b${i}`, parent: old === root.bone ? -1 : index.get(bones[old].parent), head: bones[old].head}));
+  const [hand] = fingerChains(T, lone, [{bone: 0, side: 'R'}]);
+  const [body] = fingerChains(T, bones, [root]);
+  assert.equal(hand.thumb, index.get(body.thumb));
+  assert.deepEqual(hand.fingers, body.fingers.map(i => index.get(i)));
+  assert.deepEqual(fingerChains(T, lone, [{bone: 1, side: 'R'}]), []);   // a root without five chains below is no hand
 });

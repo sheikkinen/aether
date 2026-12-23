@@ -19,6 +19,9 @@ for (const side of ['L', 'R']) {
     [`Thigh.${side}`]: 'knee' + side, [`Shin.${side}`]: 'ankle' + side});
 }
 const STRAIGHT_ON = {Hand: 'Forearm', Hand2: 'Forearm2'};   // a hand goes on straight from its forearm
+
+/** The body's hand bones for the finger finder (fingers.js): each bone whose joint is a wrist, with its side. */
+export const handRoots = bones => bones.flatMap((bone, i) => /^wrist2?[LR]$/.test(BONE_JOINT[bone.name]) ? [{bone: i, side: BONE_JOINT[bone.name].slice(-1)}] : []);
 /** A lit (Lambert) material wearing a baked skin ({width, height, data}, RGBA rows from the top) in the body's UV map, with
  * the CPU renderer's lookup of it. */
 export function bakedMaterial(T, skin) {
@@ -109,7 +112,7 @@ export function makeSkinnedBody(T, rig, model, material) {
   secondArms.bind(mesh.skeleton, mesh.bindMatrix);
   rig.secondArms = secondArms;
   rig.actor.add(body);
-  const turns = restTurns(T, info, rest), chains = fingerChains(T, info);
+  const turns = restTurns(T, info, rest), chains = fingerChains(T, info, handRoots(info));
   let gripped = null, spreads = fingerTurns(T, info, null, chains);
   rig.fingerHands = chains.map(chain => chain.side);   // the sides whose fingers a grip can pose (B-25)
   const head = name => new T.Vector3(...info[byName[name]].head);

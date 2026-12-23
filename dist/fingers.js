@@ -6,16 +6,16 @@ import {FINGER_NAMES, GRIPS, gripOf} from './grips.js';
 
 const FINGER_SPREAD = 15, THUMB_SPREAD = 22;   // degrees each finger turns per finger away from the middle one; the thumb's
 
-/** The hands of a model's bones (`bones`: name, parent index, head): for each hand bone (Hand.L, Hand2.R..) with five
- * chains, {hand, side, thumb, fingers (little first), chains (bone indices, root first), palm (its normal toward the
- * palm), normal (the same line unsigned, which the fan turns about, as before grips), across}. */
-export function fingerChains(T, bones) {
+/** The hands of a model's bones (`bones`: name, parent index, head; `roots`: [{bone, side: 'L'|'R'}], the bones the
+ * caller knows as hands: a body's wrist bones, or a hand prop's root, B-26). Names are never read. For each root whose
+ * bones below hold exactly five chains of three: {hand, side, thumb, fingers (little first), chains (bone indices, root
+ * first), palm (its normal toward the palm), normal (the same line unsigned, which the fan turns about), across}. */
+export function fingerChains(T, bones, roots) {
   const at = i => new T.Vector3(...bones[i].head);
   const kids = bones.map((_, i) => bones.flatMap((b, j) => b.parent === i ? [j] : []));
   const chainEnd = i => kids[i].length === 1 && kids[kids[i][0]].length === 1 && !kids[kids[kids[i][0]][0]].length;
   const chainOf = i => [i, kids[i][0], kids[kids[i][0]][0]];
-  return bones.flatMap((hand, h) => {
-    if (!/^Hand2?\./.test(hand.name)) return [];
+  return roots.flatMap(({bone: h, side}) => {
     const roots = [], walk = i => kids[i].forEach(k => chainEnd(k) ? roots.push(k) : walk(k));
     walk(h);
     if (roots.length !== 5) return [];
@@ -27,7 +27,7 @@ export function fingerChains(T, bones) {
     fingers.sort((a, b) => at(a).dot(across) - at(b).dot(across));   // little finger first, index last
     const middle = fingers.reduce((sum, i) => sum.add(at(i)), new T.Vector3()).divideScalar(4);
     const palm = normal.clone().multiplyScalar(Math.sign(tip(thumb).sub(middle).dot(normal)) || 1);
-    return [{hand: h, side: hand.name.endsWith('L') ? 'L' : 'R', thumb, fingers, chains: Object.fromEntries([[thumb, chainOf(thumb)], ...fingers.map(i => [i, chainOf(i)])]), palm, normal, across}];
+    return [{hand: h, side, thumb, fingers, chains: Object.fromEntries([[thumb, chainOf(thumb)], ...fingers.map(i => [i, chainOf(i)])]), palm, normal, across}];
   });
 }
 
@@ -39,7 +39,7 @@ function curlsOf(grip, finger) {
 /** Each bone's turn in the model's rest frame for a figure's hands (a grip word or {left, right}): a finger root fans
  * about the palm's normal, and every chain bone curls toward the palm about the line across its finger. Bones outside
  * a finger chain have none. */
-export function fingerTurns(T, bones, hands, chains = fingerChains(T, bones)) {
+export function fingerTurns(T, bones, hands, chains) {
   const at = i => new T.Vector3(...bones[i].head), turns = bones.map(() => new T.Quaternion());
   for (const {side, thumb, fingers, chains: bonesOf, palm, normal} of chains) {
     const grip = GRIPS[gripOf(hands, side)], tipOf = i => at(bonesOf[i][2]), mid = fingers[2];
