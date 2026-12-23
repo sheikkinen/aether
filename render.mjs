@@ -2,11 +2,14 @@
 // Writes the colour, depth, ink, mask and OpenPose pictures, each figure's keypoints and the resolved scene; with a
 // background picture in the scene, the colour picture over it too; with AETHER_FLAT=1, the unlit skin and the skin
 // coordinate of each pixel (texturing/patch-skin.mjs writes a repainted flat picture back into the skin); with close-ups
-// that have pictures, the close-ups laid onto the figures; with --closeup <name>, every pass from that close-up's camera.
+// that have pictures, the close-ups laid onto the figures; with --closeup <name>, every pass from that close-up's camera;
+// with --beats, every beat of the scene into its own folder and beats.json (B-23). Errors print as one line and a hint
+// (node/hints.mjs); --debug adds the stack.
 import * as T from './dist/vendor/three.module.js';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
 import {PRESETS} from './dist/rig.js';
 import {newScene, readScene, sceneBounds} from './dist/scene.js';
+import {sceneForFile} from './dist/scene-defaults.js';
 import {renderSize, studioSize, studioSizesText} from './dist/resolutions.js';
 import {buildScene, sceneCamera} from './dist/build-scene.js';
 import {texturesFor} from './node/textures-node.mjs';
@@ -17,6 +20,8 @@ import {readPng} from './node/png-read.mjs';
 import {pngBytes} from './node/png-write.mjs';
 import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
 import {closeupViews, layCloseups} from './node/closeups.mjs';
+import {reportError} from './node/hints.mjs';
+import {beatScene} from './dist/beats.js';
 import {solveScene} from './dist/constraints/solve.js';
 import {readabilityLines} from './dist/constraints/readable.js';
 import {applyShot} from './dist/camera/frame.js';
@@ -80,10 +85,41 @@ async function render(input, out, closeupName) {
   const preset = Object.hasOwn(PRESETS, input);
   const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), renderSize);
   if (!preset) await loadLocalFiles(state, [path.dirname(input)]);   // B-22: local: characters and props, beside the scene or in dist/models/
+  if (beatsWanted) return renderBeats(state, input, out);
+  return (await renderState(state, {input, preset, out, closeupName})).solved;
+}
+
+/** Render every beat of a read scene into out/<beat>/ and write out/beats.json: each beat's name, shot, narration
+ * flag, pass files and constraint misses. Returns the misses of all beats together. */
+async function renderBeats(state, input, out) {
+  ensure(state.beats?.length, 'the scene has no beats: add beats: [{name, shot}, ...] or render without --beats');
+  const done = [];
+  for (const beat of state.beats) {
+    const shown = readScene(beatScene(state, beat), renderSize);
+    console.error(`beat ${beat.name}:`);
+    const {solved, files} = await renderState(shown, {input, preset: false, out: path.join(out, beat.name), quiet: true});
+    done.push({name: beat.name, shot: beat.shot, narration: beat.narration ?? false, passes: files.map(file => `${beat.name}/${file}`),
+      missed: solved?.missed ?? 0, report: solved?.report ?? []});
+  }
+  await writeFile(path.join(out, 'beats.json'), JSON.stringify({beats: done}, null, 2));
+  console.log(JSON.stringify({output: path.resolve(out), beats: done.map(({name, missed}) => ({name, missed}))}, null, 2));
+  return {missed: done.reduce((sum, beat) => sum + beat.missed, 0)};
+}
+
+/** Render a read scene into the output folder; quiet leaves out the summary. Returns the solve and the files written. */
+async function renderState(state, {input, preset, out, closeupName, quiet}) {
   checkStudioSize(state.resolution);
-  const [w, h] = state.resolution;
   const built = await buildScene(state, {texturesFor});
-  const {scene, rigs} = built;
+  const {solved, bounds} = solveAndFrame(state, built, {input, preset, closeupName});
+  const files = await writePasses(state, built, bounds, {input, preset, out, closeupName});
+  if (!quiet) console.log(JSON.stringify({output: path.resolve(out), resolution: state.resolution, passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu',
+    ...(solved ? {constraints: {missed: solved.missed, report: solved.report}} : {})}, null, 2));
+  return {solved, files};
+}
+
+/** Solve a built scene's constraints and set its camera: the shot, a preset's framing or a close-up's; prints the report. */
+function solveAndFrame(state, built, {input, preset, closeupName}) {
+  const {rigs} = built;
   const solved = state.constraints?.length ? solveScene(state, built) : null;   // B-18: constraints posed into joints
   if (solved) for (const line of solved.report) console.error(line);
   const bounds = solved ? sceneBounds(rigs, built.animals, built.props) : built.bounds;
@@ -95,7 +131,15 @@ async function render(input, out, closeupName) {
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
-  const camera = sceneCamera(state.camera, w, h), view = softwareView(w, h), write = (name, pixels) => writeFile(path.join(out, name), pngBytes(pixels, w, h));
+  return {solved, bounds};
+}
+
+/** Draw every pass of a solved, framed scene into the output folder; returns the file names written. */
+async function writePasses(state, built, bounds, {input, preset, out, closeupName}) {
+  const {scene, rigs} = built;
+  const [w, h] = state.resolution;
+  const files = [], camera = sceneCamera(state.camera, w, h), view = softwareView(w, h);
+  const write = (name, pixels) => { files.push(name); return writeFile(path.join(out, name), pngBytes(pixels, w, h)); };
   await mkdir(out, {recursive: true});
   const colour = colourPass(view, scene, camera);
   const zbuf = view.renderer.zbuf.slice();   // each pixel's depth in the colour pass, for the close-ups
@@ -119,23 +163,29 @@ async function render(input, out, closeupName) {
   }
   await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
-  await writeFile(path.join(out, 'scene.yaml'), dump(state));
-  console.log(JSON.stringify({output: path.resolve(out), resolution: [w, h], passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu',
-    ...(solved ? {constraints: {missed: solved.missed, report: solved.report}} : {})}, null, 2));
-  return solved;
+  await writeFile(path.join(out, 'scene.yaml'), dump(sceneForFile(state)));
+  files.push('keypoints.json', 'scene.yaml');
+  return files;
 }
 
-const strict = process.argv.includes('--strict'), argv = process.argv.slice(2).filter(arg => arg !== '--strict');
+const OPTIONS = ['--strict', '--debug', '--beats'];
+const strict = process.argv.includes('--strict'), debug = process.argv.includes('--debug'), beatsWanted = process.argv.includes('--beats');
+const argv = process.argv.slice(2).filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--closeup <name>: every pass from that close-up\'s camera] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--debug: the stack with an error]');
 else {
-  ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
-  await loadPosesFromDisk();
-  await loadModelsFromDisk();
-  const solved = await render(args[0], args[1] || 'output', closeupName);
-  if (strict && solved?.missed) {
-    console.error(`${solved.missed} constraint(s) missed`);
+  try {
+    ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
+    await loadPosesFromDisk();
+    await loadModelsFromDisk();
+    const solved = await render(args[0], args[1] || 'output', closeupName);
+    if (strict && solved?.missed) {
+      console.error(`${solved.missed} constraint(s) missed`);
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    reportError(error, debug);
     process.exitCode = 1;
   }
 }

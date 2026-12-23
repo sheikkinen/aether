@@ -21,6 +21,7 @@ import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, r
 import {resetAnimalJoint} from './editor/animal-joints.js';
 import {setupConstraints} from './editor/constraints-panel.js';
 import {setupViewpoints, solveViewpoint} from './editor/viewpoints-panel.js';
+import {setupBeats} from './editor/beats-panel.js';
 import {setupContactPoints} from './editor/contact-points.js';
 import {setupImportFiles} from './editor/import-files.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
@@ -41,6 +42,7 @@ async function fetchModelFile(file, kind) {
 setupCards();
 setupConstraints(() => { solveViewpoint(inspector); refresh(); });   // a solve moves the figures: the shot follows (B-19)
 setupViewpoints(inspector);
+setupBeats(inspector);   // B-23: after setupConstraints, as both follow every draw
 setupContactPoints();
 await loadPoses(async name => {
   const answer = await fetch('poses/' + name);

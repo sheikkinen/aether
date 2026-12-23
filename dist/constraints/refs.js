@@ -24,6 +24,7 @@ export const KINDS = Object.freeze({
   twist: {required: ['strength', 'side'], optional: []},
   arch: {required: ['strength'], optional: []},
   slump: {required: ['strength'], optional: []},
+  sit_on: {required: ['on'], optional: []},                 // B-23: astride an animal, or on a prop's (rest) point
 });
 const QUALITY = new Set(['sag', 'twist', 'arch', 'slump']);
 const COMMON = ['within'];
@@ -126,6 +127,14 @@ function checkFields(raw, kind, who) {
   demand(raw.side === undefined || ['left', 'right'].includes(raw.side), `${who}: side must be left or right (the figure's own)`);
 }
 
+/** The kinds whose references resolve in one line each, by the kind's name. */
+const ONE_LINE = {
+  face: (raw, {point, entity}) => ({who: entity(raw.face), toward: point(raw.toward)}),
+  look_at: (raw, {point, entity}) => ({who: entity(raw.look_at), target: point(raw.target)}),
+  reach: (raw, {point, who}) => ({end: limbEnd(point(raw.reach), who), target: point(raw.target)}),
+  sit_on: (raw, {point, entity, names, who}) => ({who: figureOnly(entity(raw.sit_on), who, 'sit_on'), on: seatRef(point(raw.on), names.scene, who)}),
+};
+
 /** The references of a constraint, resolved: {kind, ...}; throws on an unknown name or a point that is not a limb's end. */
 export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
   demand(raw && typeof raw === 'object' && !Array.isArray(raw), `${who}: not a constraint`);
@@ -144,13 +153,21 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
     const [a, b] = pairOf(raw[kind], who).map(point);
     return {kind, a, b, metres: raw.metres, gap: raw.gap ?? 0.25, ...extra};
   }
-  if (kind === 'face') return {kind, who: entity(raw.face), toward: point(raw.toward), ...extra};
-  if (kind === 'look_at') return {kind, who: entity(raw.look_at), target: point(raw.target), ...extra};
-  if (kind === 'reach') return {kind, end: limbEnd(point(raw.reach), who), target: point(raw.target), ...extra};
+  if (kind in ONE_LINE) return {kind, ...ONE_LINE[kind](raw, {point, entity, names, who}), ...extra};
   if (kind === 'attach') return attachOf(raw, names, point, who, extra);
   const [a, b] = pairOf(raw.contact, who).map(point);
   demand(isLimbEnd(a) || isLimbEnd(b), `${who}: contact needs a hand or foot on one side`);
   return {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra};
+}
+
+/** What a figure sits on: an animal (its saddle), or a prop's point (its first rest point when none is named). */
+function seatRef(ref, scene, who) {
+  if (ref.kind === 'animal' && !ref.point) return ref;
+  demand(ref.kind === 'prop', `${who}: sit_on is on an animal (horse) or a prop's point (prop:bench.seat)`);
+  if (ref.point) return ref;
+  const rest = Object.entries(propPoints(scene.props[ref.index])).find(([, spot]) => contactPoint(spot).kind === 'rest')?.[0];
+  demand(rest, `${who}: ${scene.props[ref.index].model} has no rest point to sit on; name one of its points (on: prop:<model>.<point>)`);
+  return {...ref, point: rest};
 }
 
 const figureOnly = (entity, who, what = 'a pose') => { demand(entity.kind === 'figure', `${who}: only a figure takes ${what}`); return entity; };

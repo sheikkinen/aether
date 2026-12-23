@@ -4,5 +4,6 @@ import {CHARACTER as conan} from './conan.js';
 import {CHARACTER as human} from './human.js';
 import {CHARACTER as humanFull} from './human-full.js';
 import {CHARACTER as yasmina} from './yasmina.js';
+import {CHARACTER as mannequin} from './mannequin.js';
 
-export const CHARACTER_LIST = [angel, conan, yasmina, human, humanFull];
+export const CHARACTER_LIST = [mannequin, angel, conan, yasmina, human, humanFull];

@@ -9,6 +9,7 @@ import {ComfyClient} from './dist/comfy.js';
 import {drawSize, drawSteps, readWorkflow} from './dist/workflows.js';
 import {CHARACTERS} from './dist/characters.js';
 import {activeFigure, firstStepPrompt, laterStepPrompt} from './dist/scene.js';
+import {withDefaults} from './dist/scene-defaults.js';
 
 const USAGE = `Usage: node draw.mjs <scene.yaml|preset> <output-directory> --prompt "<text>" [--workflow zimage-depth.yaml]
   [--then klein-edit.yaml] [--then-prompt "<text>"] [--seeds 2] [--first-seed 1] [--quick]
@@ -36,7 +37,7 @@ function workflowFile(name) {
 const passes = path.join(out, 'passes');
 const rendered = spawnSync(process.execPath, [path.join(here, 'render.mjs'), sceneInput, passes], {encoding: 'utf8'});
 if (rendered.status !== 0) { console.error(rendered.stderr || rendered.stdout); process.exit(1); }
-const scene = load(await readFile(path.join(passes, 'scene.yaml'), 'utf8'));
+const scene = withDefaults(load(await readFile(path.join(passes, 'scene.yaml'), 'utf8')));   // the written scene leaves its defaults out
 const size = drawSize(scene.resolution, options.quick);
 const character = CHARACTERS[activeFigure(scene).character];   // the reference is the edited figure's
 const ownReference = character.reference ? path.join(here, 'dist', character.reference) : undefined;

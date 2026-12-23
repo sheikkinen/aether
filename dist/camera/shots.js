@@ -14,7 +14,9 @@ export const SHOT_SIZES = Object.freeze({
   'full': {label: 'Full shot', box: true, fill: .85},
   'wide': {label: 'Wide shot', box: true, fill: .35},
   'extreme-wide': {label: 'Extreme wide', scene: true, fill: .25},   // the whole scene, small in its surroundings
-  'two-shot': {label: 'Two-shot', box: true, fill: .85, subjects: 2},
+  'two-shot': {label: 'Two-shot (full)', box: true, fill: .85, subjects: 2},   // B-23: full by default; medium and close frame the pair tighter
+  'medium-two-shot': {label: 'Medium two-shot', top: 'headTop', bottom: 'waist', fill: .88, subjects: 2},
+  'close-two-shot': {label: 'Close two-shot', top: 'headTop', bottom: 'chest', fill: .88, subjects: 2},
   'over-the-shoulder': {label: 'Over the shoulder', top: 'headTop', bottom: 'chest', fill: .7, subjects: 2},
 });
 
@@ -28,14 +30,16 @@ export const ANGLES = Object.freeze({
   'dutch': {label: 'Dutch angle (rolled)', eyes: true},
 });
 
-/** Each side: menu label and the camera's turn in degrees from the subject's front, toward its own left. */
+/** Each side: menu label and the camera's turn in degrees from the subject's front, toward its own left. For a pair
+ * (`pair`, B-23) the turn is from the pair's own front, square to the line between them: front and both profiles look
+ * across that line, so both faces show; three-quarter turns a little, so neither hides the other. */
 export const SIDES = Object.freeze({
-  'front': {label: 'Front', turn: 0},
-  'three-quarter-left': {label: 'Three-quarter left', turn: 45},
-  'three-quarter-right': {label: 'Three-quarter right', turn: -45},
-  'profile-left': {label: 'Profile left', turn: 90},
-  'profile-right': {label: 'Profile right', turn: -90},
-  'behind': {label: 'From behind', turn: 180},
+  'front': {label: 'Front', turn: 0, pair: 0},
+  'three-quarter-left': {label: 'Three-quarter left', turn: 45, pair: 30},
+  'three-quarter-right': {label: 'Three-quarter right', turn: -45, pair: -30},
+  'profile-left': {label: 'Profile left', turn: 90, pair: 0},
+  'profile-right': {label: 'Profile right', turn: -90, pair: 0},
+  'behind': {label: 'From behind', turn: 180, pair: 180},
 });
 
 /** Each lens: menu label and vertical field of view in degrees. */
@@ -52,7 +56,7 @@ export const MAX_ROLL = 45;
 // Short forms a model or a person may write, turned into the names above.
 const ALIASES = {ecu: 'extreme-close-up', cu: 'close-up', closeup: 'close-up', mcu: 'medium-close-up', ms: 'medium', 'medium-shot': 'medium',
   'cowboy-shot': 'cowboy', 'american': 'cowboy', 'full-shot': 'full', 'long': 'full', 'wide-shot': 'wide', ws: 'wide', ews: 'extreme-wide',
-  'extreme-wide-shot': 'extreme-wide', 'establishing': 'extreme-wide', ots: 'over-the-shoulder', 'two': 'two-shot', 'eye': 'eye-level',
+  'extreme-wide-shot': 'extreme-wide', 'establishing': 'extreme-wide', ots: 'over-the-shoulder', 'two': 'two-shot', 'full-two-shot': 'two-shot', 'medium-two': 'medium-two-shot', 'close-two': 'close-two-shot', 'tight-two-shot': 'close-two-shot', 'eye': 'eye-level',
   'high-angle': 'high', 'low-angle': 'low', 'birds-eye-view': 'birds-eye', 'overhead': 'birds-eye', 'worms-eye-view': 'worms-eye',
   'three-quarter': 'three-quarter-left', 'profile': 'profile-left', 'back': 'behind', 'from-behind': 'behind', 'rear': 'behind',
   'tele': 'telephoto', 'wide-angle': 'wide'};
@@ -76,7 +80,9 @@ function dutchOf(text) {
 /** A shot written as one line ("close-up, low angle, three-quarter left, on Kali"): the same as its object form. */
 export function shotFromWords(text) {
   const shot = {};
-  for (const part of text.split(',').map(word => word.trim()).filter(Boolean)) {
+  const parts = text.split(',').map(word => word.trim()).filter(Boolean)
+    .flatMap(part => /^on\s/i.test(part) ? [part] : part.split(/\s+(?=on\s)/i));   // "close-up on kali" reads as "close-up, on kali"
+  for (const part of parts) {
     const on = /^on\s+(.+)$/i.exec(part);
     if (on) {
       const names = on[1].split(/\s+and\s+|\s*&\s*/i).map(name => name.trim());
@@ -89,7 +95,7 @@ export function shotFromWords(text) {
     else {
       const key = keyOf(part);
       const slot = SHOT_SIZES[key] ? 'size' : ANGLES[key] ? 'angle' : SIDES[key] ? 'side' : null;
-      demand(slot, `camera.shot: "${part}" is not a shot size (${choices(SHOT_SIZES)}), angle (${choices(ANGLES)}), side (${choices(SIDES)}), lens or "on <subject>"`);
+      demand(slot, `camera.shot: "${part}" is not a shot size (${choices(SHOT_SIZES)}), angle (${choices(ANGLES)}), side (${choices(SIDES)}) or lens (${choices(LENSES)}). Write the words split by commas with the subject last: "medium two-shot, low angle, on conan and nefertiti"`);
       shot[slot] = key;
     }
   }
@@ -110,7 +116,7 @@ function readSubject(subject, size, scene) {
   if (SHOT_SIZES[size].scene && subject === undefined) return undefined;   // the extreme wide frames the whole scene
   const list = Array.isArray(subject) ? subject : [subject];
   demand(list.length === (two ? 2 : 1) && list.every(name => typeof name === 'string' && name.length),
-    two ? `camera.shot: a ${size} needs two subjects, [a, b]` : `camera.shot: a ${size} needs one subject, a figure, animal or prop name`);
+    two ? `camera.shot: a ${size} needs two subjects: end the words with "on <a> and <b>"` : `camera.shot: a ${size} needs one subject: end the words with "on <name>" (a figure, animal or prop name)`);
   list.forEach(name => entityOf(names, name, `camera.shot subject ${name}`));
   demand(!two || list[0].toLowerCase() !== list[1].toLowerCase(), `camera.shot: a ${size} needs two different subjects`);
   return two ? list.slice() : list[0];

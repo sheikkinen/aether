@@ -12,15 +12,17 @@ import {isLocalName} from './import/local-names.js';
 import {expectLocalProp} from './local-props.js';
 import {readConstraints} from './constraints/refs.js';
 import {MAX_ROLL, readCamera} from './camera/shots.js';
+import {withDefaults} from './scene-defaults.js';
+import {readBeats} from './beats.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
 export const MAX_HEIGHT = 3;      // the root's height above the floor, as version 1's rootY
 
-/** A figure in the pose `key` (a pose file's id), as `character` (else the pose's own or the Angel), standing at x, z. */
+/** A figure in the pose `key` (a pose file's id), as `character` (else the pose's own or the plain mannequin), standing at x, z. */
 export function poseFigure(key, character, [x, z] = [0, 0]) {
   const pose = defaultState(key);
-  return {character: character ?? pose.character ?? 'angel', preset: pose.preset, name: pose.name,
+  return {character: character ?? pose.character ?? 'mannequin', preset: pose.preset, name: pose.name,
     ...(pose.description ? {description: pose.description} : {}), position: [x, pose.rootY, z], joints: pose.joints};
 }
 
@@ -87,13 +89,13 @@ function readSkin(skin, character, who) {
   return {skin};
 }
 
-function readFigure(raw, index) {
+function readFigure(raw, index, fallback) {
   const who = `Figure ${index + 1}`;
   demand(raw && typeof raw === 'object', `${who}: not a figure`);
   const position = raw.position;
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] with x and z from -${REACH} to ${REACH} m and y from 0 to ${MAX_HEIGHT}`);
-  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw);
+  const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw, fallback);
   return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
     ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who)};
@@ -168,11 +170,13 @@ function rawFigures(raw) {
 }
 
 /** Check a parsed scene (version 1 or 2) and return it as version 2; `resolutionOk([w, h])` judges the output size. */
-export function readScene(raw, resolutionOk) {
-  demand(raw && (raw.version === 1 || raw.version === 2), 'Expected scene version: 1 or 2');
+export function readScene(written, resolutionOk) {
+  const raw = withDefaults(written);   // B-23: every left-out key takes its default
+  demand(raw && (raw.version === 1 || raw.version === 2), 'A scene needs figures: a list of 1 to 4 (or the old version: 1 form)');
   const list = rawFigures(raw);
   demand(Array.isArray(list) && list.length >= 1 && list.length <= MAX_FIGURES, `A scene holds 1 to ${MAX_FIGURES} figures`);
-  const figures = list.map(readFigure);
+  const fallback = raw.version === 2 ? 'mannequin' : 'angel';   // a version 1 file without a character was the Angel
+  const figures = list.map((figure, i) => readFigure(figure, i, fallback));
   const active = raw.version === 2 ? raw.active : 0;
   demand(Number.isInteger(active) && active >= 0 && active < figures.length, 'active must name one of the figures');
   const scene = {version: 2, figures, active};
@@ -188,6 +192,12 @@ export function readScene(raw, resolutionOk) {
   demand(Array.isArray(raw.resolution) && raw.resolution.length === 2 && resolutionOk(raw.resolution.map(Number)), 'Unsupported output dimensions');
   scene.resolution = raw.resolution.map(Number);
   scene.camera = readCamera(raw.camera, scene);   // B-19: roll and shot are optional
+  readOptional(raw, scene, resolutionOk);
+  return scene;
+}
+
+/** Read a scene's optional parts after its figures and camera: pictures, close-ups, constraints, beats and the report. */
+function readOptional(raw, scene, resolutionOk) {
   if (raw.overlay !== undefined) {
     const overlay = raw.overlay;
     demand(overlay && typeof overlay.file === 'string' && number(overlay.opacity, 0, 1) && typeof overlay.shown === 'boolean', 'overlay needs file, opacity 0–1 and shown');
@@ -196,11 +206,11 @@ export function readScene(raw, resolutionOk) {
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
   if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups);
   if (raw.constraints !== undefined) scene.constraints = readConstraints(raw.constraints, scene, Object.keys(PRESETS));   // B-18
+  if (raw.beats !== undefined) scene.beats = readBeats(raw.beats, scene, shown => readScene(shown, resolutionOk));   // B-23: each beat's scene is read as a scene
   if (raw.constraint_report !== undefined) {
     demand(Array.isArray(raw.constraint_report) && raw.constraint_report.every(line => typeof line === 'string'), 'constraint_report must be a list of lines');
     scene.constraint_report = raw.constraint_report.slice(0, 64).map(line => line.slice(0, 400));
   }
-  return scene;
 }
 
 export const MAX_CLOSEUPS = 8;
@@ -224,7 +234,7 @@ export function readCloseups(list) {
 }
 
 /** The figures of any scene object, version 1 included, without checking it. */
-export const sceneFigures = scene => scene.version === 2 ? scene.figures : [{character: characterFor(scene), description: scene.description}];
+export const sceneFigures = scene => scene.version === 2 ? scene.figures : [{character: characterFor(scene, 'angel'), description: scene.description}];
 
 function figureWords(figure, {character, pose}, named) {
   const own = CHARACTERS[figure.character], said = [character ? own.prompt : '', pose ? figure.description : ''].filter(Boolean);

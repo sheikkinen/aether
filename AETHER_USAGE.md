@@ -81,6 +81,14 @@ It emits a JSON summary to stdout:
 
 Use the exit code, output files, decoded PNG dimensions and pixel content to confirm success. The existence of a JSON summary alone does not establish geometric correctness.
 
+**Options (B-23).** `--strict` exits 1 when a constraint is missed or the size is not a studio size; `--beats` renders
+each of the scene's beats into its own folder (Beats, § 3); `--debug` adds the stack to an error. Every error is one
+`Error:` line, most with a `Hint:` line saying what to write instead (`node/hints.mjs`), and exit code 1.
+
+**Characters (B-23).** Conan's and Nefertiti's bodies come from the `characters-cc0` release: `node
+tools/fetch-characters.mjs` (skips files already there; `--force` fetches again). A scene naming a body that is not
+fetched still renders, as the plain mannequin, with one warning naming that command.
+
 A scene with `animals:` needs their models in `dist/models/animals/` (`node tools/fetch-animals.mjs`); without them the
 render stops and names the command. A figure's `motion:` is not needed to render: its joints are used.
 
@@ -94,8 +102,20 @@ is dropped, and a field it rejects stops the render with the reason.
 **Important:** `node render.mjs <preset> ...` frames the camera on the figure (from the front right and above; the
 Reclining preset from its head end); a YAML input uses its camera verbatim, whatever its figures' `preset`.
 
-Required: `version`, `figures` (each with `position` and `joints`), `active` (version 2), `halo`, `floor`, `skeleton`,
-`resolution` and `camera`. Everything marked optional below may be left out.
+Required: `figures` (1 to 4) (B-23). Everything else has a default (`dist/scene-defaults.js`): `version` 2,
+`active` 0, `halo` and `floor` true, `skeleton` false, `resolution` [1536, 1024], `camera` an extreme-wide shot of the
+whole scene (a camera without a shot: perspective, fov 42, orthoScale 3.6), each figure's `character` the mannequin,
+`position` spread along x (1.2 m apart, y 0.99) and `joints` {}. The smallest scene:
+
+~~~yaml
+figures:
+  - {character: conan, name: conan}
+  - {character: human, name: nefertiti}
+camera: {shot: "medium two-shot, on conan and nefertiti"}
+~~~
+
+Files written by `render.mjs` and the studio leave the defaults out (`sceneForFile`), so they stay short; a file that
+writes them all reads the same.
 
 `resolution` must be one of the studio's five sizes (`dist/resolutions.js`): `[1280, 720]`, `[1024, 1024]`,
 `[1536, 1024]`, `[1024, 1536]` or `[1920, 1080]`. Any other size will not open in the studio ("Unsupported output
@@ -105,7 +125,7 @@ dimensions"). `render.mjs` draws any size from 64 to 4096 but warns about one th
 version: 2
 active: 0                     # the figure the editor edits
 figures:                      # 1 to 4
-  - character: conan          # angel (default), conan, yasmina, human or human-full (CHARACTER_LIST)
+  - character: conan          # mannequin (default), angel, conan, yasmina, human (Nefertiti) or human-full (CHARACTER_LIST)
     preset: standing          # the pose it started from, or custom
     name: Guardian
     description: ...          # optional: the pose in prose, added to Draw's prompt
@@ -147,7 +167,8 @@ background: {file: room.png}  # optional: behind the figures; render.mjs writes 
 ~~~
 
 A version 1 file (one figure: `rootY`, `joints` and the scene fields at the top level) still opens, as one figure at
-x = z = 0 and y = `rootY`.
+x = z = 0 and y = `rootY`; its figure is the Angel unless it names another. The mannequin is the plain articulated
+body with no wings and no halo.
 
 `JOINTS` (`dist/rig.js`) enumerates 25 transforms, attachments included:
 
@@ -218,9 +239,16 @@ constraints:                  # optional, at most 32
   - {reach: conan.rightHand, target: octavia.leftShoulder} # the arm (shoulder and elbow) brings the hand there
   - {contact: [kali.leftHand, kali.rightHand], at: kali.chest, offset: [0, 0, 0.2]}   # two hands meet 20 cm before her chest
   - {look_at: conan, target: octavia.head}                 # neck and head only
+  - {sit_on: conan, on: horse}                             # astride an animal, or on a prop's point (B-23)
 constraint_report:            # written by the solve
   - "7. reach: conan.rightHand, target: octavia.leftShoulder: met (0.3 cm)"
 ```
+
+**Sitting (B-23).** `{sit_on: <figure>, on: <animal>}` sets the figure astride the animal's back, on the saddle
+found from its spine and skin, legs spread to the width of its body, turned the way the animal faces; give the animal
+`on_ground` first and do not give the rider one. `{sit_on: <figure>, on: prop:bench.seat}` sits it on a prop's point
+(the prop's first point when none is named), thighs level, facing the prop's way. The report gives the miss from the
+seat in centimetres.
 
 **Names.** A figure is named by its `name` (any case), by its character when only one figure has it, or as `figure1`
 to `figure4`; an animal by its model when only one has it, or as `animal1`..; a prop as `prop:<model>` when only one
@@ -470,7 +498,7 @@ camera:
 
 | Field | Choices (default first where optional) |
 |---|---|
-| `size` | `extreme-close-up` (the eyes), `close-up` (chin to crown), `medium-close-up` (chest up), `medium` (waist up), `cowboy` (mid-thigh up), `full` (the whole figure with a little room), `wide` (the figure small), `extreme-wide` (the whole scene, small), `two-shot` (two subjects, both whole), `over-the-shoulder` (behind A's shoulder at B) |
+| `size` | `extreme-close-up` (the eyes), `close-up` (chin to crown), `medium-close-up` (chest up), `medium` (waist up), `cowboy` (mid-thigh up), `full` (the whole figure with a little room), `wide` (the figure small), `extreme-wide` (the whole scene, small), `two-shot` (two subjects, both whole), `medium-two-shot` (two subjects, crown to waist), `close-two-shot` (two subjects, crown to chest), `over-the-shoulder` (behind A's shoulder at B) |
 | `subject` | a figure, animal or prop name as in constraints (`kali`, `horse`, `prop:triceratops`); `[a, b]` or `on a and b` for two-shot and over the shoulder; none for extreme-wide frames the whole scene from the front |
 | `angle` | `eye-level` (the camera at the subject's eyes), `high` (30° down), `low` (30° up), `birds-eye` (straight down), `worms-eye` (from the floor, up to 75° up), `dutch` (eye level, rolled) |
 | `dutch` | with `angle: dutch`: the roll in degrees, 15 by default; positive left (counter-clockwise), negative right; words: `dutch 25 right` |
@@ -486,12 +514,45 @@ once and shows the line for the scene file; dragging the view, the FOV or Roll s
 and keeps what is on screen; the shot is framed again when the picture size changes or Solve moves the figures. "Add
 this view" keeps a viewpoint as a close-up, roll included.
 
+**Two-shots (B-23).** A two-shot of any size frames both subjects with the first on the picture's left and the
+second on the right. Its `side` is turned from the pair, not from one figure: `front` looks at the line between them
+from the side they face, `three-quarter-left` and `-right` turn 30° from there, `profile-*` sees them side by side,
+`behind` from the far side. Write the subject last: `medium two-shot, three-quarter left, on conan and nefertiti`
+(`on` may follow another word without a comma). Short forms: `medium-two`, `close-two`, `tight-two-shot`,
+`full-two-shot`.
+
 **Readable at this shot (B-21).** A `look_at` or a pose quality can be met and still not show. When a scene with a
 `shot` is solved, the report adds a warning for each one whose landmarks (the face for a look; the head, chest, pelvis
 and knees for a quality) move less than 1.5 % of the frame height at the output size, as framed by the shot:
 `readable: gestas look_at: turn reads as 6 px at wide shot (under 15.4 px); use a closer shot or a stronger turn`. It
 is a warning, never a miss; `render.mjs` prints it and writes it into `constraint_report:`, and the studio's Solve
 shows it in the status line.
+
+### Beats (B-23)
+
+A cut scene is one scene with `beats:`, at most 8: the set, the cast and the shared constraints are written once, and
+each beat says only what changes.
+
+```yaml
+beats:
+  - name: the-grab                       # letters, digits, - and _; at most 40
+    shot: medium two-shot, profile-left, on olgerd and conan
+    narration: true                      # optional: the cut scene's narration line plays over this beat
+    constraints:                         # optional: added to the scene's, or replacing one of the same kind and target
+      - {reach: conan.rightHand, target: olgerd.leftWrist}
+    animals:                             # optional: replaces the scene's entry with the same model
+      - {model: horse, clip: Gallop, time: 0.3, position: [1.2, 0, 0], turn: 90, size: 1}
+  - name: the-snap
+    shot: close-up, on olgerd
+```
+
+A beat's constraint replaces the scene's constraint of the same kind and first name (`reach: conan.rightHand`,
+`look_at: conan`); any other is added. `node render.mjs scene.yaml out --beats` solves each beat from the scene's
+figures and writes `out/<beat>/` with the usual pictures and report, and `out/beats.json`:
+`{beats: [{name, shot, narration, passes, missed, report}]}`; `--strict` exits 1 when any beat misses. Without
+`--beats` the scene renders as written, beats unused. A beat's error names it: `Beat 2 (the-snap): ...`. In the
+studio, Camera > Beats lists the beats: View shows a beat's shot, Add this beat keeps the current shot as one, Remove
+drops it. How a game-engine cut-scene plan becomes beats: `docs/cutscene-to-aether.md`.
 
 ### Composing from relations: Golgotha (B-18 to B-21)
 

@@ -1,6 +1,7 @@
 # Publish the studio (dist/) as a GitHub Page on every push to main (docs/github-pages-plan.md).
-# The tests run first; the CC0 animals, props and moves are fetched into the page, never into git. Private bodies, skins,
-# references and pictures are gitignored, so they are not in the checkout and cannot reach the page; a step checks it.
+# The tests run first; the CC0 animals, props, characters and moves are fetched into the page, never into git. Private
+# bodies, skins, references and pictures are gitignored, so they are not in the checkout and cannot reach the page; a step
+# checks that dist/models and dist/references hold only the released characters' files.
 name: Pages
 
 on:
@@ -41,12 +42,18 @@ jobs:
           mkdir -p dist/models/props
           gh release download props-cc0 --dir dist/models/props --pattern '*.glb' --pattern LICENSE.txt
           test -s dist/models/props/triceratops.glb && test -s dist/models/props/cross.glb && test -s dist/models/props/hill.glb && test -s dist/models/props/LICENSE.txt
+      - name: Characters (CC0; Conan, Nefertiti and Nefertiti full figure from the characters-cc0 release)
+        run: |
+          node tools/fetch-characters.mjs
+          for body in conan.json conan.bin human.json human.bin human-full.json human-full.bin; do test -s dist/models/$body; done
       - name: Moves (CC0, Quaternius via OpenGameArt)
         run: node tools/fetch-motions.mjs
         continue-on-error: true
-      - name: No private files in the page
+      - name: No private files in the page (only the released characters' files in dist/models and dist/references)
         run: |
-          bad=$(find dist/references dist/pictures -type f 2>/dev/null; find dist/models -maxdepth 1 -type f 2>/dev/null)
+          released=$(node -e "import('./tools/fetch-characters.mjs').then(m => console.log(m.CHARACTER_FILES.map(f => 'dist/' + f.folder + '/' + f.file).join('\n')))")
+          found=$(find dist/references dist/pictures -type f 2>/dev/null; find dist/models -maxdepth 1 -type f 2>/dev/null)
+          bad=$(printf '%s\n' "$found" | grep -v -x -F -f <(printf '%s\n' "$released") | grep . || true)
           if [ -n "$bad" ]; then echo "Private files would be published:"; echo "$bad"; exit 1; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -124,11 +124,14 @@ function propMaterial(gltfMaterial, texture) {
   return new T.MeshStandardMaterial({color: new T.Color().setRGB(r, g, b), map, roughness: 0.85, metalness: 0});
 }
 
+/** Where the built-in props come from (B-23: a missing-file error names it). */
+const PROPS_FETCH = 'get it from the props-cc0 release: gh release download props-cc0 -R sheikkinen/aether -D dist/models/props';
+
 /** A prop built from its loaded file, standing centred on the floor at the origin at its own size. */
 export function createSceneProp(id) {
   const loaded = LOADED[id];
   if (!loaded && SCENE_PROPS[id]?.missing) return {id, actor: new T.Group(), meshes: [], missing: true};   // a file not found yet: nothing to show
-  if (!loaded) throw Error(`${SCENE_PROPS[id]?.name ?? id}'s model ${SCENE_PROPS[id]?.file ?? ''} is missing`);
+  if (!loaded) throw Error(`${SCENE_PROPS[id]?.name ?? id}'s model ${SCENE_PROPS[id]?.file ?? ''} is missing: ${PROPS_FETCH}`);
   const {file, texture} = loaded, actor = new T.Group(), body = new T.Group(), nodes = buildNodes(file.json);
   actor.add(body);
   addSceneRoots(file, nodes, body);
@@ -158,7 +161,7 @@ export function scenePropBounds(prop) {
 export function checkSceneProp(entry) {
   const prop = SCENE_PROPS[entry.model];
   if (prop.missing) return;   // a file to find again: the scene opens without it (B-22)
-  if (!scenePropReady(entry.model)) throw Error(`${prop.name}'s model ${prop.file} is missing`);
+  if (!scenePropReady(entry.model)) throw Error(`${prop.name}'s model ${prop.file} is missing: ${PROPS_FETCH}`);
 }
 
 /** Free a prop's geometry and materials (its picture stays, shared by every copy). */

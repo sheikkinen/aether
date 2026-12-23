@@ -6,17 +6,22 @@ import {loadPosesFromDisk} from '../node/poses.mjs';
 await loadPosesFromDisk();
 import {CHARACTERS,characterBounds,characterFor,characterReady,createCharacterRig,disposeCharacterRig} from '../dist/characters.js';
 
-// The scene's character: absent means Angel, an unknown name is refused.
-assert.equal(characterFor(defaultState()),'angel');
+// The scene's character: absent means the plain mannequin (B-23; a version 1 file passes the Angel), an unknown name is refused.
+assert.equal(characterFor(defaultState()),'mannequin');
+assert.equal(characterFor(defaultState(),'angel'),'angel');
 for(const id of Object.keys(CHARACTERS))assert.equal(characterFor({character:id}),id);
 assert.throws(()=>characterFor({character:'zeus'}),/Unknown character/);
 assert.throws(()=>characterFor({character:7}),/Unknown character/);
 for(const [id,character] of Object.entries(CHARACTERS)){assert.equal(character.id,id);assert.ok(character.name&&character.prompt&&character.scale>0,id+' is fully defined');assert.ok(character.reference===null||/^references\/[a-z]+\.png$/.test(character.reference),id+' names its reference under references/');}
 console.log('Each character file defines name, size, reference and prompt PASS');
-assert.deepEqual(Object.keys(CHARACTERS),['angel','conan','yasmina','human','human-full']);
+assert.deepEqual(Object.keys(CHARACTERS),['mannequin','angel','conan','yasmina','human','human-full']);
 assert.equal(characterReady('human'),false,'the human body needs its model, not part of the repository');
 assert.equal(characterReady('human-full'),false,'so does the fuller one');
-assert.throws(()=>createCharacterRig('human'),/model models\/human\.json\/\.bin is missing/);
+{const warn=console.warn,said=[];console.warn=line=>said.push(line);   // B-23: a missing model falls back to the mannequin, warned once
+ const rig=createCharacterRig('human');createCharacterRig('human');console.warn=warn;
+ assert.ok(rig.plain&&rig.joints.wingL.children.length===0&&rig.halo.children.length===0,'the mannequin stands in, wingless');
+ assert.equal(said.length,1);assert.match(said[0],/Nefertiti's model models\/human\.json\/\.bin is missing.*fetch-characters/);
+ console.log('A character whose model is missing builds as the wingless mannequin with one warning PASS');}
 
 // Each character builds on the same joints, holds a pose, and stands on the floor at its own height.
 const heights={};

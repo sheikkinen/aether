@@ -64,8 +64,9 @@ export const hasSkin = (id, skin) => Boolean(MODELS[id]?.skins[skin]);
 /** Whether a character can be built: it needs no model, its model is loaded, or it has a body of its own without one. */
 export const characterReady = id => !CHARACTERS[id].model || CHARACTERS[id].modelOptional || Boolean(MODELS[id]);
 
-export function characterFor(scene) {
-  if (!Object.hasOwn(scene, 'character')) return 'angel';
+/** A figure's character id: its `character`, else the plain mannequin (a version 1 file's figure: the Angel, as it was). */
+export function characterFor(scene, fallback = 'mannequin') {
+  if (!Object.hasOwn(scene, 'character')) return fallback;
   const {character} = scene;
   if (isLocalName(character)) expectLocalCharacter(character);
   if (typeof character !== 'string' || !Object.hasOwn(CHARACTERS, character)) {
@@ -81,9 +82,12 @@ export function createCharacterRig(character, skin) {
   const rig = createRig();
   rig.character = character;
   rig.skin = skinFor(character, skin);
-  const {build, scale} = CHARACTERS[character];
-  if (!build) return rig;
-  if (!characterReady(character)) throw Error(`${CHARACTERS[character].name}'s model ${CHARACTERS[character].model}.json/.bin is missing: put it in dist/models/`);
+  const {build, scale, plain} = CHARACTERS[character];
+  if (!build) return plain ? plainRig(rig) : rig;
+  if (!characterReady(character)) {   // B-23: the mannequin stands in until the model is fetched
+    warnMissing(character);
+    return plainRig(rig);
+  }
   rig.actor.traverse(node => { if (node.isMesh) node.visible = false; });
   rig.markerNodes.wingL.visible = false;
   rig.markerNodes.wingR.visible = false;
@@ -96,6 +100,24 @@ export function createCharacterRig(character, skin) {
     applyAngelPose({...state, halo: false});   // the figure scales about the floor: the scene's root height is the Angel's, so feet that touch the floor on the Angel touch it on every character
     refreshBody?.();
   };
+  return rig;
+}
+
+const warned = new Set();
+/** Say once per character that its model is missing and the mannequin stands in, with the command that fetches it. */
+function warnMissing(character) {
+  if (warned.has(character)) return;
+  warned.add(character);
+  const {name, model} = CHARACTERS[character];
+  console.warn(`warning: ${name}'s model ${model}.json/.bin is missing, so a mannequin stands in; fetch it with node tools/fetch-characters.mjs`);
+}
+
+/** The Angel's body with its wings and halo taken off: the plain mannequin. */
+function plainRig(rig) {
+  rig.plain = true;
+  for (const part of [rig.joints.wingL, rig.joints.wingR, rig.halo]) part.clear();
+  rig.markerNodes.wingL.visible = false;
+  rig.markerNodes.wingR.visible = false;
   return rig;
 }
 
@@ -116,7 +138,7 @@ export function applyFit(rig, fit = {}) {
 
 export function characterBounds(rig) {
   rig.actor.updateMatrixWorld(true);
-  if (rig.character === 'angel') return new T.Box3().setFromObject(rig.actor, true);   // B-21: precise, as the gown's own box is kept from its first pose
+  if (rig.character === 'angel' || rig.plain) return new T.Box3().setFromObject(rig.actor, true);   // B-21: precise, as the gown's own box is kept from its first pose
   const bounds = new T.Box3();
   const meshBounds = new T.Box3();
   rig.actor.traverseVisible(node => {

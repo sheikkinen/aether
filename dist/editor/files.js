@@ -5,6 +5,7 @@ import {load, dump} from '../vendor/js-yaml.mjs';
 import {isSkeletonFile} from '../import/skeleton-file.js';
 import {findSceneMotions, takeMotion} from './motion-panel.js';
 import {readScene} from '../scene.js';
+import {sceneForFile} from '../scene-defaults.js';
 import {studioSize} from '../resolutions.js';
 import {checkAnimal} from '../animals.js';
 import {checkSceneProp} from '../scene-props.js';
@@ -106,7 +107,7 @@ export function exportAll() {
     for (const pass of ['rgb', 'depth', 'pose']) {
       files.push({name: 'aether-' + pass + '.png', bytes: new Uint8Array(await (await renderedBlob(pass, w, h)).arrayBuffer())});
     }
-    files.push({name: 'scene.yaml', bytes: new TextEncoder().encode(dump(editor.state))});
+    files.push({name: 'scene.yaml', bytes: new TextEncoder().encode(dump(sceneForFile(editor.state)))});
     downloadBlob(zipStore(files), 'aether-passes.zip');
     return 'RGB, depth, pose and YAML exported';
   });
@@ -115,7 +116,7 @@ export function exportAll() {
 /** The scene as YAML text, with the camera as the user left it. */
 export function sceneText() {
   syncCamera();
-  return dump(editor.state);
+  return dump(sceneForFile(editor.state));
 }
 
 /** Replace the scene with one read from YAML text (only resolutions the menu offers); a scene whose animal is missing

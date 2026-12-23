@@ -11,6 +11,7 @@ import {ANGLES, LENSES, SHOT_SIZES, SIDES} from './shots.js';
 import {rollCamera} from './roll.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const PAIR_TIE = .5;   // two facings that add to less than this along the pair's front are face to face: neither side wins
 const RAD = Math.PI / 180, LOWEST = .05, FLOOR_EYE = .08, STEEPEST = 75 * RAD, NEAREST = .15, FARTHEST = 29;
 
 /** Face points in Aether's head frame (metres at the Angel's size), as the pose keypoints measure the face. */
@@ -70,11 +71,13 @@ function spanPoints(marks, size) {
   return [marks[shape.top], marks[shape.bottom], ...(extra ?? [])];
 }
 
-/** The facing of two subjects together: square to the line between them, on the side both face more. */
+/** The facing of two subjects together: square to the line between them, on the side both face more; when they face
+ * neither side more (face to face, or back to back), on the side that shows the first subject on the left (B-23: the
+ * shot's "on a and b" reads left to right). */
 function pairYaw(world, a, b) {
   const across = b.box.getCenter(V()).sub(a.box.getCenter(V())).setY(0), front = V(-across.z, 0, across.x).normalize();
   const faces = [a, b].map(m => entityYaw(world, m.ref)).reduce((sum, yaw) => sum.add(V(Math.sin(yaw), 0, Math.cos(yaw))), V());
-  if (front.dot(faces) < 0) front.negate();
+  if (front.dot(faces) < -PAIR_TIE || (Math.abs(front.dot(faces)) <= PAIR_TIE && front.clone().cross(across).y < 0)) front.negate();
   return Math.atan2(front.x, front.z);
 }
 
@@ -84,8 +87,10 @@ function framePlan(shot, world) {
   const subjects = list.map(name => marksOf(world, names, name)), [first] = subjects;
   const plan = {fill: shape.fill, box: Boolean(shape.box || shape.scene), eyes: first?.eyes.y};
   if (shape.scene) return {...plan, points: corners(sceneBounds(world.rigs, world.animals, world.props)), yaw: first ? entityYaw(world, first.ref) : 0};
-  if (shot.size === 'two-shot') return {...plan, points: subjects.flatMap(m => spanPoints(m, 'full')), yaw: pairYaw(world, ...subjects), eyes: Math.max(...subjects.map(m => m.eyes.y))};
   if (shot.size === 'over-the-shoulder') return {...plan, ...shoulderPlan(shot, world, subjects)};
+  if (shape.subjects === 2) {   // a two-shot of any size: both subjects' spans, the width fitted too, turned from the pair's front (B-23)
+    return {...plan, wide: .8, pair: true, points: subjects.flatMap(m => spanPoints(m, shape.box ? 'full' : shot.size)), yaw: pairYaw(world, ...subjects), eyes: Math.max(...subjects.map(m => m.eyes.y))};
+  }
   return {...plan, points: spanPoints(first, shot.size), yaw: entityYaw(world, first.ref)};
 }
 
@@ -107,7 +112,7 @@ function elevation(angle, plan, target, d) {
 /** The unit direction from the target to the camera. */
 function directionOf(shot, plan, target, d) {
   if (plan.along) return plan.along.clone();
-  const turn = plan.yaw + SIDES[shot.side].turn * RAD, up = elevation(shot.angle, plan, target, d);
+  const turn = plan.yaw + SIDES[shot.side][plan.pair ? 'pair' : 'turn'] * RAD, up = elevation(shot.angle, plan, target, d);
   return V(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up));
 }
 
@@ -129,7 +134,7 @@ export function pictureBox(points, camera) {
 
 /** How far to stand at first: the points' size as if seen square on. */
 function firstDistance(plan, fov, aspect) {
-  const size = new T.Box3().setFromPoints(plan.points).getSize(V()), across = plan.box ? Math.max(size.x, size.z) / aspect : 0;
+  const size = new T.Box3().setFromPoints(plan.points).getSize(V()), across = plan.box || plan.wide ? Math.max(size.x, size.z) / aspect : 0;
   return Math.max(size.y, across) / (2 * plan.fill * Math.tan(fov * RAD / 2)) + (plan.box ? Math.max(size.x, size.z) / 2 : 0);
 }
 
@@ -144,7 +149,7 @@ export function solveShot(shot, world, [w, h]) {
     camera = aimedCamera(target.clone().addScaledVector(directionOf(shot, plan, target, d), d), target, fov, aspect, roll);
     const seen = pictureBox(plan.points, camera), right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
     target.addScaledVector(right, seen.cx * d * tan * aspect).addScaledVector(up, seen.cy * d * tan);   // centre the span
-    if (!ANGLES[shot.angle].overhead || plan.along) d *= Math.max(seen.halfY / plan.fill, plan.box ? seen.halfX / plan.fill : 0, .05);
+    if (!ANGLES[shot.angle].overhead || plan.along) d *= Math.max(seen.halfY / plan.fill, plan.box || plan.wide ? seen.halfX / (plan.wide || plan.fill) : 0, .05);   // a pair fills at most `wide` of the width
     d = Math.min(FARTHEST, Math.max(NEAREST, plan.behind ?? 0, Math.min(far, Math.max(near, d))));
     if (ANGLES[shot.angle].floor) d = Math.max(d, (target.y - FLOOR_EYE) / Math.sin(STEEPEST));   // far enough to stand on the floor
   }

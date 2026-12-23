@@ -18,8 +18,9 @@ import {fitBodies} from './settle.js';
 import {collisionLines} from './collide.js';
 import {applyQuality, QUALITIES} from './qualities.js';
 import {landmarks, watched} from './readable.js';
+import {sitOn} from './seat.js';
 
-const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['fit'], ['reach', 'contact', 'attach'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
+const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
 const SHARES = [1, 0.75, 0.5, 0.25];   // a pose quality that would break a met constraint is tried this much weaker (B-21)
 
 /** The phase a constraint is met in: a rest attach after the limbs (B-20), every other by its kind. */
@@ -79,7 +80,7 @@ function meet(world, c) {
 const bothHands = c => c.a.kind === 'figure' && c.b.kind === 'figure' && c.a.index === c.b.index
   && [c.a.point, c.b.point].sort().join() === 'leftHand,rightHand';
 
-const reachable = ref => /^(left|right)(Hand|Foot)$|^(wrist|ankle)[LR]$|Foot[LR]$/.test(ref.point ?? '');
+const reachable = ref => /^(left|right)(Hand|Foot|Wrist|Ankle|Sole)$|^(wrist|ankle)[LR]$|Foot[LR]$/.test(ref.point ?? '');   // every limb end LIMB_OF names (B-23: a wrist moves too)
 
 /** Turn a figure's or animal's head toward a point (a prop has none). */
 function lookTo(world, c) {
@@ -97,6 +98,7 @@ function attemptsFor(world, c) {
     left_of: [() => placeLeftOf(world, c, 0), () => placeLeftOf(world, c, 1)], face: [() => placeFacing(world, c)],
     reach: [() => reachTo(world, c.end, pointIn(world, c.target, c.offset))], contact: [() => meet(world, c)], look_at: [() => lookTo(world, c)],
     attach: [() => (c.how === 'rest' ? restParts : attachParts)(world, c)],
+    sit_on: [() => sitOn(world, c)],
     ...Object.fromEntries(QUALITIES.map(kind => [kind, SHARES.map(share => () => applyQuality(world, world.list, c, share))])),
   };
   return ways[c.kind];

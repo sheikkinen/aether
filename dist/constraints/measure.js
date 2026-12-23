@@ -9,6 +9,7 @@ import {leftGap} from './placement.js';
 import {attachMiss, spotsOf} from './attach.js';
 import {QUALITIES, qualityMiss} from './qualities.js';
 import {groundAt, groundUnder} from './ground.js';
+import {seatMiss} from './seat.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -57,6 +58,7 @@ const MEASURES = {
   reach: (world, c) => endPoint(world, c.end).distanceTo(pointIn(world, c.target, c.offset)) * CM,
   contact: (world, c) => Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,
   attach: attachMiss,
+  sit_on: (world, c) => seatMiss(world, c) * CM,   // B-23
   ...Object.fromEntries(QUALITIES.map(kind => [kind, (world, c) => qualityMiss(world, world.list ?? [c], c)])),   // B-21
 };
 

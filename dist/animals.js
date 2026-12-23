@@ -77,7 +77,7 @@ function material(gltfMaterial, picture) {
 /** An animal built from its loaded file, standing at rest at the origin at its natural height. */
 export function createAnimal(id) {
   const file = FILES[id];
-  if (!file) throw Error(`${ANIMALS[id]?.name ?? id}'s model ${ANIMALS[id]?.file ?? ''} is missing: run node tools/fetch-animals.mjs`);
+  if (!file) throw Error(`${ANIMALS[id]?.name ?? id}'s model ${ANIMALS[id]?.file ?? ''} is missing: run node tools/fetch-animals.mjs (the Triceratops skeleton: gh release download animals-cc0 -R sheikkinen/aether -D dist/models/animals)`);
   const actor = new T.Group(), body = new T.Group(), nodes = buildNodes(file.json);
   actor.add(body);
   addSceneRoots(file, nodes, body);
@@ -125,7 +125,7 @@ function poseClip(animal, name, time) {
 /** Throw a plain message when a scene's animal cannot be built: its model is missing or has no such clip. */
 export function checkAnimal(entry) {
   const animal = ANIMALS[entry.model];
-  if (!animalReady(entry.model)) throw Error(`${animal.name}'s model ${animal.file} is missing: run node tools/fetch-animals.mjs`);
+  if (!animalReady(entry.model)) throw Error(`${animal.name}'s model ${animal.file} is missing: run node tools/fetch-animals.mjs (the Triceratops skeleton: gh release download animals-cc0 -R sheikkinen/aether -D dist/models/animals)`);
   const clips = animalClips(entry.model).map(clip => clip.name);
   if (!clips.includes(entry.clip)) throw Error(`${animal.name} has no clip ${entry.clip}: ${clips.join(', ')}`);
 }
