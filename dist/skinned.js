@@ -64,6 +64,19 @@ function jointFrames(T, rig) {
   return out;
 }
 
+/** Each hand's own axes in its wrist joint's frame (B-27), from the model's bones: `fingers` from the hand bone toward
+ * the four fingertips, `palm` the way the palm faces (fingers.js chain.palm), so a palm or finger word turns the skin's
+ * hand, not Aether's idea of one. Only the first pair of hands; `turns` lays each bone at rest. */
+export function handAxesOf(T, bones, chains, turns, rest) {
+  const head = i => new T.Vector3(...bones[i].head);
+  return Object.fromEntries(chains.filter(chain => BONE_JOINT[bones[chain.hand].name] === 'wrist' + chain.side).map(chain => {
+    const tips = chain.fingers.reduce((sum, i) => sum.add(head(chain.chains[i][2])), new T.Vector3()).divideScalar(chain.fingers.length);
+    const toWrist = rest['wrist' + chain.side].q.clone().invert().multiply(turns[chain.hand]);
+    const fingers = tips.sub(head(chain.hand)).normalize().applyQuaternion(toWrist), palm = chain.palm.clone().applyQuaternion(toWrist);
+    return [chain.side, {fingers, palm: palm.sub(fingers.clone().multiplyScalar(palm.dot(fingers))).normalize()}];
+  }));
+}
+
 /** The fixed rest turn of each bone: laying it along its Aether segment, or none. */
 function restTurns(T, bones, rest) {
   const byName = Object.fromEntries(bones.map((b, i) => [b.name, i]));
@@ -115,6 +128,7 @@ export function makeSkinnedBody(T, rig, model, material) {
   const turns = restTurns(T, info, rest), chains = fingerChains(T, info, handRoots(info));
   let gripped = null, spreads = fingerTurns(T, info, null, chains);
   rig.fingerHands = chains.map(chain => chain.side);   // the sides whose fingers a grip can pose (B-25)
+  rig.handAxes = handAxesOf(T, info, chains, turns, rest);   // B-27: palm and finger words turn the skin's own hand
   const head = name => new T.Vector3(...info[byName[name]].head);
   const thighs = head('Thigh.L').add(head('Thigh.R')).multiplyScalar(0.5), hips = rest.hipL.p.clone().add(rest.hipR.p).multiplyScalar(0.5);
   const pelvisFromRoot = head('Pelvis').sub(thighs).multiplyScalar(scale).add(hips).sub(rest.root.p);   // where the pelvis sits against the root joint

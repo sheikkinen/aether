@@ -12,6 +12,7 @@ import {groundAt, groundUnder} from './ground.js';
 import {seatMiss} from './seat.js';
 import {PALM_TOLERANCE, palmMiss} from './hands.js';
 import {holdMiss} from './hold.js';
+import {bothHands, fingersMiss, fingerWord, handParts, handsHeld, pressedMiss} from './praying.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -58,7 +59,7 @@ const MEASURES = {
   face: (world, c) => faceMiss(world, c) * DEG,
   look_at: (world, c) => lookMiss(world, c) * DEG,
   reach: (world, c) => endPoint(world, c.end).distanceTo(pointIn(world, c.target, c.offset)) * CM,
-  contact: (world, c) => Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,
+  contact: (world, c) => bothHands(c) ? pressedMiss(world, c) : Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,   // B-27: praying
   attach: attachMiss,
   sit_on: (world, c) => seatMiss(world, c) * CM,   // B-23
   hold_hands: holdMiss,   // B-25: cm past touching, with the palms' angle off facing
@@ -66,12 +67,15 @@ const MEASURES = {
 };
 
 /** A resolved constraint's miss in its unit, and whether it is met; with a palm word (B-25) also the palm's angle off
- * the way asked (`palm`, degrees), which must be within 20° too. */
+ * the way asked (`palm`, degrees), which must be within 20° too; a figure's own pressed hands (B-27) also give `palms`,
+ * `fingers` and `low` (praying.js), and a finger word on a contact or hold its `fingers`, each within its tolerance. */
 export function measure(world, c) {
-  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
+  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null, ...hands} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
   const met = miss <= (c.within ?? (unit === '°' ? 5 : 2)), palm = c.palm ? palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]) : held;
-  if (palm === null) return {miss, unit, met};
-  return {miss, unit, met: met && palm <= PALM_TOLERANCE, palm};
+  if (c.fingers && hands.fingers === undefined) hands.fingers = fingersMiss(world, c, [c.a, c.b]);
+  const word = fingerWord(c), held2 = handsHeld(hands), extra = Object.keys(hands).length ? {...hands, word} : {};
+  if (palm === null) return {miss, unit, met: met && held2, ...extra};
+  return {miss, unit, met: met && held2 && palm <= PALM_TOLERANCE, palm, ...extra};
 }
 
 /** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
@@ -81,12 +85,19 @@ export function constraintLabel(raw) {
   return Object.entries(raw).map(([key, value]) => `${key}: ${said(value)}`).join(', ');
 }
 
-/** One report line: number, the constraint as written, and met or the miss. */
-export function reportLine(n, raw, {miss, unit, met, palm = null}) {
+/** One report line: number, the constraint as written, and met or the miss; a miss by a hand's turn alone (palm, palms,
+ * fingers, a wrist under its elbow) leads with that, as `MISSED by fingers 40° from up (0.2 cm, palms 6°)`. */
+export function reportLine(n, raw, {miss, unit, met, palm = null, word = null, ...hands}) {
   const amount = `${miss.toFixed(1)}${unit === 'cm' ? ' cm' : '°'}`, turned = palm === null ? '' : `, palm ${palm.toFixed(0)}°`;
-  if (met) return `${n}. ${constraintLabel(raw)}: met (${amount}${turned})`;
-  const onlyPalm = palm !== null && palm > PALM_TOLERANCE && miss <= (raw.within ?? 2);   // the hand is there, turned wrong
-  return `${n}. ${constraintLabel(raw)}: MISSED by ${onlyPalm ? `palm ${palm.toFixed(0)}° off (${amount})` : amount + turned}`;
+  const parts = handParts(hands, word), rest = parts.map(part => `, ${part.text}`).join('');
+  if (met) return `${n}. ${constraintLabel(raw)}: met (${amount}${turned}${rest})`;
+  const there = miss <= (raw.within ?? 2), over = parts.filter(part => part.over);
+  if (there && over.length) {
+    const others = [amount + turned, ...parts.filter(part => !part.over).map(part => part.text)].join(', ');
+    return `${n}. ${constraintLabel(raw)}: MISSED by ${over.map(part => part.text).join(', ')} (${others})`;
+  }
+  const onlyPalm = palm !== null && palm > PALM_TOLERANCE && there;   // the hand is there, turned wrong
+  return `${n}. ${constraintLabel(raw)}: MISSED by ${onlyPalm ? `palm ${palm.toFixed(0)}° off (${amount}${rest})` : amount + turned + rest}`;
 }
 
 /** The two world points a constraint joins, for drawing it in the studio: an end and its target, two ends, two

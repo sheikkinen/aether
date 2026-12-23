@@ -11,6 +11,7 @@ export const GRIPS = Object.freeze({
   grasp: {spread: 0.2, fingers: [45, 60, 40], thumb: [25, 30, 30]},       // closed round a bar or a wrist
   pinch: {spread: 0.4, fingers: [40, 50, 35], index: [40, 45, 25], thumb: [35, 25, 20]},
   interlaced: {spread: 1.9, fingers: [40, 30, 20], thumb: [15, 15, 10]},  // spread wide, bent, to lace with another hand
+  flat: {spread: 0, fingers: [0, 0, 0], thumb: [0, 0, 0]},                // B-27: straight and together, the thumb alongside (praying)
 });
 export const GRIP_WORDS = Object.freeze(Object.keys(GRIPS));
 export const FINGER_NAMES = Object.freeze(['little', 'ring', 'middle', 'index']);   // fingers in their order across the hand

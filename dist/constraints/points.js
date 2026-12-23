@@ -146,6 +146,8 @@ export function pointIn(world, ref, offset = [0, 0, 0]) {
  * at rest; the mannequin's palm faces forward, a skinned body's faces the thigh (as measured on Conan's skin; the
  * women's hands are too sparse to measure). */
 export function palmAxes(rig, side) {
+  const own = rig.handAxes?.[side], prop = rig.propNodes?.some(piece => piece.hand && piece.joint === 'wrist' + side);
+  if (own && !prop) return {fingers: own.fingers.clone(), palm: own.palm.clone()};   // B-27: the skin's own hand, measured (skinned.js)
   const inward = side === 'L' ? -1 : 1;
   return {fingers: V(0, -1, 0), palm: skinOf(rig) ? V(inward, 0, 0) : V(0, 0, 1)};
 }

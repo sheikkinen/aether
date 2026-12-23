@@ -6,7 +6,7 @@ import {JOINTS} from '../rig.js';
 import {jointIdsOfRig} from '../animal-rig.js';
 import {ANIMALS} from '../animals.js';
 import {contactPoint, propPoints} from '../scene-props.js';
-import {checkHandWords, BEND_WORDS} from './hands.js';
+import {checkFingerWord, checkHandWords, BEND_WORDS} from './hands.js';
 import {HOLD_WORDS} from './hold.js';
 
 export const MAX_CONSTRAINTS = 32;
@@ -21,14 +21,14 @@ export const KINDS = Object.freeze({
   face: {required: ['toward'], optional: []},
   look_at: {required: ['target'], optional: ['offset']},
   reach: {required: ['target'], optional: ['offset', ...HAND_WORDS]},   // B-25: elbow, knee and palm words
-  contact: {required: [], optional: ['at', 'offset', 'gap', ...HAND_WORDS]},
+  contact: {required: [], optional: ['at', 'offset', 'gap', 'fingers', ...HAND_WORDS]},   // B-27: fingers up, forward or down
   attach: {required: ['to'], optional: ['gap']},
   sag: {required: ['strength'], optional: ['side']},       // B-21 pose qualities, each on one figure with a strength 0-1
   twist: {required: ['strength', 'side'], optional: []},
   arch: {required: ['strength'], optional: []},
   slump: {required: ['strength'], optional: []},
   sit_on: {required: ['on'], optional: []},                 // B-23: astride an animal, or on a prop's (rest) point
-  hold_hands: {required: [], optional: ['grip', 'at', 'offset', 'elbow']},   // B-25: two hands holding, or a hand round a wrist
+  hold_hands: {required: [], optional: ['grip', 'at', 'offset', 'elbow', 'fingers']},   // B-25: two hands holding, or a hand round a wrist
 });
 const QUALITY = new Set(['sag', 'twist', 'arch', 'slump']);
 const COMMON = ['within'];
@@ -177,8 +177,9 @@ function contactOf(raw, point, who, extra) {
  * {toward: <point>} resolved). */
 function withHandWords(raw, c, ends, point, who) {
   checkHandWords(raw, ends.filter(end => end.kind === 'figure'), who);
+  checkFingerWord(raw, ends, who);
   const palm = raw.palm?.toward !== undefined ? {toward: point(raw.palm.toward)} : raw.palm;
-  return {...c, elbow: raw.elbow ?? null, knee: raw.knee ?? null, palm: palm ?? null};
+  return {...c, elbow: raw.elbow ?? null, knee: raw.knee ?? null, palm: palm ?? null, fingers: raw.fingers ?? null};
 }
 
 /** A hold_hands (B-25): two figure hands (or wrists), each on its own arm; the grip one of clasp, interlaced, wrist. */
@@ -189,7 +190,8 @@ function holdOf(raw, point, who, extra) {
   demand(a.index !== b.index || /^left|L$/.test(a.point) !== /^left|L$/.test(b.point), `${who}: hold_hands needs two different hands`);
   demand(raw.grip === undefined || HOLD_WORDS.includes(raw.grip), `${who}: grip is one of ${HOLD_WORDS.join(', ')}`);
   demand(raw.elbow === undefined || BEND_WORDS.includes(raw.elbow), `${who}: elbow is one of ${BEND_WORDS.join(', ')}`);
-  return {kind: 'hold_hands', a, b, grip: raw.grip ?? 'clasp', at: raw.at === undefined ? null : point(raw.at), elbow: raw.elbow ?? null, ...extra};
+  checkFingerWord(raw, [a, b], who);
+  return {kind: 'hold_hands', a, b, grip: raw.grip ?? 'clasp', at: raw.at === undefined ? null : point(raw.at), elbow: raw.elbow ?? null, fingers: raw.fingers ?? null, ...extra};
 }
 
 /** What a figure sits on: an animal (its saddle), or a prop's point (its first rest point when none is named). */

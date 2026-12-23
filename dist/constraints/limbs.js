@@ -103,9 +103,10 @@ export function turnPalm(rig, figure, side, toward, up, refresh) {
 
 /** Press a figure's two hands together at a point, palm to palm and fingers up (praying hands): the arms bring the
  * palms there, `across` (left hand to right hand, half the gap long) apart either side, and the wrists turn the palms
- * to face each other; `pole` (B-25) leans both elbows one way, mirrored by side (a function of the root joint). */
-export function pressHands(rig, figure, middle, across, refresh, pole = null) {
-  const up = V(0, 1, 0).applyQuaternion(worldTurn(rig.joints.chest)), half = across.clone().normalize();
+ * to face each other; `pole` (B-25) leans both elbows one way, mirrored by side (a function of the root joint); `way`
+ * (B-27) is where the fingers point in the world, else the chest's up. */
+export function pressHands(rig, figure, middle, across, refresh, pole = null, way = null) {
+  const up = way ?? V(0, 1, 0).applyQuaternion(worldTurn(rig.joints.chest)), half = across.clone().normalize();
   for (let pass = 0; pass < 3; pass++) {
     turnPalm(rig, figure, 'L', half, up, refresh);
     turnPalm(rig, figure, 'R', half.clone().negate(), up, refresh);

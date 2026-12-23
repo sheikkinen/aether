@@ -6,7 +6,7 @@
 import {entityNames, resolveConstraint} from './refs.js';
 import {measure, reportLine} from './measure.js';
 import {entryOf, placeAtDistance, placeFacing, placeLeftOf, placeOnGround} from './placement.js';
-import {lookWith, pressHands, reachWith} from './limbs.js';
+import {lookWith, poleFor, pressHands, reachWith} from './limbs.js';
 import {lookAnimal, reachAnimal} from './animal-ik.js';
 import {builtOf, pointIn} from './points.js';
 import {defaultState, JOINTS, PRESETS} from '../rig.js';
@@ -19,7 +19,8 @@ import {collisionLines} from './collide.js';
 import {applyQuality, QUALITIES} from './qualities.js';
 import {landmarks, watched} from './readable.js';
 import {sitOn} from './seat.js';
-import {bendPole, reachFigure} from './hands.js';
+import {BEND_WORDS, bendPole, fingersWay, reachFigure} from './hands.js';
+import {bothHands, fingerWord, handsHeld, pressedMiss} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
@@ -63,25 +64,43 @@ function reachTo(world, end, target, c = {}) {
   else reachAnimal(built, entry, end.point, target, refresh);
 }
 
+/** Press a figure's own two hands together (B-27, praying): each elbow lean tried from the same start until the hands
+ * meet flat with the fingers as asked and the wrists above the elbows, else the closest is kept (praying.js). */
+function pressBest(world, c, middle, rightward) {
+  const entry = entryOf(world, c.a), start = structuredClone(entry.joints), way = fingersWay(world, c.a, fingerWord(c));
+  let best = null;
+  for (const lean of pressLeans(c)) {
+    entry.joints = structuredClone(start);
+    world.refresh(c.a);
+    pressHands(builtOf(world, c.a), entry, middle, rightward, () => world.refresh(c.a), lean, way);
+    const found = pressedMiss(world, c), held = found.miss <= (c.within ?? 2) && handsHeld(found);
+    const score = (held ? 0 : 1000) + found.miss + found.palms / 10 + (found.fingers ?? 0) / 10 + found.low;
+    if (!best || score < best.score) best = {score, joints: structuredClone(entry.joints)};
+    if (held) break;
+  }
+  entry.joints = best.joints;
+  world.refresh(c.a);
+}
+
+/** The elbow leans a press tries: its word's, then less of it, then none; with no word the default, then each word. */
+function pressLeans(c) {
+  if (c.elbow) return [1, 0.75, 0.5, 0.25, 0].map(share => root => bendPole(root, c.elbow).lerp(poleFor(root), 1 - share));
+  return [null, ...BEND_WORDS.map(word => root => bendPole(root, word))];
+}
+
 /** Bring two points together: each limb end moves to the meeting point (`at`, else halfway), `gap` apart. */
 function meet(world, c) {
   const a = pointIn(world, c.a), b = pointIn(world, c.b), isEnd = ref => ref.kind !== 'world' && ref.kind !== 'prop' && reachable(ref);
   const middle = c.at ? pointIn(world, c.at, c.offset) : a.clone().lerp(b, 0.5), across = b.clone().sub(a);
   if (across.lengthSq() < 1e-10) across.set(1, 0, 0);
   across.normalize().multiplyScalar(c.gap / 2);
-  if (bothHands(c)) {
-    const leftFirst = c.a.point === 'leftHand', rightward = leftFirst ? across : across.clone().negate();
-    pressHands(builtOf(world, c.a), entryOf(world, c.a), middle, rightward, () => world.refresh(c.a), c.elbow ? root => bendPole(root, c.elbow) : null);
-  } else if (isEnd(c.a) && isEnd(c.b)) {
+  if (bothHands(c)) pressBest(world, c, middle, c.a.point === 'leftHand' ? across : across.clone().negate());
+  else if (isEnd(c.a) && isEnd(c.b)) {
     reachTo(world, c.a, middle.clone().sub(across), c);
     reachTo(world, c.b, middle.clone().add(across), c);
   } else if (isEnd(c.a)) reachTo(world, c.a, c.at ? middle : b, c);
   else reachTo(world, c.b, c.at ? middle : a, c);
 }
-
-/** Whether a contact joins one figure's two hands (pressed palm to palm). */
-const bothHands = c => c.a.kind === 'figure' && c.b.kind === 'figure' && c.a.index === c.b.index
-  && [c.a.point, c.b.point].sort().join() === 'leftHand,rightHand';
 
 const reachable = ref => /^(left|right)(Hand|Foot|Wrist|Ankle|Sole)$|^(wrist|ankle)[LR]$|Foot[LR]$/.test(ref.point ?? '');   // every limb end LIMB_OF names (B-23: a wrist moves too)
 

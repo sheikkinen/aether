@@ -14,6 +14,14 @@ const WAYS = Object.freeze({out: [1, 0, 0], in: [-1, 0, 0], up: [0, 1, 0], down:
 export const BEND_WORDS = Object.freeze(Object.keys(WAYS));
 export const PALM_WORDS = BEND_WORDS;
 export const PALM_TOLERANCE = 20;   // degrees: a palm within this of the way asked for is met
+export const FINGER_WORDS = Object.freeze(['up', 'forward', 'down']);   // B-27: where a hand's fingers point (praying.js)
+
+/** The way a finger word points in the world for a figure (`ref`): up and down the world's, forward its own front. */
+export function fingersWay(world, ref, word) {
+  if (word === 'up') return V(0, 1, 0);
+  if (word === 'down') return V(0, -1, 0);
+  return V(0, 0, 1).applyAxisAngle(V(0, 1, 0), entityYaw(world, ref));
+}
 
 const isArmEnd = point => LIMB_OF[point]?.[0].startsWith('shoulder');
 const sideOf = point => LIMB_OF[point][0].endsWith('L') ? 'L' : 'R';
@@ -44,6 +52,13 @@ export function checkHandWords(raw, ends, who) {
   demand(ends.some(end => isArmEnd(end.point)), `${who}: palm needs a hand or wrist to move`);
 }
 
+/** Check a contact's or hold's finger word (B-27): one of FINGER_WORDS, on a hand. */
+export function checkFingerWord(raw, ends, who) {
+  if (raw.fingers === undefined) return;
+  if (!FINGER_WORDS.includes(raw.fingers)) throw Error(`${who}: fingers is one of ${FINGER_WORDS.join(', ')}`);
+  if (!ends.some(end => end.kind === 'figure' && isArmEnd(end.point))) throw Error(`${who}: fingers needs a hand to turn`);
+}
+
 /** A hand's palm normal in the world. */
 export function palmNormal(rig, side) {
   return palmAxes(rig, side).palm.applyQuaternion(worldTurn(rig.joints['wrist' + side])).normalize();
@@ -60,12 +75,13 @@ export function palmWanted(world, c, end) {
   return V(x * side, 0, z).applyAxisAngle(V(0, 1, 0), entityYaw(world, end)).normalize();
 }
 
-/** Turn a hand at its wrist (and its forearm's twist) toward the palm a constraint asks; the fingers run on from the forearm. */
+/** Turn a hand at its wrist (and its forearm's twist) toward the palm a constraint asks; the fingers run on from the
+ * forearm, or the way a `fingers:` word says (B-27). */
 export function turnPalmTo(world, c, end, entry, refresh) {
   const wanted = palmWanted(world, c, end);
   if (!wanted) return;
   const rig = builtOf(world, end), side = sideOf(end.point);
-  const along = jointPoint(rig, 'wrist' + side).sub(jointPoint(rig, 'elbow' + side)).normalize();
+  const along = c.fingers ? fingersWay(world, end, c.fingers) : jointPoint(rig, 'wrist' + side).sub(jointPoint(rig, 'elbow' + side)).normalize();
   turnPalm(rig, entry, side, wanted, along, refresh);
 }
 

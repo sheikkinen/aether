@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.js';
 import {builtOf, figurePoint, jointPoint, pointIn} from './points.js';
 import {palmNormal, reachFigure} from './hands.js';
 import {gripOf, HOLD_GRIPS} from '../grips.js';
+import {bothHands} from './praying.js';
 
 const DEG = 180 / Math.PI;
 const PASSES = 5;
@@ -24,14 +25,22 @@ function acrossOf(world, c) {
   return across.lengthSq() > 1e-8 ? across.normalize() : new T.Vector3(1, 0, 0);
 }
 
-/** Give each holding hand its grip, unless the figure names one for that side itself; before the solve. */
+/** The hands a constraint grips before the solve, and the grip: a hold's (B-25), or flat for a figure's own two hands
+ * pressed together in a contact (B-27, praying); none for anything else. */
+function gripsOf(c) {
+  if (c.kind === 'hold_hands') return {refs: c.grip === 'wrist' ? [c.a] : [c.a, c.b], grip: HOLD_GRIPS[c.grip]};
+  return bothHands(c) ? {refs: [c.a, c.b], grip: 'flat'} : {refs: [], grip: null};
+}
+
+/** Give each holding or pressed hand its grip, unless the figure names one for that side itself; before the solve. */
 export function holdGrips(state, list) {
-  for (const c of list.filter(each => each.kind === 'hold_hands')) {
-    for (const ref of c.grip === 'wrist' ? [c.a] : [c.a, c.b]) {
+  for (const c of list) {
+    const {refs, grip} = gripsOf(c);
+    for (const ref of refs) {
       const figure = state.figures[ref.index], side = sideOf(ref.point), word = side === 'L' ? 'left' : 'right';
       if (gripOf(figure.hands, side) !== 'relaxed') continue;
       const both = typeof figure.hands === 'string' ? {left: figure.hands, right: figure.hands} : {...figure.hands};
-      figure.hands = {...both, [word]: HOLD_GRIPS[c.grip]};
+      figure.hands = {...both, [word]: grip};
     }
   }
 }
@@ -46,7 +55,7 @@ function facings(across) {
 /** Bring the hands together (or the first to the second's wrist) with the first palm facing `facing`, elbows as the
  * words say; a few passes, the middle moving toward a shorter arm's reach as its hand stops short. */
 function holdFacing(world, c, facing, elbow) {
-  const words = {elbow}, refresh = ref => () => world.refresh(ref), a = handOf(c.a), b = handOf(c.b);
+  const words = {elbow, fingers: c.fingers ?? null}, refresh = ref => () => world.refresh(ref), a = handOf(c.a), b = handOf(c.b);
   for (let pass = 0; pass < PASSES; pass++) {
     if (pass && isHeld(holdMiss(world, c), c)) return;
     if (c.grip === 'wrist') {
