@@ -11,6 +11,7 @@ import {ANGLES, LENSES, SHOT_SIZES, SIDES} from './shots.js';
 import {rollCamera} from './roll.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const LOOK_UP = new Set(['low', 'worms-eye']), FLAT_UP = 20, CENTRED = .05;   // a low angle that looks up less than this many degrees (of its 30) reads as nearly level
 const PAIR_TIE = .5;   // two facings that add to less than this along the pair's front are face to face: neither side wins
 const RAD = Math.PI / 180, LOWEST = .05, FLOOR_EYE = .08, STEEPEST = 75 * RAD, NEAREST = .15, FARTHEST = 29;
 
@@ -29,7 +30,7 @@ function headPoint(rig, offset) {
 function figureMarks(rig, box) {
   const marks = Object.fromEntries(Object.entries(HEAD_MARKS).map(([name, offset]) => [name, headPoint(rig, offset)]));
   const thigh = ['hipL', 'kneeL', 'hipR', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(4);
-  return {...marks, crown: CROWN.map(offset => headPoint(rig, offset)), eyePair: [[.042, .103, .114], [-.042, .103, .114]].map(offset => headPoint(rig, offset)), chest: figurePoint(rig, 'chest'), waist: figurePoint(rig, 'belly'), midThigh: thigh,
+  return {...marks, crown: CROWN.map(offset => headPoint(rig, offset)), eyePair: [[.042, .103, .114], [-.042, .103, .114]].map(offset => headPoint(rig, offset)), chest: figurePoint(rig, 'chest'), waist: figurePoint(rig, 'belly'), midThigh: thigh, knees: ['kneeL', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(2),
     leftShoulder: figurePoint(rig, 'leftShoulder'), rightShoulder: figurePoint(rig, 'rightShoulder'), box};
 }
 
@@ -49,7 +50,7 @@ function thingMarks(world, ref, box) {
   const up = (from, share) => from.clone().setY(from.y + share * height), body = share => middle.clone().setY(box.min.y + share * height);
   const face = head ?? middle.clone().setY(box.max.y);
   return {head, headTop: up(face, .12), brow: up(face, .05), underEyes: up(face, -.03), eyes: face.clone(), chin: up(face, -.12),
-    chest: body(.6), waist: body(.45), midThigh: body(.25), box};
+    chest: body(.6), waist: body(.45), midThigh: body(.25), knees: body(.15), box};
 }
 
 /** The landmarks of a named subject, with its reference and the name it was written as. */
@@ -140,8 +141,25 @@ function firstDistance(plan, fov, aspect) {
 
 /** Solve a read shot against the built world ({state, rigs, animals, props}) for a picture of [w, h]: the camera's
  * position, target, fov, roll (only when rolled) and projection. */
-export function solveShot(shot, world, [w, h]) {
-  const plan = framePlan(shot, world), fov = LENSES[shot.lens].fov, aspect = w / h, roll = shot.angle === 'dutch' ? shot.dutch : 0;
+export function solveShot(shot, world, size) {
+  const solved = solveWithLens(shot, world, size, LENSES[shot.lens].fov);
+  if (!LOOK_UP.has(shot.angle) || shot.lens !== 'normal' || lookUp(solved) >= FLAT_UP) return solved;
+  const closer = solveWithLens(shot, world, size, LENSES.wide.fov);   // B-24: the floor kept a far camera nearly level; closer, with the wide lens, it looks up
+  return framesWell(closer, shot, world, size) ? closer : solved;
+}
+
+/** Whether a solved camera holds its shot's span centred and inside the picture (a wide box seen close may not). */
+function framesWell({position, target, fov}, shot, world, [w, h]) {
+  const seen = pictureBox(framePlan(shot, world).points, aimedCamera(V(...position), V(...target), fov, w / h));
+  return Math.abs(seen.cx) < CENTRED && Math.abs(seen.cy) < CENTRED && seen.halfX <= 1 && seen.halfY <= 1;
+}
+
+/** How many degrees a solved camera looks up at its target (negative: down). */
+const lookUp = ({position, target}) => Math.asin((target[1] - position[1]) / Math.hypot(...position.map((value, i) => value - target[i]))) / RAD;
+
+/** Solve a shot with one field of view: the camera's position, target, fov, roll (only when rolled) and projection. */
+function solveWithLens(shot, world, [w, h], fov) {
+  const plan = framePlan(shot, world), aspect = w / h, roll = shot.angle === 'dutch' ? shot.dutch : 0;
   const target = new T.Box3().setFromPoints(plan.points).getCenter(V()), tan = Math.tan(fov * RAD / 2);
   const square = Math.max(NEAREST, firstDistance(plan, fov, aspect)), near = square * .75, far = square * 1.6;   // a tilted span may not pull the camera in or push it off far
   let d = square, camera;

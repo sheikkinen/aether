@@ -88,7 +88,7 @@ await test('Each figure shot size fills the frame with its span within 10 % at e
           const seen = pictureBox(shotPoints(shot, world), camera), fill = SHOT_SIZES[size].fill, label = `${size} ${angle} ${side} ${w}x${h}`;
           const filled = Math.max(seen.halfY, SHOT_SIZES[size].box ? seen.halfX : 0);
           assert.ok(Math.abs(filled / fill - 1) <= .1, `${label}: fills ${filled.toFixed(3)} of ${fill}`);
-          assert.ok(Math.abs(seen.cx) < .05 && Math.abs(seen.cy) < .05, `${label}: span centred`);
+          assert.ok(Math.abs(seen.cx) < .05 && Math.abs(seen.cy) < .05, `${label}: span centred (${seen.cx.toFixed(3)}, ${seen.cy.toFixed(3)}, fill ${filled.toFixed(3)})`);
           assert.ok(seen.halfX <= 1.001 || !SHOT_SIZES[size].box, `${label}: the box is inside the frame`);
         }
       }

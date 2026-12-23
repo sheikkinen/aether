@@ -4,6 +4,7 @@
 // same per-figure step (dressFigure), animal step (placeAnimal) and prop step (placeSceneProp).
 import * as T from './vendor/three.module.js';
 import {createCharacterRig} from './characters.js';
+import {setFigureHeight} from './figure-height.js';
 import {createAnimal, placeAnimal} from './animals.js';
 import {createSceneProp, placeSceneProp} from './scene-props.js';
 import {placeFigure, sceneBounds} from './scene.js';
@@ -22,6 +23,7 @@ export async function buildScene(state, {texturesFor = null, halo = state.halo} 
   const scene = new T.Scene(), rigs = [];
   for (const figure of state.figures) {
     const rig = createCharacterRig(figure.character, figure.skin);
+    setFigureHeight(rig, figure.height);   // B-24
     const textures = figure.look === 'textured' && texturesFor ? await texturesFor(figure.character) : null;
     dressFigure(rig, figure, {textures, halo});
     rigs.push(rig);

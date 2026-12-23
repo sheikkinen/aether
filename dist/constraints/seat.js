@@ -55,9 +55,9 @@ export function seatOf(world, c) {
 
 /** The legs of a seated figure: astride, the hips flexed and spread to clear the barrel and the knees bent down its
  * sides; on a seat, thighs level and shins hanging. */
-function seatedLegs(seat) {
+function seatedLegs(seat, scale = 1) {
   if (!seat.astride) return {hipL: [-88, 0, 4], hipR: [-88, 0, -4], kneeL: [88, 0, 0], kneeR: [88, 0, 0]};
-  const spread = clamp(Math.asin(clamp((seat.half + 0.05 - HIP_HALF) / THIGH, 0, 1)) * DEG, 15, 50);
+  const spread = clamp(Math.asin(clamp((seat.half + 0.05 - HIP_HALF * scale) / (THIGH * scale), 0, 1)) * DEG, 15, 50);   // B-24: at the body's own size
   return {hipL: [-55, 0, round(spread)], hipR: [-55, 0, round(-spread)], kneeL: [70, 0, 0], kneeR: [70, 0, 0]};
 }
 
@@ -69,7 +69,7 @@ export function seatPoint(rig) {
 /** Seat a figure: legs bent, turned to the seat's front, and its seat brought onto the saddle or point. */
 export function sitOn(world, c) {
   const seat = seatOf(world, c), entry = entryOf(world, c.who), rig = builtOf(world, c.who), scale = rig.actor.scale.x;
-  entry.joints = {...entry.joints, ...seatedLegs(seat), root: [0, round(seat.yaw * DEG), 0]};
+  entry.joints = {...entry.joints, ...seatedLegs(seat, scale), root: [0, round(seat.yaw * DEG), 0]};
   world.refresh(c.who);
   for (let round3 = 0; round3 < 3; round3++) {   // a skinned body's pelvis is not exactly over its position: correct twice
     const off = seat.at.clone().sub(seatPoint(rig)), [x, y, z] = entry.position;

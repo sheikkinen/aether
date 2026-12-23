@@ -15,6 +15,7 @@ export const SHOT_SIZES = Object.freeze({
   'wide': {label: 'Wide shot', box: true, fill: .35},
   'extreme-wide': {label: 'Extreme wide', scene: true, fill: .25},   // the whole scene, small in its surroundings
   'two-shot': {label: 'Two-shot (full)', box: true, fill: .85, subjects: 2},   // B-23: full by default; medium and close frame the pair tighter
+  'cowboy-two-shot': {label: 'Cowboy two-shot (knees up)', top: 'headTop', bottom: 'knees', fill: .9, subjects: 2},   // B-24
   'medium-two-shot': {label: 'Medium two-shot', top: 'headTop', bottom: 'waist', fill: .88, subjects: 2},
   'close-two-shot': {label: 'Close two-shot', top: 'headTop', bottom: 'chest', fill: .88, subjects: 2},
   'over-the-shoulder': {label: 'Over the shoulder', top: 'headTop', bottom: 'chest', fill: .7, subjects: 2},
@@ -56,7 +57,7 @@ export const MAX_ROLL = 45;
 // Short forms a model or a person may write, turned into the names above.
 const ALIASES = {ecu: 'extreme-close-up', cu: 'close-up', closeup: 'close-up', mcu: 'medium-close-up', ms: 'medium', 'medium-shot': 'medium',
   'cowboy-shot': 'cowboy', 'american': 'cowboy', 'full-shot': 'full', 'long': 'full', 'wide-shot': 'wide', ws: 'wide', ews: 'extreme-wide',
-  'extreme-wide-shot': 'extreme-wide', 'establishing': 'extreme-wide', ots: 'over-the-shoulder', 'two': 'two-shot', 'full-two-shot': 'two-shot', 'medium-two': 'medium-two-shot', 'close-two': 'close-two-shot', 'tight-two-shot': 'close-two-shot', 'eye': 'eye-level',
+  'extreme-wide-shot': 'extreme-wide', 'establishing': 'extreme-wide', ots: 'over-the-shoulder', 'two': 'two-shot', 'full-two-shot': 'two-shot', 'medium-two': 'medium-two-shot', 'cowboy-two': 'cowboy-two-shot', 'knees-up-two-shot': 'cowboy-two-shot', 'american-two-shot': 'cowboy-two-shot', 'close-two': 'close-two-shot', 'tight-two-shot': 'close-two-shot', 'eye': 'eye-level',
   'high-angle': 'high', 'low-angle': 'low', 'birds-eye-view': 'birds-eye', 'overhead': 'birds-eye', 'worms-eye-view': 'worms-eye',
   'three-quarter': 'three-quarter-left', 'profile': 'profile-left', 'back': 'behind', 'from-behind': 'behind', 'rear': 'behind',
   'tele': 'telephoto', 'wide-angle': 'wide'};

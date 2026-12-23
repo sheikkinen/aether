@@ -98,7 +98,13 @@ function readFigure(raw, index, fallback) {
   const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw, fallback);
   return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
-    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who)};
+    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, who)};
+}
+
+/** A figure's own height in metres (B-24): only written when given. */
+function readHeight(height, who) {
+  demand(height === undefined || number(height, 1.4, 2.1), `${who}: height must be 1.4 to 2.1 metres (the figure scales about the floor)`);
+  return height === undefined ? {} : {height};
 }
 
 /** Whether a figure held by pins or resting settles under its weight (B-20): only `settle: false` is written. */
