@@ -118,6 +118,26 @@ await test('A shot may write "on <name>" without a comma, and a two-shot takes m
   assert.equal(shotFromWords('full two-shot, on a and b').size, 'two-shot');
 });
 
+await test('Shot words may be split by spaces only; a shot cut at its commas by YAML says to quote it', () => {
+  assert.deepEqual(shotFromWords('wide eye-level front on a'), {size: 'wide', angle: 'eye-level', side: 'front', subject: 'a'});
+  assert.deepEqual(shotFromWords('medium two-shot low angle three-quarter left on a and b'),
+    {size: 'medium-two-shot', angle: 'low', side: 'three-quarter-left', subject: ['a', 'b']});
+  assert.deepEqual(shotFromWords('close-up dutch 25 right telephoto on a'), {size: 'close-up', angle: 'dutch', dutch: -25, lens: 'telephoto', subject: 'a'});
+  assert.throws(() => shotFromWords('wide sideways on a'), /"wide sideways" is not a shot size/);
+  const cut = load('figures:\n  - {name: a}\ncamera: {shot: wide, eye-level, front, on a}\n');
+  assert.throws(() => readScene(cut, any), /eye-level, front, on a are not part of the camera; quote the shot so its commas stay in it: shot: "wide, eye-level, front, on a"/);
+  assert.throws(() => readScene(load('figures:\n  - {name: a}\ncamera: {fov: 40, zoom: 2}\n'), any), /zoom is not a camera key/);
+  assert.equal(readScene(load('figures:\n  - {name: a}\ncamera: {shot: wide eye-level front on a}\n'), any).camera.shot.side, 'front');
+});
+
+await test('A list where one point goes says to write one constraint per point, and its hint says how', async () => {
+  const listed = load('figures:\n  - {name: a}\n  - {name: b}\nconstraints:\n  - {reach: a.leftHand, target: [b.head, b.chest]}\n');
+  assert.throws(() => readScene(listed, any), /one point here, not a list .*: write one constraint per point/);
+  const {hintFor} = await import('../node/hints.mjs');
+  assert.match(hintFor('Constraint 1: one point here, not a list (["b.head"]): write one constraint per point'), /its own constraint/);
+  assert.match(hintFor('camera.shot: a wide needs one subject: end the words with "on <name>"'), /only extreme-wide/);
+});
+
 await test('A two-shot\'s profile and front look across the pair\'s line, so neither hides the other; "on a and b" reads left to right', async () => {
   for (const side of ['front', 'profile-left', 'profile-right', 'three-quarter-left']) {
     const scene = readScene(load(MINIMAL.replace('medium two-shot, on hero and queen', `medium two-shot, ${side}, on hero and queen`)), any);

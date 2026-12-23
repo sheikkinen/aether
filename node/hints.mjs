@@ -3,6 +3,9 @@
 
 const RULES = [
   [/YAMLException|bad indentation|unexpected end of the stream|can not read/i, 'the file is not valid YAML: check the indentation (spaces, not tabs) and that every text with a colon or comma is in quotes'],
+  [/needs one subject/, 'end the words with "on <name>"; only extreme-wide frames the whole scene with no subject (for three people: wide or full shot on the middle one)'],
+  [/not part of the camera/, 'in YAML a comma outside quotes ends the value: put the whole shot in double quotes, or write its words with spaces only'],
+  [/one point here, not a list|a point is \[x, y, z\]/, 'to, target, toward and at each take one point: give each hand or nail its own constraint (two wrists, two nails: two attach lines)'],
   [/camera\.shot/, 'a shot is words split by commas with the subject last: shot: "medium two-shot, low angle, on conan and nefertiti"'],
   [/no figure, animal or prop called/, 'a figure answers to its name (any case), to its character when only one figure has it, or to figure1, figure2...; animals to their model or animal1...; props to prop:<model> or prop1...'],
   [/Unknown character/, 'leave character out for the plain mannequin; node tools/fetch-characters.mjs fetches Conan and Nefertiti'],

@@ -77,27 +77,45 @@ function dutchOf(text) {
   return /right/.test(text) ? -degrees : degrees;
 }
 
-/** A shot written as one line ("close-up, low angle, three-quarter left, on Kali"): the same as its object form. */
+/** Where one shot word goes ({lens}, {angle, dutch} or {size|angle|side}), or null when it is none of them. */
+function wordSlot(part) {
+  const lens = keyOf(part.replace(/\s*lens$/i, ''));   // "wide" alone is a shot size; "wide lens" the lens
+  if (/^dutch(\s+angle)?(\s+\d+(\.\d+)?)?(\s+(left|right))?$/i.test(part)) return {angle: 'dutch', dutch: dutchOf(part.toLowerCase())};
+  if (LENSES[lens] && (/lens$/i.test(part) || !SHOT_SIZES[lens])) return {lens};
+  const key = keyOf(part);
+  const slot = SHOT_SIZES[key] ? 'size' : ANGLES[key] ? 'angle' : SIDES[key] ? 'side' : null;
+  return slot ? {[slot]: key} : null;
+}
+
+/** A part of words with no commas ("wide eye-level front"), read as the longest shot words from the left (B-23). */
+function splitBySpaces(part) {
+  if (wordSlot(part)) return [part];
+  const tokens = part.split(/\s+/), words = [];
+  for (let i = 0; i < tokens.length;) {
+    const size = [4, 3, 2, 1].find(n => i + n <= tokens.length && wordSlot(tokens.slice(i, i + n).join(' ')));
+    if (!size) return [part];   // not shot words at all: the error names the whole part
+    words.push(tokens.slice(i, i + size).join(' '));
+    i += size;
+  }
+  return words;
+}
+
+/** A shot written as one line ("close-up, low angle, three-quarter left, on Kali"): the same as its object form.
+ * Commas may be left out: "wide eye-level front on kali" reads the same. */
 export function shotFromWords(text) {
   const shot = {};
   const parts = text.split(',').map(word => word.trim()).filter(Boolean)
     .flatMap(part => /^on\s/i.test(part) ? [part] : part.split(/\s+(?=on\s)/i));   // "close-up on kali" reads as "close-up, on kali"
-  for (const part of parts) {
+  for (const part of parts.flatMap(part => /^on\s/i.test(part) ? [part] : splitBySpaces(part))) {
     const on = /^on\s+(.+)$/i.exec(part);
     if (on) {
       const names = on[1].split(/\s+and\s+|\s*&\s*/i).map(name => name.trim());
       shot.subject = names.length > 1 ? names : names[0];
       continue;
     }
-    const lens = keyOf(part.replace(/\s*lens$/i, ''));   // "wide" alone is a shot size; "wide lens" the lens
-    if (/^dutch/i.test(part)) Object.assign(shot, {angle: 'dutch', dutch: dutchOf(part.toLowerCase())});
-    else if (LENSES[lens] && (/lens$/i.test(part) || !SHOT_SIZES[lens])) shot.lens = lens;
-    else {
-      const key = keyOf(part);
-      const slot = SHOT_SIZES[key] ? 'size' : ANGLES[key] ? 'angle' : SIDES[key] ? 'side' : null;
-      demand(slot, `camera.shot: "${part}" is not a shot size (${choices(SHOT_SIZES)}), angle (${choices(ANGLES)}), side (${choices(SIDES)}) or lens (${choices(LENSES)}). Write the words split by commas with the subject last: "medium two-shot, low angle, on conan and nefertiti"`);
-      shot[slot] = key;
-    }
+    const slot = wordSlot(part);
+    demand(slot, `camera.shot: "${part}" is not a shot size (${choices(SHOT_SIZES)}), angle (${choices(ANGLES)}), side (${choices(SIDES)}) or lens (${choices(LENSES)}). Write the words split by commas with the subject last: "medium two-shot, low angle, on conan and nefertiti"`);
+    Object.assign(shot, slot);
   }
   return shot;
 }
@@ -139,9 +157,20 @@ export function readShot(raw, scene) {
   return read;
 }
 
+const CAMERA_KEYS = new Set(['position', 'target', 'fov', 'projection', 'orthoScale', 'roll', 'shot']);
+
+/** Refuse keys a camera does not have; when they are shot words split off by YAML's commas, show the quoted shot. */
+function checkStrayKeys(camera) {
+  const stray = Object.keys(camera).filter(key => !CAMERA_KEYS.has(key));
+  if (!stray.length) return;
+  demand(typeof camera.shot !== 'string', `camera: ${stray.join(', ')} ${stray.length > 1 ? 'are' : 'is'} not part of the camera; quote the shot so its commas stay in it: shot: "${[camera.shot, ...stray].join(', ')}"`);
+  demand(false, `camera: ${stray.join(', ')} ${stray.length > 1 ? 'are' : 'is'} not a camera key (${[...CAMERA_KEYS].join(', ')})`);
+}
+
 /** Check a scene's camera entry. With `shot:` the numbers may be left out (the solver writes them); `roll` is optional. */
 export function readCamera(camera, scene) {
   demand(camera && typeof camera === 'object', 'Invalid camera settings');
+  checkStrayKeys(camera);
   const shot = camera.shot === undefined ? null : readShot(camera.shot, scene);
   const entry = shot ? {position: [0, 1.5, 4], target: [0, 1, 0], fov: LENSES[shot.lens].fov, projection: 'perspective', orthoScale: 3.6, ...camera} : camera;
   demand(['perspective', 'orthographic'].includes(entry.projection) && number(entry.fov, 15, 95) && number(entry.orthoScale, .6, 12), 'Invalid camera settings');

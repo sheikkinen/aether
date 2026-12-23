@@ -507,7 +507,9 @@ camera:
 | `side` | `front`, `three-quarter-left`, `three-quarter-right`, `profile-left`, `profile-right`, `behind`: turned from the subject's own facing toward its left or right (over the shoulder: which shoulder of A) |
 | `lens` | `normal` (fov 40), `wide` (fov 70), `telephoto` (fov 20); the distance follows from size and lens, so a telephoto close-up stands further back and flattens the face |
 
-Words: short forms are read too (`CU`, `ECU`, `MCU`, `OTS`, `bird's eye`, `wide lens`; `wide` alone is the shot size).
+Words may be split by commas or by spaces alone (`wide eye-level front on kali`, B-23); a line with commas is quoted,
+since YAML ends an unquoted value at a comma inside `{...}`, and a camera with such stray keys is refused with the quoted
+line to write. Short forms are read too (`CU`, `ECU`, `MCU`, `OTS`, `bird's eye`, `wide lens`; `wide` alone is the shot size).
 A misspelt word, a missing subject or an animal or prop without a head for an (extreme) close-up is an error naming
 both. A shot frames the same span on every studio size; seen straight down or from the floor, the span is measured as
 if from the side. Other figures may stand between the camera and the subject: the shot does not avoid them (pick

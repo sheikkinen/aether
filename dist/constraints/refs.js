@@ -92,6 +92,7 @@ export function pointNames(scene, {kind, index}) {
 /** A point reference: a world point [x, y, z], an entity (its root), or entity.point; {kind, index, point} or {kind: 'world', at}. */
 export function pointOf(names, value, who) {
   if (isPoint(value)) return {kind: 'world', at: value.slice()};
+  demand(!Array.isArray(value), `${who}: one point here, not a list (${JSON.stringify(value).slice(0, 80)}): write one constraint per point`);
   demand(typeof value === 'string' && value.length <= 120, `${who}: a point is [x, y, z] or a name such as conan.rightHand`);
   const dot = value.lastIndexOf('.'), whole = names.get(value.toLowerCase());
   if (whole || dot < 0) return {...entityOf(names, value, who), point: null};

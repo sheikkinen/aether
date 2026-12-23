@@ -45,7 +45,7 @@ figures:
   - {name: Nefertiti, character: human}
 constraints:
   - distance: [conan, nefertiti]
-    metres: 1.4
+    metres: 0.7
   - face: conan
     toward: nefertiti
   - face: nefertiti

@@ -12,7 +12,7 @@ narration plays. Aether stages the same frames as one scene with `beats:` (AETHE
 | `plan.cast` (ids) | `figures`, one per person: a known character (`conan`, `human`) or `mannequin`, a short `name` |
 | `plan.place` | nothing: Aether stages bodies, not places (a prop when one matters, `sit_on` for a seat) |
 | frame `id` | beat `name` |
-| frame `shot` (free words) | beat `shot` in Aether's words: `medium` with two people → `medium two-shot`; `close on X` → `close-up on x` or `medium close-up on x` |
+| frame `shot` (free words) | beat `shot` in Aether's words: `medium` with two people → `medium two-shot`; three people about 0.7 m apart → `full shot on <the middle one>`; `close on X` → `close-up on x` or `medium close-up on x` |
 | who is `at the left` / `at the right` | `left_of: [a, b]`, and a two-shot `on a and b` in the same order |
 | frame `positions` and `hands` that hold in every frame | the scene's `constraints` |
 | what one frame changes | that beat's `constraints` (a look, a reach that moves) |

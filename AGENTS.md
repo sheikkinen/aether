@@ -7,13 +7,16 @@ Every field is specified in [AETHER_USAGE.md](AETHER_USAGE.md) § 3; you should 
 
 ```bash
 node tools/fetch-characters.mjs            # once per clone: Conan and Nefertiti (CC0) into dist/models/
+node tools/fetch-animals.mjs               # once, if a scene has animals
+gh release download props-cc0 -R sheikkinen/aether -D dist/models/props   # once, if a scene has props (cross, hill)
 node render.mjs scene.yaml out/ --strict   # solve, frame the shot, write the pictures
 ```
 
-1. Write the scene (section 2). Say *where things are* with constraints, never joint angles.
+1. Write the scene (section 2), starting from the closest recipe in section 10. Say *where things are* with
+   constraints, never joint angles. Start figures near where they should end (`position`): the solve moves little.
 2. Render with `--strict`. Standard error has one line per constraint, `met (0.4 cm)` or `MISSED by 12.0 cm`, and
    any `readable:` warning; the exit code is 1 when anything is missed.
-3. Look at `out/aether-rgb.png`. Fix the scene (section 8), not the picture, and render again into a fresh folder.
+3. Look at `out/aether-rgb.png`. Fix the scene (section 9), not the picture, and render again into a fresh folder.
 
 Output: `aether-rgb.png` (shaded colour), `aether-depth.png` (near is white), `aether-ink.png`, `aether-mask.png`,
 `aether-pose.png` (OpenPose), `keypoints.json`, and `scene.yaml`: the solved scene, which renders the same again.
@@ -26,13 +29,13 @@ figures:
   - {name: Nefertiti, character: human}
 constraints:
   - distance: [conan, nefertiti]
-    metres: 1.4
+    metres: 0.7
   - face: conan
     toward: nefertiti
   - face: nefertiti
     toward: conan
   - on_ground: conan
-camera: {shot: "medium two-shot, on conan and nefertiti"}
+camera: {shot: "medium two-shot, on conan and nefertiti"}   # keep the quotes: in {...} a bare comma ends the value
 ```
 
 Everything else has a default: `version` 2, `active` 0, `resolution` [1536, 1024], `halo`/`floor` true, `skeleton`
@@ -80,7 +83,7 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 | `reach` | `{reach: who.rightHand, target: point}` | that arm or leg; a target out of reach is missed by the distance |
 | `contact` | `{contact: [p, q], at: point}` | both hands/feet named move to meet at `at`, else halfway |
 | `look_at` | `{look_at: who, target: point}` | neck and head only |
-| `attach` | `{attach: [who.leftWrist, who.rightWrist], to: prop:cross.leftNail}` | the body fitted to fixed points |
+| `attach` | `{attach: who.leftWrist, to: prop:cross.leftNail}`; both ankles: `{attach: [who.leftAnkle, who.rightAnkle], to: prop:cross.feetNail}` | the body fitted to fixed points; `to` is one point, so each nail gets its own line |
 | `sit_on` | `{sit_on: who, on: horse}` or `on: prop:<model>.<point>` | seated astride an animal's back, or on a prop's rest point; faces its front |
 | `sag`, `arch`, `slump` | `{slump: who, strength: 0.6}` | the trunk, by a strength 0-1; `sag` may take `side` |
 | `twist` | `{twist: who, side: left, strength: 0.5}` | the trunk turns |
@@ -88,13 +91,21 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left_of`, `face`), `sit_on`, limbs, qualities,
 `look_at`, `on_ground` again. A step that would break a met constraint is undone and reported missed.
 
+- Every `to`, `target`, `toward` and `at` is **one** point; two hands on two points are two constraints.
+- An arm reaches about 0.6 m from the shoulder: for a hand on another body, stand the two 0.4 to 0.7 m apart
+  (`distance`); a `reach` that misses by tens of centimetres means they stand too far apart.
+- `left_of` only orders two figures for the camera; put the order in `position` as well, so the solve need not swap them.
+- Qualities (`arch`, `twist`, `slump`, `sag`) stop where a met hand or foot would move; on a figure with reaches, keep
+  the strength at 0.5 or below, or drop the quality.
+
 ## 6. Shots
 
-`camera: {shot: "<size>, <angle>, <side>, <lens>, on <subject>"}`. Words are split by commas; only the size and the
-subject are needed. `on <name>` may also follow the size without a comma: `close-up on olgerd`.
+`camera: {shot: "<size>, <angle>, <side>, <lens>, on <subject>"}`. Only the size and the subject are needed. Words
+may be split by commas or by spaces: `shot: wide eye-level front on conan` reads the same. With commas, **quote the
+whole shot**: YAML ends an unquoted value at a comma inside `{...}`.
 
-- **Sizes:** `extreme-close-up`, `close-up`, `medium-close-up`, `medium`, `cowboy`, `full`, `wide`, `extreme-wide`
-  (frames the whole scene; no subject needed); for two subjects `two-shot` (full figures), `medium two-shot` (heads to
+- **Sizes:** `extreme-close-up`, `close-up`, `medium-close-up`, `medium`, `cowboy`, `full`, `wide` (each needs
+  `on <name>`), `extreme-wide` (the only size with no subject: the whole scene, small); for two subjects `two-shot` (full figures), `medium two-shot` (heads to
   waists), `close two-shot` (heads to chests), `over-the-shoulder` (from behind the first, at the second's face).
 - **Angles:** `eye-level` (default), `high`, `low`, `birds-eye`, `worms-eye`, `dutch` (`dutch 25 left`).
 - **Sides:** `front` (default), `three-quarter-left`, `three-quarter-right`, `profile-left`, `profile-right`, `behind`.
@@ -102,6 +113,9 @@ subject are needed. `on <name>` may also follow the size without a comma: `close
   profiles look across the line between them, so both faces show; three-quarter turns 30° off it.
 - **Lenses:** `normal` (default), `wide lens`, `telephoto`.
 - **Two subjects:** `on conan and nefertiti`. When the two face each other, the first is on the picture's left.
+  A two-shot looks across the line between the two, whatever else is in the scene: to see a horse side-on, frame the
+  horse (`full shot, low angle, three-quarter right, on horse`), not the two people.
+- **Three or more people:** stand them about 0.7 m apart and frame the middle one: `full shot on taramis`.
 
 ## 7. Animals and props
 
@@ -147,7 +161,7 @@ and `out/beats.json` (each beat's name, shot, narration flag, pass files and mis
 | `plan.cast` (ids) | `figures`, one per person: a known character (`conan`, `human`) or `mannequin`, a short `name` |
 | `plan.place` | nothing: Aether stages bodies, not places (a prop when one matters) |
 | frame `id` | beat `name` |
-| frame `shot` (free words) | beat `shot` in Aether's words (`medium` with two people → `medium two-shot`; `close on X` → `close-up on x`) |
+| frame `shot` (free words) | beat `shot` in Aether's words (`medium` with two people → `medium two-shot`; three people → `full shot on <the middle one>`; `close on X` → `close-up on x`) |
 | frame `positions` and `hands` | the scene's constraints for what holds in every frame, the beat's for what changes |
 | frame `narration: true/false` | beat `narration` |
 | frame `beat`, `changed` | read them to choose the constraints; they are not written |
@@ -160,7 +174,10 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 
 | You see | Fix |
 |---|---|
-| `"medium shoot" is not a shot size` | use the words in section 6, comma-separated, `on <name>` last |
+| `"medium shoot" is not a shot size` | use the words in section 6, `on <name>` last |
+| `camera: eye-level, front are not part of the camera` | the shot lost its words at the commas: quote it, `shot: "wide, eye-level, front, on a"` |
+| `a wide needs one subject` | end with `on <name>`; only `extreme-wide` takes none |
+| `one point here, not a list` | give each point its own constraint (one `attach` per nail) |
 | `a two-shot needs two subjects` | end the shot with `on <a> and <b>` |
 | `no figure, animal or prop called x; names are ...` | use one of the names listed (section 4) |
 | `model ... is missing: run node tools/fetch-animals.mjs` | run the command it names (characters: `node tools/fetch-characters.mjs`) |
@@ -171,5 +188,61 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 | `readable: ... turn reads as 14 px` | a closer shot, or a stronger turn |
 | `warning: resolution ... will not open in the studio` | use one of 1280x720, 1024x1024, 1536x1024, 1024x1536, 1920x1080 |
 
-Keep figures 0.5 m or more apart unless they touch; nothing stops a hand inside a body. A scene file name and every
+Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); nothing stops a hand inside a body. A scene file name and every
 file it names (backgrounds, `local:` bodies) are relative to the scene's folder.
+
+## 10. Recipes
+
+Each renders `--strict` with no misses as written. Copy the closest, then change names and words.
+
+**Argument (two people face to face):** the minimal scene in section 2.
+
+**Rider over a kneeling woman** (needs the animals):
+
+```yaml
+figures:
+  - {name: Conan, character: conan}
+  - {name: Nefertiti, character: human, position: [-0.6, 0.99, 0.9]}
+animals:
+  - {model: horse, clip: Idle, time: 0, position: [0, 0, 0], turn: 90, size: 1}
+constraints:
+  - {on_ground: horse}
+  - {sit_on: conan, on: horse}
+  - {pose: nefertiti, base: kneeling}
+  - {on_ground: nefertiti}
+  - {face: nefertiti, toward: horse}
+  - {look_at: conan, target: nefertiti.head}
+camera: {shot: "full shot, low angle, three-quarter right, on horse"}
+```
+
+**A man hanging on a cross** (needs the props; a close-up crops the arms, so frame the whole figure):
+
+```yaml
+figures:
+  - {name: Conan, character: conan}
+props:
+  - {model: cross, position: [0, 0, -0.3], turn: 0, size: 1}
+constraints:
+  - {attach: conan.leftWrist, to: prop:cross.leftNail}
+  - {attach: conan.rightWrist, to: prop:cross.rightNail}
+  - {attach: [conan.leftAnkle, conan.rightAnkle], to: prop:cross.feetNail}
+  - {sag: conan, strength: 0.8}
+  - {slump: conan, strength: 0.6}
+camera: {shot: "full shot, low angle, three-quarter left, on conan"}
+```
+
+**Three people in a row:**
+
+```yaml
+figures:
+  - {name: Salome, position: [-0.7, 0.99, 0]}
+  - {name: Taramis, position: [0, 0.99, 0]}
+  - {name: Constantius, position: [0.7, 0.99, 0]}
+constraints:
+  - {on_ground: salome}
+  - {on_ground: taramis}
+  - {on_ground: constantius}
+camera: {shot: "full shot, on taramis"}
+```
+
+**A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).
