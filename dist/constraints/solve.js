@@ -19,6 +19,7 @@ import {collisionLines} from './collide.js';
 import {applyQuality, QUALITIES} from './qualities.js';
 import {landmarks, watched} from './readable.js';
 import {sitOn} from './seat.js';
+import {bendPole, reachFigure} from './hands.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
 const SHARES = [1, 0.75, 0.5, 0.25];   // a pose quality that would break a met constraint is tried this much weaker (B-21)
@@ -53,10 +54,11 @@ function startPose(world, c) {
   world.refresh(c.who);
 }
 
-/** Bring a limb end (a figure's hand or foot, an animal's foot) to a world point. */
-function reachTo(world, end, target) {
+/** Bring a limb end (a figure's hand or foot, an animal's foot) to a world point; a figure's limb bends and its palm
+ * turns as the constraint's words say (B-25, hands.js). */
+function reachTo(world, end, target, c = {}) {
   const built = builtOf(world, end), entry = entryOf(world, end), refresh = () => world.refresh(end);
-  if (end.kind === 'figure') reachWith(built, entry, end.point, target, refresh);
+  if (end.kind === 'figure') reachFigure(world, c, end, target, refresh);
   else reachAnimal(built, entry, end.point, target, refresh);
 }
 
@@ -68,12 +70,12 @@ function meet(world, c) {
   across.normalize().multiplyScalar(c.gap / 2);
   if (bothHands(c)) {
     const leftFirst = c.a.point === 'leftHand', rightward = leftFirst ? across : across.clone().negate();
-    pressHands(builtOf(world, c.a), entryOf(world, c.a), middle, rightward, () => world.refresh(c.a));
+    pressHands(builtOf(world, c.a), entryOf(world, c.a), middle, rightward, () => world.refresh(c.a), c.elbow ? root => bendPole(root, c.elbow) : null);
   } else if (isEnd(c.a) && isEnd(c.b)) {
-    reachTo(world, c.a, middle.clone().sub(across));
-    reachTo(world, c.b, middle.clone().add(across));
-  } else if (isEnd(c.a)) reachTo(world, c.a, c.at ? middle : b);
-  else reachTo(world, c.b, c.at ? middle : a);
+    reachTo(world, c.a, middle.clone().sub(across), c);
+    reachTo(world, c.b, middle.clone().add(across), c);
+  } else if (isEnd(c.a)) reachTo(world, c.a, c.at ? middle : b, c);
+  else reachTo(world, c.b, c.at ? middle : a, c);
 }
 
 /** Whether a contact joins one figure's two hands (pressed palm to palm). */
@@ -96,7 +98,7 @@ function attemptsFor(world, c) {
     pose: [() => startPose(world, c)], on_ground: [() => placeOnGround(world, c)],
     distance: [() => placeAtDistance(world, c, 0), () => placeAtDistance(world, c, 1)],
     left_of: [() => placeLeftOf(world, c, 0), () => placeLeftOf(world, c, 1)], face: [() => placeFacing(world, c)],
-    reach: [() => reachTo(world, c.end, pointIn(world, c.target, c.offset))], contact: [() => meet(world, c)], look_at: [() => lookTo(world, c)],
+    reach: [() => reachTo(world, c.end, pointIn(world, c.target, c.offset), c)], contact: [() => meet(world, c)], look_at: [() => lookTo(world, c)],
     attach: [() => (c.how === 'rest' ? restParts : attachParts)(world, c)],
     sit_on: [() => sitOn(world, c)],
     ...Object.fromEntries(QUALITIES.map(kind => [kind, SHARES.map(share => () => applyQuality(world, world.list, c, share))])),

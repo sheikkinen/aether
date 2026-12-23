@@ -10,6 +10,7 @@ import {attachMiss, spotsOf} from './attach.js';
 import {QUALITIES, qualityMiss} from './qualities.js';
 import {groundAt, groundUnder} from './ground.js';
 import {seatMiss} from './seat.js';
+import {PALM_TOLERANCE, palmMiss} from './hands.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -62,22 +63,29 @@ const MEASURES = {
   ...Object.fromEntries(QUALITIES.map(kind => [kind, (world, c) => qualityMiss(world, world.list ?? [c], c)])),   // B-21
 };
 
-/** A resolved constraint's miss in its unit, and whether it is met. */
+/** A resolved constraint's miss in its unit, and whether it is met; with a palm word (B-25) also the palm's angle off
+ * the way asked (`palm`, degrees), which must be within 20° too. */
 export function measure(world, c) {
   const found = MEASURES[c.kind](world, c), {miss, unit} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
-  return {miss, unit, met: miss <= (c.within ?? (unit === '°' ? 5 : 2))};
+  const met = miss <= (c.within ?? (unit === '°' ? 5 : 2));
+  if (!c.palm) return {miss, unit, met};
+  const palm = palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]);
+  return {miss, unit, met: met && (palm ?? 0) <= PALM_TOLERANCE, palm};
 }
 
 /** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
 export function constraintLabel(raw) {
-  const said = value => Array.isArray(value) ? `[${value.join(', ')}]` : String(value);
+  const said = value => Array.isArray(value) ? `[${value.join(', ')}]` : value && typeof value === 'object'
+    ? `{${Object.entries(value).map(([key, inner]) => `${key}: ${said(inner)}`).join(', ')}}` : String(value);
   return Object.entries(raw).map(([key, value]) => `${key}: ${said(value)}`).join(', ');
 }
 
 /** One report line: number, the constraint as written, and met or the miss. */
-export function reportLine(n, raw, {miss, unit, met}) {
-  const amount = `${miss.toFixed(1)}${unit === 'cm' ? ' cm' : '°'}`;
-  return `${n}. ${constraintLabel(raw)}: ${met ? `met (${amount})` : `MISSED by ${amount}`}`;
+export function reportLine(n, raw, {miss, unit, met, palm = null}) {
+  const amount = `${miss.toFixed(1)}${unit === 'cm' ? ' cm' : '°'}`, turned = palm === null ? '' : `, palm ${palm.toFixed(0)}°`;
+  if (met) return `${n}. ${constraintLabel(raw)}: met (${amount}${turned})`;
+  const onlyPalm = palm !== null && palm > PALM_TOLERANCE && miss <= (raw.within ?? 2);   // the hand is there, turned wrong
+  return `${n}. ${constraintLabel(raw)}: MISSED by ${onlyPalm ? `palm ${palm.toFixed(0)}° off (${amount})` : amount + turned}`;
 }
 
 /** The two world points a constraint joins, for drawing it in the studio: an end and its target, two ends, two

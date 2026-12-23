@@ -26,7 +26,7 @@ export function poleFor(rootJoint, knees = null) {
 }
 
 /** One pass of the two-bone solve for a figure's limb end toward a world point; `refresh()` re-poses the figure. */
-function reachPass(rig, figure, end, target, refresh, knees) {
+function reachPass(rig, figure, end, target, refresh, knees, pole) {
   const [rootJoint, hingeJoint] = LIMB_OF[end], root = rig.joints[rootJoint], hinge = rig.joints[hingeJoint];
   const start = jointPoint(rig, rootJoint), middle = jointPoint(rig, hingeJoint), tip = figurePoint(rig, end);
   const u = middle.clone().sub(start).applyQuaternion(worldTurn(root).invert());
@@ -36,16 +36,17 @@ function reachPass(rig, figure, end, target, refresh, knees) {
   if (toward.length() < 1e-6) return;
   const range = HUMAN_LIMITS[hingeJoint][0].map(angle => angle / DEG);
   const theta = hingeAngle(u, f, toward.length(), range, (figure.joints[hingeJoint]?.[0] ?? 0) / DEG);
-  const turn = aimTurn(limbEnd(u, f, theta), toward, u, poleFor(rootJoint, knees));
+  const turn = aimTurn(limbEnd(u, f, theta), toward, u, pole ?? poleFor(rootJoint, knees));
   setJoint(figure, rootJoint, toDegrees(turn));
   setJoint(figure, hingeJoint, [theta * DEG, twist * DEG, 0]);
   refresh();
 }
 
 /** Bring a figure's hand or foot (`end`, a LIMB_OF key) to a world point: two passes, the second correcting what the
- * first's clamping moved; `knees` turns the way a knee bends (poleFor). */
-export function reachWith(rig, figure, end, target, refresh, knees = null) {
-  for (let pass = 0; pass < 2; pass++) reachPass(rig, figure, end, target, refresh, knees);
+ * first's clamping moved; `knees` turns the way a knee bends (poleFor); `pole` (B-25, an elbow or knee word's lean)
+ * overrides both. */
+export function reachWith(rig, figure, end, target, refresh, knees = null, pole = null) {
+  for (let pass = 0; pass < 2; pass++) reachPass(rig, figure, end, target, refresh, knees, pole);
 }
 
 /** The head's front and the way to the target, in the world: [front, wanted direction]. */
@@ -102,13 +103,13 @@ export function turnPalm(rig, figure, side, toward, up, refresh) {
 
 /** Press a figure's two hands together at a point, palm to palm and fingers up (praying hands): the arms bring the
  * palms there, `across` (left hand to right hand, half the gap long) apart either side, and the wrists turn the palms
- * to face each other. */
-export function pressHands(rig, figure, middle, across, refresh) {
+ * to face each other; `pole` (B-25) leans both elbows one way, mirrored by side (a function of the root joint). */
+export function pressHands(rig, figure, middle, across, refresh, pole = null) {
   const up = V(0, 1, 0).applyQuaternion(worldTurn(rig.joints.chest)), half = across.clone().normalize();
   for (let pass = 0; pass < 3; pass++) {
     turnPalm(rig, figure, 'L', half, up, refresh);
     turnPalm(rig, figure, 'R', half.clone().negate(), up, refresh);
-    reachWith(rig, figure, 'leftHand', middle.clone().sub(across), refresh);
-    reachWith(rig, figure, 'rightHand', middle.clone().add(across), refresh);
+    reachWith(rig, figure, 'leftHand', middle.clone().sub(across), refresh, null, pole?.('shoulderL'));
+    reachWith(rig, figure, 'rightHand', middle.clone().add(across), refresh, null, pole?.('shoulderR'));
   }
 }

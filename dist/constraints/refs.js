@@ -6,8 +6,10 @@ import {JOINTS} from '../rig.js';
 import {jointIdsOfRig} from '../animal-rig.js';
 import {ANIMALS} from '../animals.js';
 import {contactPoint, propPoints} from '../scene-props.js';
+import {checkHandWords} from './hands.js';
 
 export const MAX_CONSTRAINTS = 32;
+const HAND_WORDS = ['elbow', 'knee', 'palm'];
 
 /** Each kind: the keys it takes besides its own, and which of them are required. */
 export const KINDS = Object.freeze({
@@ -17,8 +19,8 @@ export const KINDS = Object.freeze({
   left_of: {required: [], optional: ['from', 'gap']},
   face: {required: ['toward'], optional: []},
   look_at: {required: ['target'], optional: ['offset']},
-  reach: {required: ['target'], optional: ['offset']},
-  contact: {required: [], optional: ['at', 'offset', 'gap']},
+  reach: {required: ['target'], optional: ['offset', ...HAND_WORDS]},   // B-25: elbow, knee and palm words
+  contact: {required: [], optional: ['at', 'offset', 'gap', ...HAND_WORDS]},
   attach: {required: ['to'], optional: ['gap']},
   sag: {required: ['strength'], optional: ['side']},       // B-21 pose qualities, each on one figure with a strength 0-1
   twist: {required: ['strength', 'side'], optional: []},
@@ -154,11 +156,20 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
     const [a, b] = pairOf(raw[kind], who).map(point);
     return {kind, a, b, metres: raw.metres, gap: raw.gap ?? 0.25, ...extra};
   }
+  if (kind === 'reach') return withHandWords(raw, {kind, ...ONE_LINE.reach(raw, {point, who}), ...extra}, [limbEnd(point(raw.reach), who)], point, who);
   if (kind in ONE_LINE) return {kind, ...ONE_LINE[kind](raw, {point, entity, names, who}), ...extra};
   if (kind === 'attach') return attachOf(raw, names, point, who, extra);
   const [a, b] = pairOf(raw.contact, who).map(point);
   demand(isLimbEnd(a) || isLimbEnd(b), `${who}: contact needs a hand or foot on one side`);
-  return {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra};
+  return withHandWords(raw, {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra}, [a, b], point, who);
+}
+
+/** A reach or contact with its hand words (B-25), checked against the figure ends it moves: elbow, knee, palm (a word or
+ * {toward: <point>} resolved). */
+function withHandWords(raw, c, ends, point, who) {
+  checkHandWords(raw, ends.filter(end => end.kind === 'figure'), who);
+  const palm = raw.palm?.toward !== undefined ? {toward: point(raw.palm.toward)} : raw.palm;
+  return {...c, elbow: raw.elbow ?? null, knee: raw.knee ?? null, palm: palm ?? null};
 }
 
 /** What a figure sits on: an animal (its saddle), or a prop's point (its first rest point when none is named). */
