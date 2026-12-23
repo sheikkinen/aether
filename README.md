@@ -50,6 +50,7 @@ The application runs locally, entirely in JavaScript. No image-generation API, e
 
 **Your own files and the command line**
 - Import a scene with its pictures and moves, or a single move file; Character files… and Character folder… load bodies, skins and drawn views from disk into the tab only.
+- **Prop file…** turns any `.glb`/`.gltf` into a prop (with Add point for contact points); **New character…** turns a rigged, skinned body (MakeHuman/MPFB, Mixamo, Daz, SMPL, Unreal, Rigify) into a character that poses, solves and settles like the others. Scenes name them `local:<file name>`; **Find file…** asks for a missing one.
 - `node render.mjs` (scene or pose id, `--closeup`, `--strict`), `node draw.mjs`, pose import, OpenPose fitting, floor contacts, pose views and a shadow pass.
 - 25 fast test files (`npm test`) with stand-ins for ComfyUI, animals, props and skeletons; no downloads or GPU needed.
 
@@ -262,9 +263,18 @@ gh release download props-cc0 -R sheikkinen/aether --dir dist/models/props
 Until then a prop shows in the menu as "(model missing)". Plan: [docs/props-plan.md](docs/props-plan.md).
 
 The wooden cross (contact points for `attach`, B-20) and the hill (terrain: `on_ground` stands things on its surface,
-B-21) are built in Blender; they are not yet in the release. A prop with contact points keeps size 1. Constraints,
+B-21) are built in Blender and are in the `props-cc0` release. A prop with contact points keeps size 1. Constraints,
 pose qualities (`sag`, `twist`, `arch`, `slump`) and the readability warning are described in
 [AETHER_USAGE.md](AETHER_USAGE.md) § 3.
+
+## Props and characters from files
+
+**Prop file…** and **New character…** (under *In the scene*) open a `.glb` or `.gltf` from your disk, with no code
+and no upload. A prop file becomes a prop like the built-in ones, and *Add point* gives it contact points. A rigged,
+skinned body (a MakeHuman/MPFB `game_engine`, Mixamo, Daz Genesis, SMPL, Unreal or Rigify skeleton, found by the bone
+maps) becomes a character that poses, solves and settles like the others and wears its own picture. The scene names
+them `local:<file name>`; a scene opened without the files still opens, and **Find file…** asks for them. Details:
+[AETHER_USAGE.md](AETHER_USAGE.md), "Props and characters from files".
 
 ## Workflow integration
 

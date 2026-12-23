@@ -12,6 +12,7 @@ import {buildScene, sceneCamera} from './dist/build-scene.js';
 import {texturesFor} from './node/textures-node.mjs';
 import {loadPosesFromDisk} from './node/poses.mjs';
 import {loadModelsFromDisk} from './node/models-node.mjs';
+import {loadLocalFiles} from './node/local-node.mjs';
 import {readPng} from './node/png-read.mjs';
 import {pngBytes} from './node/png-write.mjs';
 import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
@@ -78,6 +79,7 @@ function checkStudioSize([w, h]) {
 async function render(input, out, closeupName) {
   const preset = Object.hasOwn(PRESETS, input);
   const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), renderSize);
+  if (!preset) await loadLocalFiles(state, [path.dirname(input)]);   // B-22: local: characters and props, beside the scene or in dist/models/
   checkStudioSize(state.resolution);
   const [w, h] = state.resolution;
   const built = await buildScene(state, {texturesFor});
