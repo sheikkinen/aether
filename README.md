@@ -8,6 +8,51 @@ The application runs locally, entirely in JavaScript. No image-generation API, e
 
 > Geometry is deterministic. Artistic rendering is generative.
 
+**Try it online:** [sheikkinen.github.io/aether](https://sheikkinen.github.io/aether/) (the studio with the CC0 animals, props and moves; private character bodies are loaded from your own disk).
+
+## What Aether can do
+
+*Checked against the code on 2026-12-23. Details and limits: [AETHER_USAGE.md](AETHER_USAGE.md).*
+
+**Scenes and output**
+- A scene is one YAML file (version 2; version 1 still opens): 1–4 figures, up to 4 animals, 8 props, 8 close-ups and 32 constraints.
+- Passes from one camera: RGB, depth (near = white), ink outlines, mask, an OpenPose-style pose pass (18 points) and `keypoints.json`; a background composite and close-up passes when the scene has them.
+- Five studio picture sizes (1280×720, 1024×1024, 1536×1024, 1024×1536, 1920×1080), shared with the headless render.
+- The studio exports each pass, All passes as a ZIP, Save view and the scene YAML, and edits the YAML in place.
+
+**Figures, moves and looks**
+- Characters: Angel, Conan, Yasmine, Nefertiti and Nefertiti (full figure); skinned bodies when their files are present.
+- 25 joints with X/Y/Z sliders, including wings and a second pair of arms; eight pose presets.
+- Moves: the Quaternius move library, or any BVH, glTF or GLB move with automatic bone maps (Mixamo/CMU, Daz Genesis, SMPL, Unreal, Rigify, custom); any moment of a move.
+- Looks: mannequin, bare or textured (eight drawn views or a baked skin); several skins per character (`skin:`).
+- Props carried on joints: halo, sword, wings, a second pair of arms.
+
+**Animals and props**
+- Thirteen CC0 animals (twelve Quaternius animals and a standing Triceratops skeleton), each with its clips and posable joints (`joints:`).
+- Scene props: a fallen Triceratops skeleton, a wooden cross and a hill (terrain), each placed, turned and sized.
+- Contact points on props: `pin`, `rest` or `grip`, with a facing; Add point by clicking on a prop.
+
+**Composing from relations**
+- `constraints:` instead of angles: `pose`, `on_ground` (also on the hill's slope), `distance`, `left_of`, `face`, `look_at`, `reach`, `contact`, `attach`. Solve poses everyone; `constraint_report:` gives each constraint as met or missed by how much.
+- `attach` fixes a wrist, ankle, sole, hand or foot to a prop's point; the body is fitted to all its points and settles under its own weight (no simulation).
+- Pose qualities with a strength: `sag`, `twist`, `arch`, `slump`.
+- Joint limits per skeleton; elbows and knees bend one way; fingers are never changed.
+- A collision report (clear, touches, or how far inside a prop) and a warning when a head turn or pose change is too small to see in the chosen shot.
+
+**Camera**
+- Perspective or orthographic, orbit, zoom, pan, roll, named views.
+- Film shots by name (`camera.shot`): extreme close-up to extreme wide, two-shot, over the shoulder; eye level, high, low, bird's eye, worm's eye, Dutch; front, three-quarter, profile, behind; wide, normal or telephoto lens. The Viewpoints card applies them at once.
+
+**Pictures, close-ups and drawing**
+- An overlay with fade and a background picture.
+- Close-ups kept at their own camera; the render lays a close-up's drawn picture back onto the body part it shows.
+- The Draw card sends the passes to a running ComfyUI (z-image depth or pose, klein reference, z-image text), with a second chained step, seeds and the exact workflow saved with each result; `node draw.mjs` does the same from the command line.
+
+**Your own files and the command line**
+- Import a scene with its pictures and moves, or a single move file; Character files… and Character folder… load bodies, skins and drawn views from disk into the tab only.
+- `node render.mjs` (scene or pose id, `--closeup`, `--strict`), `node draw.mjs`, pose import, OpenPose fitting, floor contacts, pose views and a shadow pass.
+- 25 fast test files (`npm test`) with stand-ins for ComfyUI, animals, props and skeletons; no downloads or GPU needed.
+
 ## Quick start
 
 Requirements: Node.js 18 or newer and a modern browser.
@@ -20,13 +65,13 @@ npm start
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-Optional downloads, both CC0 and kept out of the repository: `node tools/fetch-motions.mjs` (the library of human moves, 15 MB, into `dist/motions/`) and `node tools/fetch-animals.mjs` (twelve animals, 12 MB, into `dist/models/animals/`). The standing Triceratops (CC0, Smithsonian) is not on Poly Pizza: `gh release download animals-cc0 -R sheikkinen/aether -p triceratops-standing.glb -D dist/models/animals`. Without them the move menu offers only imported files and the animal menu shows every animal as missing.
+Optional downloads, both CC0 and kept out of the repository: `node tools/fetch-motions.mjs` (the library of human moves, 15 MB, into `dist/motions/`) and `node tools/fetch-animals.mjs` (twelve Quaternius animals, 12 MB, into `dist/models/animals/`). The standing Triceratops (CC0, Smithsonian) is not on Poly Pizza: `gh release download animals-cc0 -R sheikkinen/aether -p triceratops-standing.glb -D dist/models/animals`. Without them the move menu offers only imported files and the animal menu shows every animal as missing.
 
 There is no dependency installation step: Three.js and js-yaml are bundled in `dist/vendor/`. The frontend is a static application served by a small local HTTP server. The server binds to loopback by default.
 
 ## Interactive composition editor
 
-- **Pose:** 19 configurable transforms, including the root, waist (spine), chest, neck, head, limb joints and two independent wings. The chest bends the trunk above the waist, so a back can curve or arch. Each joint has local X, Y and Z rotation controls.
+- **Pose:** 25 joints (`dist/rig.js` `JOINTS`), including the root, waist (spine), chest, neck, head, limb joints, two independent wings and a second pair of arms (shown only on a figure that wears them). The chest bends the trunk above the waist, so a back can curve or arch. Each joint has local X, Y and Z rotation controls.
 - **Mannequin:** procedural plate armour, clothed limbs, draped gown, paired feathered wings and optional broken halo.
 - **Presets:** standing Guardian, axial Reclining, Flight, Carrying, Fetus, and three floor poses: Kneeling, On all fours and Jack-O (the chest-down, hips-up crouch). Each is a file in `dist/poses/`.
 - **Camera:** orbit, pan, zoom, perspective and orthographic projection, field-of-view control and six predefined viewpoints.
@@ -53,15 +98,22 @@ Or render a saved scene:
 node render.mjs examples/reclining.yaml output/
 ```
 
-The first argument can be `standing`, `reclining`, `flight`, or the path to a version 1 scene YAML file. The optional second argument specifies the output directory.
+The first argument is a pose id from `dist/poses/` (`standing`, `reclining`, `flight`, `carrying`, `fetus`, `kneeling`, `on-fours`, `jack-o`) or the path to a scene YAML file (version 1 or 2). The optional second argument specifies the output directory; `--closeup <name>` renders from a close-up's camera and `--strict` refuses a size the studio lacks and fails on a missed constraint.
 
 ```text
 output/
 ├── aether-rgb.png
 ├── aether-depth.png
+├── aether-ink.png          ink outlines where depth jumps
+├── aether-mask.png
 ├── aether-pose.png
-└── scene.yaml
+├── keypoints.json          each figure's 18 pose points in pixels
+├── scene.yaml              the scene as rendered (solved constraints and camera written in)
+├── aether-scene.png        only with a background picture
+└── aether-closeups.png     only with close-up pictures (and aether-closeups-mask.png)
 ```
+
+`AETHER_FLAT=1` also writes `aether-flat.png` and `aether-uv.bin`.
 
 | Pass | Purpose |
 | --- | --- |
@@ -321,7 +373,8 @@ blender -b --factory-startup --disable-autoexec body.blend --python tools/export
 ```
 
 Without `dist/models/human.json` and `human.bin` the character shows in the menu as "(model missing)" and cannot be
-chosen. It has the mannequin and bare looks; the textured look is not yet available for it.
+chosen. It has the mannequin and bare looks, and the textured look wears its baked skin (`models/human-skin.png`,
+made with `texturing/bake-skin.mjs`) when that file is present.
 
 ## Architecture
 
@@ -341,11 +394,20 @@ chosen. It has the mannequin and bare looks; the textured look is not yet availa
 │   │   ├── panels.js       the scene list (people, animals and props), joint list, inspector, presets
 │   │   ├── cards.js        collapsible cards (Render & export and Draw start folded)
 │   │   ├── files.js        scene YAML, pose import, exports, overlay and background
+│   │   ├── constraints-panel.js  the Constraints card: list, Add by click, Solve
+│   │   ├── contact-points.js the Contact points list on a chosen prop
+│   │   ├── viewpoints-panel.js   the Viewpoints card under Camera
 │   │   └── scene-pictures.js  which open or chosen picture a loaded scene gets
+│   ├── constraints/        Declarative constraints: names and points, placement, two-bone IK, attach and settle,
+│   │                       pose qualities, ground, collision report, readability warning, the solve order
+│   ├── camera/             Film shots (shots.js), framing on landmarks (frame.js) and roll (roll.js)
+│   ├── joint-limits.js     Per-skeleton joint ranges used by the solver
+│   ├── resolutions.js      The studio's picture sizes, shared with render.mjs
+│   ├── bend.js, wings.js, second-arms.js  Trunk bending, wing pairs and the second pair of arms
 │   ├── rig.js              Procedural geometry, FK hierarchy, pose points
 │   ├── scene.js            Scene files: figures, camera, validation
 │   ├── build-scene.js      A scene file's 3D scene and camera, for every headless tool
-│   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human)
+│   ├── characters.js       Character registry; characters/ holds one file each (angel, conan, yasmina, human, human-full)
 │   ├── skinned.js          Skinned bodies from Blender, posed by Aether's joints
 │   ├── animals.js          Animals from glTF, posed by their own clips
 │   ├── scene-props.js      Props from glTF: fixed meshes wearing their own picture

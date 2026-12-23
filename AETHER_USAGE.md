@@ -173,9 +173,10 @@ only, so a render needs no motion file; the editor uses `motion` to read the joi
 `node tools/fetch-motions.mjs`, always is), files chosen with the scene, and `dist/motions/`.
 
 **Animals.** Each entry is `{model, clip, time, position: [x, y, z], turn, size}`. `model` is one of `dist/animals.js`
-`ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, husky, shiba-inu); `clip` (required,
+`ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, husky, shiba-inu, and the standing
+Triceratops `triceratops-standing`, from the `animals-cc0` release); `clip` (required,
 at most 100 characters) names one of the model's own moves (`animalClips(id)`: Idle, Walk, Gallop, Eating, ...); `time` is seconds into it, held at its
-end (0..60); `turn` is degrees about +Y (0 faces +Z, -360..360); `size` is 0.25..4 times the animal's natural height in
+end (0..60); `turn` is degrees about +Y (0 faces +Z, -360..360 in the file; the studio's slider covers -180..180); `size` is 0.25..4 times the animal's natural height in
 metres. At `position` y 0 an animal stands on the floor. Animals show in every picture but the pose picture and its
 keypoints. Their models come from `node tools/fetch-animals.mjs`; a model that is missing stops a render with that
 command, and a scene naming a clip its model lacks is refused on import with the model's clips.
@@ -189,7 +190,8 @@ a knee back), Y the vertical (positive turns toward the animal's left), Z its no
 tail joint shares its turn along all its bones; each hoof or paw is carried with its leg. An unknown joint id is
 refused on import.
 
-Unsupported schema additions must not be presumed functional: there is no collision solver,
+Unsupported schema additions must not be presumed functional: there is no collision solver (collisions are
+reported, § 3, not solved),
 independent dress control, or rendered sequence of frames. Extend the code deliberately if required. One builder
 (`dist/build-scene.js` `buildScene`, `sceneCamera`) turns a scene into its 3D objects and camera for every headless
 tool, so a new kind of scene content is added there once.

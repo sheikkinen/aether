@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p dist/models/props
           gh release download props-cc0 --dir dist/models/props --pattern '*.glb' --pattern LICENSE.txt
-          test -s dist/models/props/triceratops.glb && test -s dist/models/props/LICENSE.txt
+          test -s dist/models/props/triceratops.glb && test -s dist/models/props/cross.glb && test -s dist/models/props/hill.glb && test -s dist/models/props/LICENSE.txt
       - name: Moves (CC0, Quaternius via OpenGameArt)
         run: node tools/fetch-motions.mjs
         continue-on-error: true

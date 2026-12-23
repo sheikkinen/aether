@@ -61,3 +61,11 @@ Server-side rendering, accounts, saving scenes online, publishing private bodies
 - Search engines index the page; the repository is already public, so nothing new is exposed.
 - A visitor's browser may block the local ComfyUI call; Draw is then off and the rest works.
 - The page is the same code as main: a broken push breaks the Page. The workflow runs the tests first.
+
+## Addendum 2026-12-23
+
+- The page now has 13 animals (the twelve Quaternius animals and the standing Triceratops, `animals-cc0`) and three
+  props (the fallen Triceratops, the wooden cross and the hill, `props-cc0`); the workflow checks for all three props.
+- Step 6 is done: the README links the page at its top.
+- The move count above (87) was read from the built page on the day; the README says 86. Both come from the two
+  Quaternius files fetched by `tools/fetch-motions.mjs`, not from this repository.
