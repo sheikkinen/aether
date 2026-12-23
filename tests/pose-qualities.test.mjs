@@ -10,6 +10,7 @@ import {buildScene} from '../dist/build-scene.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {setScenePropFile} from '../dist/scene-props.js';
 import {solveScene} from '../dist/constraints/solve.js';
+import {figurePoint, jointPoint} from '../dist/constraints/points.js';
 import {boxesGltf} from './prop-fixtures.mjs';
 
 await loadPosesFromDisk();
@@ -51,4 +52,83 @@ await test('A prop with contact points refuses a size other than 1, naming the p
   const scene = newScene('standing');
   scene.props = [{model: 'triceratops', position: [0, 0, 0], turn: 0, size: 1.5}];
   assert.ok(readScene(scene, () => true), 'the triceratops has plain points only: it scales');
+});
+
+const turnOf = (rig, joint) => rig.joints[joint].getWorldQuaternion(new T.Quaternion());
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+
+/** The angle of an arm above the horizontal, shoulder to wrist, degrees. */
+function armAngle(rig, side) {
+  const arm = jointPoint(rig, 'wrist' + side).sub(jointPoint(rig, 'shoulder' + side));
+  return Math.atan2(arm.y, Math.hypot(arm.x, arm.z)) * 180 / Math.PI;
+}
+
+await test('sag on a hung body: every attach stays met, the knees bend and the arms rise toward a V as the strength grows', async () => {
+  const runs = [];
+  for (const strength of [null, 0.5, 1]) {
+    const scene = crossScene(strength === null ? HUNG : [...HUNG, {sag: 'christ', strength}]);
+    const {report, missed, built} = await solved(scene), rig = built.rigs[0];
+    assert.equal(missed, 0, report.join('\n'));
+    runs.push({knee: scene.figures[0].joints.kneeL[0], arm: armAngle(rig, 'L'), root: jointPoint(rig, 'root').y, head: scene.figures[0].joints.head[0]});
+  }
+  for (let i = 1; i < runs.length; i++) {
+    assert.ok(runs[i].knee > runs[i - 1].knee, `knees ${runs.map(r => r.knee.toFixed(1))}`);
+    assert.ok(runs[i].arm > runs[i - 1].arm, `arms ${runs.map(r => r.arm.toFixed(1))}`);
+    assert.ok(runs[i].root < runs[i - 1].root, `root ${runs.map(r => r.root.toFixed(3))}`);
+  }
+  assert.ok(runs[2].head >= 20, 'the head drops');
+});
+
+await test('sag on a free body bends its knees and hips and keeps its soles on the floor', async () => {
+  const scene = readScene({...crossScene([]), props: undefined, constraints: [{sag: 'christ', strength: 0.8}, {on_ground: 'christ'}]}, () => true);
+  delete scene.props;
+  const {report, missed, built} = await solved(scene), rig = built.rigs[0];
+  assert.equal(missed, 0, report.join('\n'));
+  assert.ok(scene.figures[0].joints.kneeL[0] >= 24 && scene.figures[0].joints.hipL[0] < -10, JSON.stringify(scene.figures[0].joints));
+  assert.ok(Math.abs(figurePoint(rig, 'leftSole').y) < 0.03, `sole at ${figurePoint(rig, 'leftSole').y}`);
+});
+
+await test('twist turns the chest against the hips to the named side; on a hung body every attach stays met', async () => {
+  for (const side of ['left', 'right']) {
+    const scene = crossScene([...HUNG, {twist: 'christ', side, strength: 0.6}]);
+    const {report, missed, built} = await solved(scene), rig = built.rigs[0];
+    assert.equal(missed, 0, report.join('\n'));
+    const chest = V(0, 0, 1).applyQuaternion(turnOf(rig, 'chest')), hips = V(0, 0, 1).applyQuaternion(turnOf(rig, 'root'));
+    const turn = Math.atan2(chest.x, chest.z) - Math.atan2(hips.x, hips.z);
+    assert.ok(side === 'left' ? turn > 0.4 : turn < -0.4, `${side}: ${turn}`);   // the figure's left is +X as it faces +Z
+  }
+});
+
+await test('arch bends the back backward and slump folds it forward against the hips; both keep a hung body\'s attaches met', async () => {
+  const lean = async quality => {
+    const scene = crossScene([...HUNG, {[quality]: 'christ', strength: 0.7}]);
+    const {report, missed, built} = await solved(scene), rig = built.rigs[0];
+    assert.equal(missed, 0, report.join('\n'));
+    return V(0, 1, 0).applyQuaternion(turnOf(rig, 'root').invert().multiply(turnOf(rig, 'chest'))).z;   // the chest's up, in the pelvis's frame: forward (+) or back (-)
+  };
+  assert.ok(await lean('arch') < -0.2, 'arch leans the chest back');
+  assert.ok(await lean('slump') > 0.2, 'slump folds the chest forward');
+});
+
+await test('A quality names one figure, a strength 0-1 and for twist a side; a figure takes each once and not arch with slump', () => {
+  const refused = (constraints, pattern) => assert.throws(() => crossScene(constraints), pattern);
+  refused([{sag: 'christ', strength: 1.5}], /strength must be 0-1/);
+  refused([{twist: 'christ', strength: 0.5}], /twist needs side/);
+  refused([{twist: 'christ', strength: 0.5, side: 'up'}], /side must be left or right/);
+  refused([{sag: 'prop:cross', strength: 0.5}], /only a figure takes sag/);
+  refused([{arch: 'christ', strength: 0.5}, {slump: 'christ', strength: 0.5}], /cannot both arch and slump/);
+  refused([{sag: 'christ', strength: 0.5}, {sag: 'christ', strength: 0.2}], /already has a sag/);
+  assert.ok(crossScene([{sag: 'christ', strength: 0.5}, {twist: 'christ', side: 'left', strength: 0.5}, {arch: 'christ', strength: 0.3}]));
+});
+
+await test('sag with a side: the knees fall to that side, readable from the front, and every attach stays met', async () => {
+  for (const side of ['left', 'right']) {
+    const sign = side === 'left' ? 1 : -1, scene = crossScene([...HUNG, {sag: 'christ', strength: 1, side}]);
+    const {report, missed, built} = await solved(scene), rig = built.rigs[0];
+    assert.equal(missed, 0, report.join('\n'));
+    const knees = (jointPoint(rig, 'kneeL').x + jointPoint(rig, 'kneeR').x) / 2, hips = jointPoint(rig, 'root').x;
+    const shoulders = (jointPoint(rig, 'shoulderL').x + jointPoint(rig, 'shoulderR').x) / 2;   // the cross stands at x 0, the body faces +Z: its left is +X
+    assert.ok(sign * knees > 0.1, `${side}: knees at x ${knees.toFixed(3)}`);
+    assert.ok(Math.abs(hips) < 0.02 && Math.abs(shoulders) < 0.02, `${side}: the body stays centred on the upright (${hips}, ${shoulders})`);
+  }
 });

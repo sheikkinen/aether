@@ -73,7 +73,7 @@ export function laySole(world, part, up) {
 /** Meet a pin or grip: each part brought to its spot by its limb; a pinned hand's palm laid on the wood, then reached again. */
 export function attachParts(world, c) {
   const spots = spotsOf(world, c), facing = facingIn(world, c.to), reach = () => c.parts.forEach((part, i) =>
-    reachWith(builtOf(world, part), entryOf(world, part), part.point, spots[i], () => world.refresh(part)));
+    reachWith(builtOf(world, part), entryOf(world, part), part.point, spots[i], () => world.refresh(part), world.knees?.get(part.index)));
   reach();
   if (!facing || c.how === 'grip') return;
   c.parts.filter(part => isHand(part.point)).forEach(part => layPalm(world, part, facing));
@@ -88,7 +88,7 @@ export function restParts(world, c) {
     const off = figurePoint(builtOf(world, part), part.point).sub(spots[i]), height = off.dot(facing);
     const across = off.clone().sub(facing.clone().multiplyScalar(height)).length();
     if (height >= 0 && height * CM <= (c.within ?? 2) && across <= SPREAD) return;
-    reachWith(builtOf(world, part), entryOf(world, part), part.point, spots[i], () => world.refresh(part));
+    reachWith(builtOf(world, part), entryOf(world, part), part.point, spots[i], () => world.refresh(part), world.knees?.get(part.index));
   });
 }
 

@@ -17,14 +17,16 @@ export function setJoint(figure, joint, angles) {
   figure.joints[joint] = clampJoint(HUMAN_LIMITS, joint, angles).angles.map(angle => Math.round(angle * 1000) / 1000);
 }
 
-/** The way a limb's hinge leans, in its root joint's parent frame: elbows out, down and back; knees forward. */
-export function poleFor(rootJoint) {
+/** The way a limb's hinge leans, in its root joint's parent frame: elbows out, down and back; knees forward, or the
+ * way `knees` says (B-21: a sagging body's knees fall to one side, a direction in the pelvis's frame). */
+export function poleFor(rootJoint, knees = null) {
   const side = /L$/.test(rootJoint) ? 1 : -1;
-  return rootJoint.startsWith('hip') ? V(0.1 * side, 0, 1) : V(0.7 * side, -0.6, -0.4);
+  if (rootJoint.startsWith('hip')) return knees ? knees.clone() : V(0.1 * side, 0, 1);
+  return V(0.7 * side, -0.6, -0.4);
 }
 
 /** One pass of the two-bone solve for a figure's limb end toward a world point; `refresh()` re-poses the figure. */
-function reachPass(rig, figure, end, target, refresh) {
+function reachPass(rig, figure, end, target, refresh, knees) {
   const [rootJoint, hingeJoint] = LIMB_OF[end], root = rig.joints[rootJoint], hinge = rig.joints[hingeJoint];
   const start = jointPoint(rig, rootJoint), middle = jointPoint(rig, hingeJoint), tip = figurePoint(rig, end);
   const u = middle.clone().sub(start).applyQuaternion(worldTurn(root).invert());
@@ -34,16 +36,16 @@ function reachPass(rig, figure, end, target, refresh) {
   if (toward.length() < 1e-6) return;
   const range = HUMAN_LIMITS[hingeJoint][0].map(angle => angle / DEG);
   const theta = hingeAngle(u, f, toward.length(), range, (figure.joints[hingeJoint]?.[0] ?? 0) / DEG);
-  const turn = aimTurn(limbEnd(u, f, theta), toward, u, poleFor(rootJoint));
+  const turn = aimTurn(limbEnd(u, f, theta), toward, u, poleFor(rootJoint, knees));
   setJoint(figure, rootJoint, toDegrees(turn));
   setJoint(figure, hingeJoint, [theta * DEG, twist * DEG, 0]);
   refresh();
 }
 
 /** Bring a figure's hand or foot (`end`, a LIMB_OF key) to a world point: two passes, the second correcting what the
- * first's clamping moved. */
-export function reachWith(rig, figure, end, target, refresh) {
-  for (let pass = 0; pass < 2; pass++) reachPass(rig, figure, end, target, refresh);
+ * first's clamping moved; `knees` turns the way a knee bends (poleFor). */
+export function reachWith(rig, figure, end, target, refresh, knees = null) {
+  for (let pass = 0; pass < 2; pass++) reachPass(rig, figure, end, target, refresh, knees);
 }
 
 /** The head's front and the way to the target, in the world: [front, wanted direction]. */

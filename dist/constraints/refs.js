@@ -20,7 +20,12 @@ export const KINDS = Object.freeze({
   reach: {required: ['target'], optional: ['offset']},
   contact: {required: [], optional: ['at', 'offset', 'gap']},
   attach: {required: ['to'], optional: ['gap']},
+  sag: {required: ['strength'], optional: ['side']},       // B-21 pose qualities, each on one figure with a strength 0-1
+  twist: {required: ['strength', 'side'], optional: []},
+  arch: {required: ['strength'], optional: []},
+  slump: {required: ['strength'], optional: []},
 });
+const QUALITY = new Set(['sag', 'twist', 'arch', 'slump']);
 const COMMON = ['within'];
 
 /** The named points of a figure besides its joint ids: [joint, offset in metres at the Angel's size, frame joint]. */
@@ -117,6 +122,8 @@ function checkFields(raw, kind, who) {
   demand(raw.metres === undefined || number(raw.metres, 0, 10), `${who}: metres must be 0-10`);
   demand(raw.feet === undefined || ['both', 'any'].includes(raw.feet), `${who}: feet must be both or any`);
   demand(raw.from === undefined || raw.from === 'camera', `${who}: left_of is seen from the camera`);
+  demand(raw.strength === undefined || number(raw.strength, 0, 1), `${who}: strength must be 0-1`);
+  demand(raw.side === undefined || ['left', 'right'].includes(raw.side), `${who}: side must be left or right (the figure's own)`);
 }
 
 /** The references of a constraint, resolved: {kind, ...}; throws on an unknown name or a point that is not a limb's end. */
@@ -131,6 +138,7 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
     demand(raw.base === 'rest' || poseKeys.includes(raw.base), `${who}: base must be rest or one of ${poseKeys.join(', ')}`);
     return {kind, who: figureOnly(entity(raw.pose), who), base: raw.base, ...extra};
   }
+  if (QUALITY.has(kind)) return {kind, who: figureOnly(entity(raw[kind]), who, kind), strength: raw.strength, side: raw.side ?? null, ...extra};
   if (kind === 'on_ground') return {kind, who: entity(raw.on_ground), feet: raw.feet ?? 'any', ...extra};
   if (kind === 'distance' || kind === 'left_of') {
     const [a, b] = pairOf(raw[kind], who).map(point);
@@ -145,7 +153,7 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
   return {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra};
 }
 
-const figureOnly = (entity, who) => { demand(entity.kind === 'figure', `${who}: only a figure takes a pose`); return entity; };
+const figureOnly = (entity, who, what = 'a pose') => { demand(entity.kind === 'figure', `${who}: only a figure takes ${what}`); return entity; };
 const isLimbEnd = ref => (ref.kind === 'figure' && Object.hasOwn(LIMB_OF, ref.point)) || (ref.kind === 'animal' && /Foot[LR]$/.test(ref.point ?? ''));
 
 /** A reach's end: a figure's hand or foot, or an animal's foot. */
@@ -167,10 +175,23 @@ function attachOf(raw, names, point, who, extra) {
   return {kind: 'attach', parts, to, how: spot?.kind ?? 'pin', facing: spot?.facing ?? null, gap: raw.gap ?? 0.1, ...extra};
 }
 
+/** A figure takes each quality once, and not both arch and slump (one bends the trunk back, the other forward). */
+function checkQualities(resolved, scene) {
+  const seen = new Set();
+  resolved.forEach((c, i) => {
+    if (!QUALITY.has(c.kind)) return;
+    const name = scene.figures[c.who.index].name, key = `${c.who.index}:${c.kind}`;
+    demand(!seen.has(key), `Constraint ${i + 1}: ${name} already has a ${c.kind}`);
+    const other = c.kind === 'arch' ? 'slump' : c.kind === 'slump' ? 'arch' : null;
+    demand(!other || !seen.has(`${c.who.index}:${other}`), `Constraint ${i + 1}: ${name} cannot both arch and slump`);
+    seen.add(key);
+  });
+}
+
 /** Check a scene's constraints against its figures, animals and props; returns a copy as written. */
 export function readConstraints(list, scene, poseKeys) {
   demand(Array.isArray(list) && list.length <= MAX_CONSTRAINTS, `constraints must be a list of at most ${MAX_CONSTRAINTS}`);
-  const names = entityNames(scene);
-  list.forEach((raw, i) => resolveConstraint(raw, names, poseKeys, `Constraint ${i + 1}`));
+  const names = entityNames(scene), resolved = list.map((raw, i) => resolveConstraint(raw, names, poseKeys, `Constraint ${i + 1}`));
+  checkQualities(resolved, scene);
   return structuredClone(list);
 }

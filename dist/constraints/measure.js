@@ -7,6 +7,7 @@ import {lookError} from './limbs.js';
 import {animalLookError} from './animal-ik.js';
 import {leftGap} from './placement.js';
 import {attachMiss, spotsOf} from './attach.js';
+import {QUALITIES, qualityMiss} from './qualities.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -54,12 +55,13 @@ const MEASURES = {
   reach: (world, c) => endPoint(world, c.end).distanceTo(pointIn(world, c.target, c.offset)) * CM,
   contact: (world, c) => Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,
   attach: attachMiss,
+  ...Object.fromEntries(QUALITIES.map(kind => [kind, (world, c) => qualityMiss(world, world.list ?? [c], c)])),   // B-21
 };
 
 /** A resolved constraint's miss in its unit, and whether it is met. */
 export function measure(world, c) {
-  const miss = MEASURES[c.kind](world, c);
-  return {miss, unit: ANGLES.has(c.kind) ? '°' : 'cm', met: miss <= toleranceOf(c)};
+  const found = MEASURES[c.kind](world, c), {miss, unit} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
+  return {miss, unit, met: miss <= (c.within ?? (unit === '°' ? 5 : 2))};
 }
 
 /** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
@@ -77,6 +79,7 @@ export function reportLine(n, raw, {miss, unit, met}) {
 /** The two world points a constraint joins, for drawing it in the studio: an end and its target, two ends, two
  * entities, an entity and what it faces or looks at, or (on_ground) the lowest point and the floor below it. */
 export function guideEnds(world, c) {
+  if (QUALITIES.includes(c.kind)) return [figurePoint(builtOf(world, c.who), 'chest'), figurePoint(builtOf(world, c.who), 'head')];
   if (c.kind === 'attach') return [figurePoint(builtOf(world, c.parts[0]), c.parts[0].point), spotsOf(world, c)[0]];
   if (c.kind === 'reach') return [endPoint(world, c.end), pointIn(world, c.target, c.offset)];
   if (c.kind === 'contact' || c.kind === 'distance' || c.kind === 'left_of') return [pointIn(world, c.a), pointIn(world, c.b)];

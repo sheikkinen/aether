@@ -19,6 +19,8 @@ const LEFT = {
 /** The human rig (dist/rig.js): every character's figure, mannequin or skinned body, shares it. */
 export const HUMAN_LIMITS = Object.freeze({
   root: [FULL, FULL, FULL],
+  spine: [[-30, 45], [-35, 35], [-25, 25]],   // B-21 pose qualities: positive X bends the trunk forward, Y twists it to its left
+  chest: [[-25, 35], [-30, 30], [-20, 20]],
   neck: [[-45, 50], [-70, 70], [-35, 35]],
   head: [[-40, 45], [-60, 60], [-30, 30]],
   ...Object.fromEntries(Object.entries(LEFT).flatMap(([joint, row]) => [[joint + 'L', row], [joint + 'R', mirror(row)],

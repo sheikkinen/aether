@@ -11,13 +11,13 @@ import {limbOf, spotsOf} from './attach.js';
 import {MAX_HEIGHT, REACH} from '../scene.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-const STRAIGHT = 0.97;   // the most a held limb is stretched, of its full length
+export const STRAIGHT = 0.97;   // the most a held limb is stretched, of its full length
 const CLEAR = 0.0;      // how far the back stands off the plane of the pins, metres (the pins sit on the wrists, off the wood)
 const round = n => Math.round(n * 10000) / 10000;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
 /** Every part a figure's attaches hold, with its spot: [{part, spot, how, facing}], grouped by figure index. */
-function holdsByFigure(world, list) {
+export function holdsByFigure(world, list) {
   const groups = new Map();
   for (const c of list.filter(each => each.kind === 'attach')) {
     const spots = spotsOf(world, c), facing = facingIn(world, c.to);
@@ -61,17 +61,28 @@ function band(p, slope, spot, reach, y0) {
 
 /** The root height a held figure settles to: the lowest every limb allows (or, with settle: false, its own height
  * moved into the band); when no height serves every limb, the middle of the nearest miss. */
-function settledHeight(world, ref, holds) {
+function settledHeight(world, ref, holds, stretch = STRAIGHT) {
   const entry = entryOf(world, ref), rig = builtOf(world, ref), y0 = entry.position[1];
   const starts = holds.map(hold => jointPoint(rig, limbOf(hold.part)[0])), lengths = holds.map(hold => limbLength(rig, hold.part));
   entry.position = [entry.position[0], y0 + 0.1, entry.position[2]];
   world.refresh(ref);
   const slopes = holds.map((hold, i) => jointPoint(rig, limbOf(hold.part)[0]).sub(starts[i]).divideScalar(0.1));
-  const bands = holds.map((hold, i) => band(starts[i], slopes[i], hold.spot, STRAIGHT * lengths[i], y0));
+  const bands = holds.map((hold, i) => band(starts[i], slopes[i], hold.spot, stretch * lengths[i], y0));
   const lo = Math.max(...bands.map(([low]) => low)), hi = Math.min(...bands.map(([, high]) => high));
   if (lo > hi) return (lo + hi) / 2;
   if (entry.settle === false) return clamp(y0, lo, hi);
   return Number.isFinite(lo) ? lo : y0;
+}
+
+/** Settle one held figure again at a limb stretch (B-21: sag straightens the held arms): its root to the lowest height
+ * every limb allows; returns false when nothing holds it. */
+export function resettle(world, holds, index, stretch = STRAIGHT) {
+  const ref = {kind: 'figure', index};
+  if (!holds?.some(hold => hold.how !== 'rest')) return false;
+  const entry = entryOf(world, ref), y = settledHeight(world, ref, holds, stretch);
+  entry.position = [entry.position[0], round(clamp(y, 0, MAX_HEIGHT)), entry.position[2]];
+  world.refresh(ref);
+  return true;
 }
 
 /** Place every figure its attaches hold: turned and centred when pinned at two or more parts, then settled. */
@@ -80,8 +91,6 @@ export function fitBodies(world, list) {
     const ref = {kind: 'figure', index}, pins = holds.filter(hold => hold.how === 'pin'), held = holds.filter(hold => hold.how !== 'rest');
     if (!held.length) continue;
     if (pins.length >= 2) fitBody(world, ref, pins);
-    const entry = entryOf(world, ref), y = settledHeight(world, ref, holds);
-    entry.position = [entry.position[0], round(clamp(y, 0, MAX_HEIGHT)), entry.position[2]];
-    world.refresh(ref);
+    resettle(world, holds, index);
   }
 }
