@@ -45,8 +45,8 @@ function facings(across) {
 
 /** Bring the hands together (or the first to the second's wrist) with the first palm facing `facing`, elbows as the
  * words say; a few passes, the middle moving toward a shorter arm's reach as its hand stops short. */
-function holdFacing(world, c, facing) {
-  const words = {elbow: c.elbow ?? 'down'}, refresh = ref => () => world.refresh(ref), a = handOf(c.a), b = handOf(c.b);
+function holdFacing(world, c, facing, elbow) {
+  const words = {elbow}, refresh = ref => () => world.refresh(ref), a = handOf(c.a), b = handOf(c.b);
   for (let pass = 0; pass < PASSES; pass++) {
     if (pass && isHeld(holdMiss(world, c), c)) return;
     if (c.grip === 'wrist') {
@@ -64,14 +64,19 @@ function holdFacing(world, c, facing) {
 
 const isHeld = (found, c) => found.miss <= (c.within ?? 2) && found.palm <= 20;
 
-/** Hold the hands: each facing tried from the same start until one is held, else the one that came closest. */
+/** The elbow words a hold tries: the scene's own, else down first and then the others (a mannequin's hand, whose wrist
+ * turns less, often holds only with another lean). */
+const elbowsOf = c => c.elbow ? [c.elbow] : ['down', 'in', 'forward', 'back', 'up', 'out'];
+
+/** Hold the hands: each elbow word and facing tried from the same start until one is held, else the closest. */
 export function holdHands(world, c) {
   const who = [c.a.index, c.b.index], saved = who.map(index => structuredClone(world.state.figures[index].joints));
   const put = joints => who.forEach((index, k) => { world.state.figures[index].joints = structuredClone(joints[k]); world.refresh({kind: 'figure', index}); });
   let best = null;
-  for (const facing of c.grip === 'wrist' ? [null] : facings(acrossOf(world, c))) {
+  const tries = elbowsOf(c).flatMap(elbow => (c.grip === 'wrist' ? [null] : facings(acrossOf(world, c))).map(facing => [facing, elbow]));
+  for (const [facing, elbow] of tries) {
     put(saved);
-    holdFacing(world, c, facing);
+    holdFacing(world, c, facing, elbow);
     const found = holdMiss(world, c), score = (isHeld(found, c) ? 0 : 1000) + found.miss + found.palm / 10;
     if (!best || score < best.score) best = {score, joints: who.map(index => structuredClone(world.state.figures[index].joints))};
     if (score < 1000) break;

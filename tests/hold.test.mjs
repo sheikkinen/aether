@@ -44,3 +44,10 @@ await test('hold_hands is checked: two hands, different ones, a known grip', () 
   refused({hold_hands: ['a.leftHand', 'b.rightHand'], elbow: 'sideways'}, /elbow is one of/);
   assert.ok(sceneOf(['A', 'B'], [{hold_hands: ['a.leftHand', 'a.rightHand']}]), 'a figure may clasp its own hands');
 });
+
+await test('Face to face 1 m apart with no elbow word, the hold tries other elbow words when down leaves it short', async () => {
+  const scene = sceneOf(['A', 'B'], [{face: 'a', toward: 'b'}, {face: 'b', toward: 'a'}, {distance: ['a', 'b'], metres: 1},
+    {hold_hands: ['a.rightHand', 'b.leftHand'], grip: 'interlaced'}]);
+  const {report} = await solved(scene);
+  assert.match(report.at(-1), /^4\. hold_hands: \[a\.rightHand, b\.leftHand\], grip: interlaced: met /, report.at(-1));
+});
