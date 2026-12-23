@@ -9,17 +9,28 @@ function paeth(left, up, corner) {
   return a <= b && a <= c ? left : b <= c ? up : corner;
 }
 
-/** Undo the per-row filters of decompressed PNG data. */
+/** Undo one row's filter in place: `row` holds the filtered bytes, `up` the row above (zeros for the first row). */
+function unfilterRow(kind, row, up, channels) {
+  const n = row.length;
+  if (kind === 0) return;
+  if (kind === 1) { for (let x = channels; x < n; x++) row[x] = (row[x] + row[x - channels]) & 255; return; }
+  if (kind === 2) { for (let x = 0; x < n; x++) row[x] = (row[x] + up[x]) & 255; return; }
+  if (kind === 3) {
+    for (let x = 0; x < n; x++) row[x] = (row[x] + (((x >= channels ? row[x - channels] : 0) + up[x]) >> 1)) & 255;
+    return;
+  }
+  if (kind !== 4) throw Error('Unknown PNG filter ' + kind);
+  for (let x = 0; x < n; x++) row[x] = (row[x] + (x >= channels ? paeth(row[x - channels], up[x], up[x - channels]) : up[x])) & 255;
+}
+
+/** Undo the per-row filters of decompressed PNG data, one filter per row (choosing it per byte was most of a
+ * render's start). */
 function unfilter(raw, width, height, channels) {
-  const stride = width * channels, out = new Uint8Array(stride * height);
+  const stride = width * channels, out = new Uint8Array(stride * height), zeros = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
-    const kind = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), at = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const left = x >= channels ? out[at + x - channels] : 0, up = y ? out[at - stride + x] : 0, corner = y && x >= channels ? out[at - stride + x - channels] : 0;
-      const add = [0, left, up, (left + up) >> 1, paeth(left, up, corner)][kind];
-      if (add === undefined) throw Error('Unknown PNG filter ' + kind);
-      out[at + x] = (row[x] + add) & 255;
-    }
+    const at = y * stride, row = out.subarray(at, at + stride);
+    row.set(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    unfilterRow(raw[y * (stride + 1)], row, y ? out.subarray(at - stride, at) : zeros, channels);
   }
   return out;
 }

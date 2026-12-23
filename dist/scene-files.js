@@ -1,0 +1,30 @@
+// The files a scene needs (B-24, shared with the command line): only the bodies, skins, animals and props the scene and
+// its beats name, so the render page fetches and render.mjs decodes nothing the scene does not show.
+import {CHARACTERS, skinsOf} from './characters.js';
+import {ANIMALS} from './animals.js';
+import {SCENE_PROPS} from './scene-props.js';
+
+/** What a raw (unchecked) scene and its beats name: {characters, textured, animals, props} as sets of ids. */
+export function namedModels(raw) {
+  const figures = Array.isArray(raw?.figures) ? raw.figures : [];
+  const beats = Array.isArray(raw?.beats) ? raw.beats : [];
+  const animals = [raw?.animals, ...beats.map(beat => beat?.animals)].flatMap(list => Array.isArray(list) ? list : []);
+  const characters = new Set(figures.map(figure => figure?.character ?? 'mannequin'));
+  if (raw?.version === 1 || (!raw?.figures && raw?.joints)) characters.add(raw.character ?? 'angel');
+  return {characters, textured: new Set(figures.filter(figure => figure?.look === 'textured').map(figure => figure.character)),
+    animals: new Set(animals.map(entry => entry?.model)), props: new Set((Array.isArray(raw?.props) ? raw.props : []).map(entry => entry?.model))};
+}
+
+/** The file names under dist/ a scene needs, by what it names. */
+export function neededFiles({characters, textured, animals, props}) {
+  const files = new Set();
+  for (const id of characters) {
+    const character = CHARACTERS[id];
+    if (!character?.model) continue;
+    files.add(character.model + '.json').add(character.model + '.bin');
+    if (textured.has(id)) skinsOf(character).forEach(entry => files.add(entry.file));
+  }
+  for (const id of animals) if (ANIMALS[id]) files.add(ANIMALS[id].file);
+  for (const id of props) if (SCENE_PROPS[id] && !SCENE_PROPS[id].local) files.add(SCENE_PROPS[id].file);
+  return files;
+}

@@ -5,16 +5,23 @@ import {fileURLToPath} from 'node:url';
 import {loadModels} from '../dist/characters.js';
 import {loadAnimals} from '../dist/animals.js';
 import {loadSceneProps} from '../dist/scene-props.js';
+import {namedModels, neededFiles} from '../dist/scene-files.js';
 import {readPng} from './png-read.mjs';
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
-/** Load every character's model, every animal and every prop that is present in dist/models/. */
-export async function loadModelsFromDisk() {
-  await loadModels(readDist);
-  await loadAnimals(readDist);
-  await loadSceneProps(readDist);
+/** Load every character's model, every animal and every prop that is present in dist/models/; with `files` (a set of
+ * paths under dist/), only those. */
+export async function loadModelsFromDisk(files = null) {
+  const read = files ? (file, kind) => files.has(file) ? readDist(file, kind) : null : readDist;
+  await loadModels(read);
+  await loadAnimals(read);
+  await loadSceneProps(read);
 }
+
+/** Load only what a raw (unchecked) scene names: its bodies, the skins of its textured figures, its animals and props.
+ * Decoding every skin took most of a render's start (several MB of PNG each). */
+export const loadModelsForScene = raw => loadModelsFromDisk(neededFiles(namedModels(raw)));
 
 /** A file under dist/ as text, bytes (an ArrayBuffer) or RGBA pixels, or null when it is missing. */
 async function readDist(file, kind) {

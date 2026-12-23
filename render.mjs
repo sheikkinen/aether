@@ -14,7 +14,7 @@ import {renderSize, studioSize, studioSizesText} from './dist/resolutions.js';
 import {buildScene, sceneCamera} from './dist/build-scene.js';
 import {texturesFor} from './node/textures-node.mjs';
 import {loadPosesFromDisk} from './node/poses.mjs';
-import {loadModelsFromDisk} from './node/models-node.mjs';
+import {loadModelsForScene, loadModelsFromDisk} from './node/models-node.mjs';
 import {loadLocalFiles} from './node/local-node.mjs';
 import {readPng} from './node/png-read.mjs';
 import {pngBytes} from './node/png-write.mjs';
@@ -81,7 +81,9 @@ function checkStudioSize([w, h]) {
 /** Render one scene or preset into the output folder (from the named close-up's camera when closeupName is given). */
 async function render(input, out, closeupName) {
   const preset = Object.hasOwn(PRESETS, input);
-  const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), renderSize);
+  const raw = preset ? null : load(await readFile(input, 'utf8'));
+  await (preset ? loadModelsFromDisk() : loadModelsForScene(raw));   // only what the scene names: skins are slow to decode
+  const state = preset ? newScene(input) : readScene(raw, renderSize);
   if (!preset) await loadLocalFiles(state, [path.dirname(input)]);   // B-22: local: characters and props, beside the scene or in dist/models/
   if (beatsWanted) return renderBeats(state, input, out);
   return (await renderState(state, {input, preset, out, closeupName})).solved;
@@ -169,7 +171,6 @@ else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
     await loadPosesFromDisk();
-    await loadModelsFromDisk();
     const solved = await render(args[0], args[1] || 'output', closeupName);
     if (strict && solved?.missed) {
       console.error(`${solved.missed} constraint(s) missed`);
