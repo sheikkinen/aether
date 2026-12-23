@@ -50,6 +50,7 @@ function bodySamples(rig) {
   const joints = new Map(Object.entries(rig.joints).map(([id, node]) => [node, id])), meshes = [];
   rig.actor.traverseVisible(node => {   // a rigged body hides the mannequin's shapes it stands on
     if (!node.isMesh || !node.geometry?.attributes?.position || node.name === 'Second arms') return;
+    if (node.userData.handProp) return meshes.push({mesh: node, segment: BY_JOINT['wrist' + node.userData.handProp]});   // a hand prop (B-26)
     if (node.isSkinnedMesh) return meshes.push({mesh: node});
     let at = node.parent;
     while (at && at !== rig.actor && !joints.has(at)) at = at.parent;
@@ -76,6 +77,14 @@ export function bodyShape(rig) {
   const points = bodySamples(rig).map(({mesh, i, segment}) => ({segment,
     at: (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld)}));
   const end = name => rig.joints[name] ? jointPoint(rig, name) : figurePoint(rig, name), line = new T.Line3();
+  const trunk = SEGMENTS.filter(segment => TRUNK.has(segment.id)).map(segment => ({id: segment.id, axis: new T.Line3(jointPoint(rig, segment.from), end(segment.to))}));
+  const nearestTrunk = at => trunk.reduce((best, each) => {
+    const gap = each.axis.closestPointToPoint(at, true, V()).distanceTo(at);
+    return gap < best.gap ? {id: each.id, gap} : best;
+  }, {id: null, gap: Infinity}).id;
+  bodySamples(rig).forEach(({mesh, segment}, k) => {   // a body of shapes may hang its whole trunk on one joint (Yasmine's
+    if (!mesh.isSkinnedMesh && TRUNK.has(segment)) points[k].segment = nearestTrunk(points[k].at);   // shell): split it by height
+  });
   const capsules = SEGMENTS.map(segment => {
     const a = jointPoint(rig, segment.from), b = end(segment.to), gaps = points.filter(p => p.segment === segment.id)
       .map(p => line.set(a, b).closestPointToPoint(p.at, true, V()).distanceTo(p.at)).sort((x, y) => x - y);

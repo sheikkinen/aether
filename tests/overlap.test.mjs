@@ -7,6 +7,7 @@ import {overlapLines, STRICT_DEPTH} from '../dist/constraints/overlap.js';
 import {stageScene} from '../dist/stage.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {sceneOf} from './hand-fixtures.mjs';
+import {readScene} from '../dist/scene.js';
 
 await loadPosesFromDisk();
 const test = (name, run) => Promise.resolve().then(run).then(() => console.log(name, 'PASS'));
@@ -44,4 +45,9 @@ await test('The overlap line stands beside a report with nothing missed, and hel
   assert.match(lines[0], /^1\. hold_hands: .*: met/);
   assert.ok(lines.some(line => /^overlap: A and B: hands held, otherwise clear$/.test(line)), lines.join('\n'));
   assert.deepEqual(scene.constraint_report, lines, 'the scene file keeps the same lines');
+});
+
+await test('A body whose whole trunk is one shape (Yasmine) is split by height, so her hanging arms are not inside it', async () => {
+  const scene = readScene({figures: [{name: 'Yasmine', character: 'yasmina', position: [0, 0.99, 0]}], camera: {shot: 'full shot, on yasmine'}}, () => true);
+  assert.deepEqual(overlapLines(scene.figures, (await buildScene(scene)).rigs).lines, []);
 });
