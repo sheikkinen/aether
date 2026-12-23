@@ -71,7 +71,7 @@ export function handAxes(rig, side) {
 
 /** A hand's measured points in the world: palm, fingertips, heel, thumb, with its finger line (heel to the middle
  * fingertip: the line two hands pressed flat lay together), its palm's normal square to that line, and the palm's
- * thickness along the normal (metres); null for a hand without finger bones. */
+ * thickness along the normal (metres), and every finger's end (`tips`); null for a hand without finger bones. */
 export function handPoints(rig, side) {
   const parts = handSource(rig, side);
   if (!parts || !parts.palm.length) return null;
@@ -82,7 +82,14 @@ export function handPoints(rig, side) {
   const heel = palm.clone().addScaledVector(bones.fingers, -length / 2), fingertips = tipOf(parts, parts.middle, parts.middleTip);
   const fingers = fingertips.clone().sub(heel).normalize(), normal = bones.normal.clone().addScaledVector(fingers, -bones.normal.dot(fingers)).normalize();
   const depth = skin.map(p => p.dot(normal));
-  return {palm, normal, fingers, fingertips, heel, thumb: tipOf(parts, parts.thumb, parts.thumbTip), thickness: Math.max(...depth) - Math.min(...depth)};
+  const tips = parts.chain.fingers.map(root => fingerEnd(parts, parts.chain.chains[root]));   // every finger's end, as posed
+  return {palm, normal, fingers, fingertips, heel, thumb: tipOf(parts, parts.thumb, parts.thumbTip), tips, thickness: Math.max(...depth) - Math.min(...depth)};
+}
+
+/** A finger's end in the world: its last bone run on by that bone's length (a pointing index reaches past the rest). */
+function fingerEnd(parts, bonesOf) {
+  const last = parts.bones[bonesOf[2]].getWorldPosition(V());
+  return last.clone().add(last.clone().sub(parts.bones[bonesOf[1]].getWorldPosition(V())));
 }
 
 /** A hand's axes as two hands pressed flat lay them together, in its wrist joint's frame (as palmAxes gives them):

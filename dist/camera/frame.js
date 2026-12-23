@@ -116,7 +116,7 @@ function partBalls(world, ref, reach) {
   const hand = handPoints(rig, side);
   if (!hand) return [[wrist, reach / 2], [wrist.clone().addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x), reach / 2]];
   const across = hand.fingers.clone().cross(hand.normal).multiplyScalar(PALM_HALF * rig.actor.scale.x);   // measured: the palm's width too
-  return [wrist, hand.fingertips, hand.thumb, hand.palm.clone().add(across), hand.palm.clone().sub(across)].map(point => [point, reach / 4]);
+  return [wrist, hand.fingertips, ...hand.tips, hand.thumb, hand.palm.clone().add(across), hand.palm.clone().sub(across)].map(point => [point, reach * .75]);   // every fingertip: a pointing index too
 }
 
 /** A close-up on one or two body parts (B-25): a small ball round each part (and round a hand's fingertips, B-27),
@@ -125,8 +125,9 @@ function partPlan(shot, world, names, list) {
   const reach = PART_REACH[shot.size], refs = list.map(name => pointOf(names, name, `camera.shot subject ${name}`));
   const centres = refs.map(ref => pointIn(world, ref)), offsets = [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)];
   const points = refs.flatMap(ref => partBalls(world, ref, reach)).flatMap(([centre, radius]) => offsets.map(offset => centre.clone().addScaledVector(offset, radius)));
-  const ends = refs.map((ref, k) => ({ref: {kind: ref.kind, index: ref.index}, box: new T.Box3().setFromPoints([centres[k]])}));
-  const pair = ends.length === 2 && centres[0].distanceTo(centres[1]) > .05;
+  const apart = refs.length === 2 && (refs[0].kind !== refs[1].kind || refs[0].index !== refs[1].index);   // B-27: two entities' parts, held close
+  const ends = refs.map((ref, k) => ({ref: {kind: ref.kind, index: ref.index}, box: apart ? entityBounds(world, ref) : new T.Box3().setFromPoints([centres[k]])}));
+  const pair = apart || (ends.length === 2 && centres[0].distanceTo(centres[1]) > .05);   // two entities: square to the line between them
   return {fill: SHOT_SIZES[shot.size].fill, points, pair, yaw: pair ? pairYaw(world, ...ends) : entityYaw(world, ends[0].ref)};
 }
 

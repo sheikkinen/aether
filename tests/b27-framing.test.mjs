@@ -56,3 +56,22 @@ await test('A full shot of a kneeling figure frames the posed body: centred, fil
     assert.ok(box.max.y < 1 && box.min.y > -1 && box.max.x < 1 && box.min.x > -1, `${side}: inside the frame`);
   }
 });
+
+await test('A close-up on a pointing hand frames every fingertip, the pointing index too, and stands back from the hand', async () => {
+  const {handPoints} = await import('../dist/hand-points.js');
+  for (const side of ['front', 'profile-left', 'three-quarter-right']) {
+    const state = readScene({figures: [{name: 'A', character: 'mannequin', position: [0, 0.99, 0], hands: {left: 'point'}, props: [{prop: 'hand', joint: 'wristL'}]}],
+      constraints: [{reach: 'a.leftHand', target: 'a.head', offset: [0.25, 0.1, 0.4], palm: 'down'}], camera: {shot: `close-up, ${side}, on a.leftHand`}}, () => true);
+    const built = await buildScene(state);
+    stageScene(state, built);
+    const hand = handPoints(built.rigs[0], 'L'), [w, h] = state.resolution, lens = sceneCamera(state.camera, w, h);
+    assert.equal(hand.tips.length, 4, 'four fingers');
+    lens.updateMatrixWorld(true);
+    for (const tip of hand.tips) {
+      const seen = tip.clone().project(lens);
+      assert.ok(Math.abs(seen.x) < 0.95 && Math.abs(seen.y) < 0.95, `${side}: a fingertip at ${seen.x.toFixed(2)}, ${seen.y.toFixed(2)}`);
+    }
+    const length = hand.palm.distanceTo(hand.fingertips) * 2;
+    assert.ok(lens.position.distanceTo(hand.palm) > 2 * length, `${side}: the camera ${lens.position.distanceTo(hand.palm).toFixed(2)} m from a hand ${length.toFixed(2)} m long`);
+  }
+});

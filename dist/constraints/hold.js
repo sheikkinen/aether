@@ -65,7 +65,7 @@ function holdFacing(world, c, facing, elbow) {
       continue;
     }
     const pa = figurePoint(builtOf(world, a), a.point), pb = figurePoint(builtOf(world, b), b.point);
-    const middle = c.at ? pointIn(world, c.at, c.offset) : pa.clone().lerp(pb, 0.5), half = pb.clone().sub(pa).normalize().multiplyScalar(TOUCH[c.grip] / 2);
+    const middle = c.at ? pointIn(world, c.at, c.offset) : pa.clone().lerp(pb, 0.5), half = facing.clone().normalize().multiplyScalar(TOUCH[c.grip] / 2);   // B-27: apart along the palms' facing, not side by side
     reachFigure(world, {...words, palm: {direction: facing}}, a, middle.clone().sub(half), refresh(a));
     reachFigure(world, {...words, palm: {direction: facing.clone().negate()}}, b, middle.clone().add(half), refresh(b));
   }
