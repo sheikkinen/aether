@@ -99,7 +99,7 @@ export function applyFit(rig, fit = {}) {
 
 export function characterBounds(rig) {
   rig.actor.updateMatrixWorld(true);
-  if (rig.character === 'angel') return new T.Box3().setFromObject(rig.actor);
+  if (rig.character === 'angel') return new T.Box3().setFromObject(rig.actor, true);   // B-21: precise, as the gown's own box is kept from its first pose
   const bounds = new T.Box3();
   const meshBounds = new T.Box3();
   rig.actor.traverseVisible(node => {
