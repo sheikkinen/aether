@@ -191,6 +191,9 @@ Keep a bounded iteration loop. After three unsuccessful composition corrections,
 - [ ] Every `overlap:` line read: `clear` or `touch`, or the depth disclosed (`--strict` fails past 3 cm).
 - [ ] Grips asked for (`hands:`) are visible in a close-up on the hand, and no `not shown` line is left unexplained
       (a fingerless figure shows a grip only with the `hand` prop on that wrist and the hand model fetched).
+- [ ] Praying or other own-hands `contact`: the line reads `met (… cm, palms N°, fingers N° from up)`; a `MISSED by
+      fingers` or `palms` part is a pose that does not read, so move the meeting point (AGENTS.md § 5 Hands).
+- [ ] Each named close-up looked at (the render page draws them after the main pictures; `#closeup=<name>&` alone).
 
 Report: execution route, final status, visual description, constraints, files, remaining limitations. A successful command alone is not visual acceptance.
 

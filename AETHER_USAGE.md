@@ -287,7 +287,8 @@ a figure at about x -1.4, z 2.3 from the prop and give `distance: [conan, prop:t
 `kali.chest` is 20 cm in front of her chest); on a world point it is world metres. `contact` takes a pair `[p, q]`
 with a hand or foot on at least one side (a hand or foot on a fixed point is `reach`); without `at` it meets halfway
 between the two points as they stand, so for hands joined in front of the body give `at`. A figure's own two hands
-in contact are pressed palm to palm, fingers up (praying hands): the forearms twist and the wrists bend for it.
+in contact are pressed palm to palm, fingers up (praying hands): the forearms twist and the wrists bend for it, both
+hands take the `flat` grip, and the line reports the press (Hands and holding, below).
 
 **Order.** Start poses first, then placement (`on_ground`, `distance`, `left_of`, `face`), then limbs (`reach`,
 `contact`), then pose qualities, then heads (`look_at`), then `on_ground` again. Within each step, file order; a constraint never breaks
@@ -515,20 +516,41 @@ closeups:
   alone would miss (`dist/constraints/hands.js`).
 - `palm:` on `reach` and `contact`: `down`, `up` (the world's), `forward`, `back`, `in`, `out` (the body's), or
   `{toward: <point>}`. Met needs the palm within 20°; the report gives the angle (`met (0.0 cm, palm 15°)`).
-- `hands:` grips: `relaxed` (default), `open`, `fist`, `point`, `grasp`, `pinch`, `interlaced` (`dist/grips.js`).
+- `hands:` grips (`dist/grips.js`): `relaxed` (default; fingers straight, fanned a little), `open` (spread wide, bent
+  slightly back), `flat` (straight and together, the thumb alongside; B-27), `fist` (curled into the palm, the thumb
+  over them), `point` (a fist with the index straight out), `grasp` (half closed, as round a bar or a wrist), `pinch`
+  (a little curled, index and thumb toward each other), `interlaced` (spread wide and bent, to lace with another hand).
   Finger chains are found by structure (five three-bone chains under each hand; the thumb nearest the wrist), never by
   bone names; a grip turns only the three chain bones (`dist/fingers.js`). A body where they are not found reports
   `hands: <Name>: <grip> not shown (...)`, unless the figure wears the `hand` prop on that wrist (Props).
 - `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
   `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
   figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).
+- Praying hands (B-27, `dist/constraints/praying.js`): `contact` on a figure's own `leftHand` and `rightHand` gives
+  both hands `flat` (an explicit `hands:` wins), presses them with the fingers up, and is met only when the wrists are
+  within 2 cm past the hands' thickness, the palms within 15° of facing each other, each hand's fingers (wrist to the
+  mean fingertip) within 25° of the word's way, and the wrists above the elbows. The solve tries the elbow leans
+  (`elbow:` first) and keeps the first that holds. The line gives the numbers: `met (0.7 cm, palms 1°, fingers 0° from
+  up)`; a miss leads with what is over: `MISSED by fingers 32° from up (1.0 cm, palms 4°)`, `MISSED by wrists 3 cm
+  below the elbows (...)`.
+- `fingers: up|forward|down` on `contact` and `hold_hands` turns the hands so their fingers point that way (`up` and
+  `down` the world's, `forward` the first figure's front); own-hands `contact` defaults to `up`, others have none.
+- Hand axes: a skinned body's palm and finger directions are measured from its own hand bones at rest
+  (`skinned.js` handAxesOf), so `palm:` and `fingers:` turn the hand the picture shows; a body without finger bones
+  uses the forearm's line, and a hand prop the axes it was built to.
 - Overlap report (`dist/constraints/overlap.js`): each body is a set of capsules round its segments (radius: the median
   distance of its own surface points). One `overlap:` line per pair: `clear` (over 0.5 cm apart), `touch near ...`
   (2 cm or less inside), or `X's <part> is n cm inside Y near the <part>`; held hands and hand-on-forearm pairs of a
-  `hold_hands` or a `contact` are left out. A forearm or hand more than 4 cm inside its own trunk gets its own line.
+  `hold_hands` or a `contact` are left out. A forearm or hand more than 4 cm inside its own trunk gets its own line; a
+  lone figure with none says `overlap: <Name>: clear`.
   Overlaps are never solved. `render.mjs --strict` exits 1 past 3 cm; the render page shows the same lines.
 - Close-up on a part: `close-up` or `extreme-close-up` `on <figure>.<point>` or `on a.<point> and b.<point>`, in
-  `camera:`, a beat's `shot`, or a close-up's `shot:` (its camera is solved when the scene is staged).
+  `camera:`, a beat's `shot`, or a close-up's `shot:` (its camera is solved when the scene is staged). A hand is
+  framed from the wrist to the fingertips (along its own fingers, `HAND_LENGTH` 0.19 m at the Angel's size) with a
+  margin, so it is whole in the picture (B-27). The render page draws each named close-up after the main pictures, and
+  `render.html#closeup=<name>&yaml=…` only that one.
+- Full, wide and two-shots of figures fit each figure's drawn surface as posed (`frame.js` surfaceOf), not its box's
+  corners: a kneeling, sitting or lying body is centred and fills the frame (B-27).
 - `node render.mjs scene.yaml out/ --solve-only` writes `scene.yaml`, `keypoints.json` and `report.txt` without
   pictures, in under 2 s.
 

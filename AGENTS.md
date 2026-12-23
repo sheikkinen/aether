@@ -10,7 +10,8 @@ Three routes, by what you have (the same as README § For AI agents):
 - **A browser, no shell:** open `https://sheikkinen.github.io/aether/render.html#yaml=<the scene YAML, URL-encoded>`.
   The page draws on the CPU (no WebGL), shows colour, depth and pose side by side, then prints the report, any
   `readable:` warning and any error with its `Hint:` as text; wait for the line `Status: done…` or `Status: error…`.
-  `#beats&yaml=…` renders every beat. At most a few links per scene: read the report, fix, open the next link.
+  `#beats&yaml=…` renders every beat. Named close-ups (`closeups:`) follow the main pictures, colour, depth and pose
+  each; `#closeup=<name>&yaml=…` draws only that one. At most a few links per scene: read the report, fix, open the next link.
   Worked link: `https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A`
   A scene too long for a plain link (about 2,000 characters) goes as `#z=`, base64url of raw deflate; this line writes it:
   `python -c "import sys,zlib,base64;c=zlib.compressobj(9,zlib.DEFLATED,-15);print('https://sheikkinen.github.io/aether/render.html#z='+base64.urlsafe_b64encode(c.compress(open(sys.argv[1],'rb').read())+c.flush()).decode().rstrip('='))" scene.yaml`
@@ -128,7 +129,7 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 | `left_of` | `{left_of: [a, b]}`, `gap: 0.25` | a on the picture's left of b, as the camera sees it |
 | `face` | `{face: who, toward: point}` | the whole figure or animal turns about the vertical |
 | `reach` | `{reach: who.rightHand, target: point}` | that arm or leg; a target out of reach is missed by the distance |
-| `contact` | `{contact: [p, q], at: point}` | both hands/feet named move to meet at `at`, else halfway |
+| `contact` | `{contact: [p, q], at: point}` | both hands/feet named move to meet at `at`, else halfway; a figure's own two hands are pressed palm to palm, fingers up (praying, see Hands) |
 | `look_at` | `{look_at: who, target: point}` | neck and head only |
 | `attach` | `{attach: who.leftWrist, to: prop:cross.leftNail}`; both ankles: `{attach: [who.leftAnkle, who.rightAnkle], to: prop:cross.feetNail}` | the body fitted to fixed points; `to` is one point, so each nail gets its own line |
 | `sit_on` | `{sit_on: who, on: horse}` or `on: prop:<model>.<point>` | seated astride an animal's back, or on a prop's rest point; faces its front |
@@ -156,24 +157,42 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   `in` or `up` (the figure's own: `out` is away from its body), and the solve leans the joint that way. `palm:` takes a
   word (`down`, `up`, `forward`, `back`, `in`, `out`) or `{toward: point}`. A palm counts within 20°; a miss says so:
   `MISSED by palm 27° off (3.3 cm)`. Words only, never angles.
-- **Grips:** `hands: {right: point, left: fist}` on a figure (or `hands: fist` for both). Words: `relaxed` (the
-  default), `open`, `fist`, `point` (index out), `grasp`, `pinch`, `interlaced`. A body without finger bones (the
+- **Grips:** `hands: {right: point, left: fist}` on a figure (or `hands: fist` for both). What each looks like:
+  - `relaxed` (the default): fingers straight, fanned a little apart.
+  - `open`: fingers spread wide and bent slightly back, the thumb out.
+  - `flat`: fingers straight and together, the thumb alongside: a praying hand (B-27).
+  - `fist`: every finger curled into the palm, the thumb over them.
+  - `point`: a fist with the index finger straight out.
+  - `grasp`: fingers half closed, as round a bar or a wrist.
+  - `pinch`: fingers a little curled, index and thumb toward each other.
+  - `interlaced`: fingers spread wide and bent, to lace between another hand's.
+
+  A body without finger bones (the
   mannequin, the Angel, Yasmine) says `hands: <Name>: fist not shown (...)` in the report, unless it wears the hand
   prop on that wrist: `props: [{prop: hand, joint: wristR}, {prop: hand, joint: wristL}]` (B-26), a hand with fingers
   that replaces its own. The hand model comes with the bodies (`node tools/fetch-characters.mjs`, or
   `node tools/cut-hand.mjs` from `human.bin`); without it the prop is skipped with a warning.
+- **Praying hands** (B-27): `{contact: [who.leftHand, who.rightHand], at: who.chest, offset: [0, -0.08, 0.18]}`, a
+  figure's own two hands. They take `flat` (an explicit `hands:` wins) and are pressed palm to palm, fingers up. It is
+  met only when the wrists are within 2 cm, the palms within 15° of facing, each hand's fingers within 25° of up, and
+  the wrists above the elbows: `met (0.7 cm, palms 1°, fingers 0° from up)`, or `MISSED by fingers 32° from up
+  (1.0 cm, palms 4°)`. Meet them in front of the chest, 15 to 20 cm out: lower, the wrist cannot bend the fingers up.
+  `elbow: down` keeps the elbows in. The recipe is in § 6.
+- **`fingers: up`, `forward` or `down`** on `contact` and `hold_hands` turns the hands' fingers that way (own-hands
+  `contact` defaults to `up`); the line adds `fingers N° from forward`.
 - **Holding hands:** `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}`. Grips: `clasp` (the default),
   `interlaced`, or `wrist` with a wrist for the second point (`[conan.rightHand, nefertiti.leftWrist]`: only his arm
   moves, and she keeps her own reach). It sets the grips itself, takes `at:` and an `elbow:` word, and is met within
   2 cm and 20°. Two riders can hold hands.
-- **Overlap lines:** the report ends with one `overlap:` line per pair: `clear`, `hands held, otherwise clear`,
+- **Overlap lines:** the report ends with one `overlap:` line per pair (a lone figure: `overlap: Nefertiti: clear`): `clear`, `hands held, otherwise clear`,
   `touch near ...` (2 cm or less) or `Nefertiti's right forearm is 4.3 cm inside Conan near the chest`, and a line when
   a forearm or hand is more than 4 cm inside its own trunk. Overlaps are reported, never solved: move the figures or
   the targets. `--strict` exits 1 past 3 cm. The render page prints the same lines.
 - **Close-up on a body part:** `"close-up, front, on seraph.rightHand and devil.leftHand"` (one or two figure points,
   `close-up` or `extreme-close-up`), in `camera:`, in a beat, or as a named close-up:
   `closeups: [{name: hands, shot: "close-up, front, on seraph.rightHand and devil.leftHand"}]`, rendered with
-  `node render.mjs scene.yaml out/ --closeup hands`.
+  `node render.mjs scene.yaml out/ --closeup hands` (or on the render page, after the main pictures). A hand
+  close-up holds the whole hand, wrist to fingertips, with a margin.
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s: use it to
   try placements before a render.
 
@@ -184,7 +203,7 @@ may be split by commas or by spaces: `shot: wide eye-level front on conan` reads
 whole shot**: YAML ends an unquoted value at a comma inside `{...}`.
 
 - **Sizes:** `extreme-close-up`, `close-up`, `medium-close-up`, `medium`, `cowboy`, `full`, `wide` (each needs
-  `on <name>`), `extreme-wide` (the only size with no subject: the whole scene, small); for two subjects `two-shot` (full figures), `medium two-shot` (heads to
+  `on <name>`; a full or wide shot frames the body as posed, so a kneeling or sitting figure is centred and fills it), `extreme-wide` (the only size with no subject: the whole scene, small); for two subjects `two-shot` (full figures), `medium two-shot` (heads to
   waists), `close two-shot` (heads to chests), `cowboy two-shot` (crowns to knees, for an embrace), `over-the-shoulder` (from behind the first, at the second's face).
 - **Angles:** `eye-level` (default), `high`, `low`, `birds-eye`, `worms-eye`, `dutch` (`dutch 25 left`). A `low` or
   `worms-eye` that the floor would flatten (a full or wide shot) moves in with the wide lens by itself, so it still
@@ -451,5 +470,22 @@ constraints:
   - {look_at: nefertiti, target: conan.neck}
 camera: {shot: "medium two-shot, three-quarter right, on conan and nefertiti"}
 ```
+
+**Praying hands, kneeling** (a figure's own hands pressed flat, fingers up, at the chest; a close-up on the hands):
+
+```yaml
+figures:
+  - {name: Nefertiti, character: human-full, position: [0, 0.99, 0]}
+constraints:
+  - {pose: nefertiti, base: kneeling}
+  - {on_ground: nefertiti}
+  - {contact: [nefertiti.leftHand, nefertiti.rightHand], at: nefertiti.chest, offset: [0, -0.08, 0.18], elbow: down}
+  - {look_at: nefertiti, target: [0, 0, 1.2]}
+camera: {shot: "full shot, three-quarter right, on nefertiti"}
+closeups:
+  - {name: hands, shot: "close-up, three-quarter right, on nefertiti.leftHand and nefertiti.rightHand"}
+```
+
+The report: `3. contact: ...: met (0.7 cm, palms 1°, fingers 0° from up)` and `overlap: Nefertiti: clear`.
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).
