@@ -103,6 +103,7 @@ function pairYaw(world, a, b) {
 }
 
 const PART_REACH = {'close-up': .11, 'extreme-close-up': .05};   // metres round a framed part (B-25): a hand fills a close-up
+const PALM_HALF = .045;    // metres from the palm's middle to its edge at the Angel's size (B-27)
 const HAND_LENGTH = .19;   // metres from wrist to fingertips at the Angel's size (B-27): a hand close-up holds them all
 const HAND_SIDE = Object.freeze({leftHand: 'L', leftWrist: 'L', wristL: 'L', rightHand: 'R', rightWrist: 'R', wristR: 'R'});
 
@@ -112,8 +113,10 @@ function partBalls(world, ref, reach) {
   const centre = pointIn(world, ref), side = ref.kind === 'figure' ? HAND_SIDE[ref.point] : null;
   if (!side) return [[centre, reach]];
   const rig = builtOf(world, ref), wrist = figurePoint(rig, side === 'L' ? 'leftWrist' : 'rightWrist');
-  const tips = handPoints(rig, side)?.fingertips ?? wrist.clone().addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x);   // measured, on a hand with fingers
-  return [[wrist, reach / 2], [tips, reach / 2]];
+  const hand = handPoints(rig, side);
+  if (!hand) return [[wrist, reach / 2], [wrist.clone().addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x), reach / 2]];
+  const across = hand.fingers.clone().cross(hand.normal).multiplyScalar(PALM_HALF * rig.actor.scale.x);   // measured: the palm's width too
+  return [wrist, hand.fingertips, hand.thumb, hand.palm.clone().add(across), hand.palm.clone().sub(across)].map(point => [point, reach / 4]);
 }
 
 /** A close-up on one or two body parts (B-25): a small ball round each part (and round a hand's fingertips, B-27),
