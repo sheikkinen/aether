@@ -123,6 +123,7 @@ export function makeSkinnedBody(T, rig, model, material) {
   const boneOf = Object.fromEntries(Object.entries(BONE_JOINT).map(([bone, joint]) => [joint, bones[byName[bone]]]));
   // OpenPose keypoints on the skin, not on Aether's joints: a joint's bone, or a face point (`offset`, in Aether's head
   // frame) from the head bone.
+  rig.hideHand = (joint, size) => boneOf[joint].scale.setScalar(size);   // a hand prop replaces this hand (B-26, hand-prop.js)
   rig.keypoint = (id, offset) => offset ? boneOf.head.localToWorld(new T.Vector3(...offset).divideScalar(scale)) : boneOf[id].getWorldPosition(new T.Vector3());
   return function poseSkinnedBody(hands = null) {
     const key = JSON.stringify(hands);

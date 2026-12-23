@@ -40,7 +40,7 @@ export const activeFigure = scene => scene.figures[scene.active];
 export function placeFigure(rig, figure, halo) {
   rig.actor.position.set(figure.position[0], 0, figure.position[2]);
   rig.apply({rootY: figure.position[1], joints: figure.joints, halo, hands: figure.hands ?? null});
-  attachProps(rig, figure.props);
+  attachProps(rig, figure.props, figure.hands ?? null);
 }
 
 /** The box around every figure's rig, every animal and every prop. */

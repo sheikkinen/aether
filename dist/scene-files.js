@@ -3,8 +3,10 @@
 import {CHARACTERS, skinsOf} from './characters.js';
 import {ANIMALS} from './animals.js';
 import {SCENE_PROPS} from './scene-props.js';
+import {HAND_FILES, HAND_SKIN} from './hand-prop.js';
 
-/** What a raw (unchecked) scene and its beats name: {characters, textured, animals, props} as sets of ids. */
+/** What a raw (unchecked) scene and its beats name: {characters, textured, animals, props} as sets of ids, and
+ * `hands`, whether a figure wears the hand prop. */
 export function namedModels(raw) {
   const figures = Array.isArray(raw?.figures) ? raw.figures : [];
   const beats = Array.isArray(raw?.beats) ? raw.beats : [];
@@ -12,12 +14,13 @@ export function namedModels(raw) {
   const characters = new Set(figures.map(figure => figure?.character ?? 'mannequin'));
   if (raw?.version === 1 || (!raw?.figures && raw?.joints)) characters.add(raw.character ?? 'angel');
   return {characters, textured: new Set(figures.filter(figure => figure?.look === 'textured').map(figure => figure.character)),
+    hands: figures.some(figure => Array.isArray(figure?.props) && figure.props.some(entry => entry?.prop === 'hand')),
     animals: new Set(animals.map(entry => entry?.model)), props: new Set((Array.isArray(raw?.props) ? raw.props : []).map(entry => entry?.model))};
 }
 
 /** The file names under dist/ a scene needs, by what it names. */
-export function neededFiles({characters, textured, animals, props}) {
-  const files = new Set();
+export function neededFiles({characters, textured, animals, props, hands}) {
+  const files = new Set(hands ? [...HAND_FILES, ...(textured.size ? [HAND_SKIN] : [])] : []);
   for (const id of characters) {
     const character = CHARACTERS[id];
     if (!character?.model) continue;

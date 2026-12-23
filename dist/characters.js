@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.js';
 import {createRig} from './rig.js';
 import {CHARACTER_LIST} from './characters/index.js';
 import {readModel} from './skinned.js';
+import {loadHandModel} from './hand-prop.js';
 import {isLocalName, localFile} from './import/local-names.js';
 
 /** Every character by id, from its own file in characters/, and those opened from files (`local:<file name>`, B-22). */
@@ -38,6 +39,7 @@ export async function loadModels(read) {
     const found = await Promise.all(missing.map(entry => read(entry.file, 'image')));
     missing.forEach((entry, i) => { if (found[i]) worn[entry.id] = found[i]; });
   }
+  await loadHandModel(read);   // the hand prop's model (B-26), when it is there
 }
 
 /** Add or replace a character opened from a file (B-22): its definition, and its loaded model with its skins by id. */

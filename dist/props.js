@@ -7,6 +7,7 @@
 import * as T from './vendor/three.module.js';
 import {JOINTS} from './rig.js';
 import {addWingFeathers, bodyWingRoot} from './wings.js';
+import {buildHand, handMaterial, hideOwnHand, poseHand} from './hand-prop.js';
 
 const shade = (color, metalness = 0, roughness = 0.6) => new T.MeshStandardMaterial({color, metalness, roughness});
 const GOLD = shade(0xcab17c, 0.55, 0.42), STEEL = shade(0xb7c2cc, 0.8, 0.25), BRONZE = shade(0x9a7440, 0.6, 0.4),
@@ -63,6 +64,9 @@ export const PROPS = {
   // A second pair of arms: not built here but the skinned body's own arms copied onto their own joints
   // (second-arms.js); the prop shows them. It takes no joint, offset, turn or scale.
   arms: {name: 'Second arms', limb: true},
+  // A hand with fingers on a wrist (B-26, hand-prop.js): a model, not shapes; it replaces the figure's own hand and
+  // takes its grip. It takes a wrist joint and a scale only.
+  hand: {name: 'Hand', joint: 'wristR', offset: [0, 0, 0], turn: [0, 0, 0], scale: 1, hand: true},
 };
 
 /** Whether a figure wears a second pair of arms (the arms prop) and so has their joints to pose. */
@@ -76,6 +80,16 @@ const JOINT_IDS = new Set(JOINTS.map(([id]) => id));
 const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 const triple = (value, limit) => Array.isArray(value) && value.length === 3 && value.every(n => number(n, -limit, limit));
 
+/** The fields a prop's kind refuses: arms take none, wings no joint or turn, a hand only a wrist and a scale. */
+function checkKindFields(raw, what) {
+  const own = PROPS[raw.prop];
+  if (own.limb && ['joint', 'offset', 'turn', 'scale'].some(key => raw[key] !== undefined)) throw Error(`${what}: arms take no joint, offset, turn or scale (pose the second arm joints)`);
+  if (own.pieces && (raw.joint !== undefined || raw.turn !== undefined)) throw Error(`${what}: ${raw.prop} take no joint or turn (pose the wing joints)`);
+  if (own.hand && (raw.offset !== undefined || raw.turn !== undefined || (raw.joint !== undefined && !/^wrist2?[LR]$/.test(raw.joint)))) {
+    throw Error(`${what}: a hand takes a wrist joint (wristL, wristR, wrist2L, wrist2R) and a scale only`);
+  }
+}
+
 /** Check a figure's prop list (absent stays absent) and return it with only the fields it gave. */
 export function readProps(props, who) {
   if (props === undefined) return undefined;
@@ -84,8 +98,7 @@ export function readProps(props, who) {
     const what = `${who}, prop ${i + 1}`;
     if (!raw || !Object.hasOwn(PROPS, raw.prop)) throw Error(`${what}: prop must be one of ${Object.keys(PROPS).join(', ')}`);
     const prop = {prop: raw.prop};
-    if (PROPS[raw.prop].limb && ['joint', 'offset', 'turn', 'scale'].some(key => raw[key] !== undefined)) throw Error(`${what}: arms take no joint, offset, turn or scale (pose the second arm joints)`);
-    if (PROPS[raw.prop].pieces && (raw.joint !== undefined || raw.turn !== undefined)) throw Error(`${what}: ${raw.prop} take no joint or turn (pose the wing joints)`);
+    checkKindFields(raw, what);
     if (raw.joint !== undefined) { if (!JOINT_IDS.has(raw.joint)) throw Error(`${what}: unknown joint ${raw.joint}`); prop.joint = raw.joint; }
     if (raw.offset !== undefined) { if (!triple(raw.offset, 2)) throw Error(`${what}: offset must be [x, y, z] within 2 m`); prop.offset = raw.offset.slice(); }
     if (raw.turn !== undefined) { if (!triple(raw.turn, 180)) throw Error(`${what}: turn must be [x, y, z] degrees within 180`); prop.turn = raw.turn.slice(); }
@@ -98,12 +111,14 @@ export function readProps(props, who) {
 function buildProps(rig, props) {
   const key = JSON.stringify(props);
   if (rig.propsKey === key) return;
-  for (const {node} of rig.propNodes ?? []) {
+  for (const {node, hand, joint} of rig.propNodes ?? []) {
     node.removeFromParent();
     node.traverse(child => child.geometry?.dispose());
+    if (hand) hideOwnHand(rig, joint, false);
   }
   if (rig.secondArms) rig.secondArms.visible = props.some(given => PROPS[given.prop].limb);
   rig.propNodes = props.filter(given => !PROPS[given.prop].limb).flatMap(given => {
+    if (PROPS[given.prop].hand) return handPiece(rig, given);
     const own = PROPS[given.prop], offset = new T.Vector3(...(given.offset ?? own.offset)), scale = given.scale ?? own.scale;
     const turn = new T.Quaternion().setFromEuler(new T.Euler(...(given.turn ?? own.turn).map(T.MathUtils.degToRad), 'XYZ'));
     return (own.pieces ?? [{joint: given.joint ?? own.joint}]).map(({joint, side}) => {
@@ -114,7 +129,26 @@ function buildProps(rig, props) {
       return {node, joint, side, offset: side ? offset.clone().setX(offset.x * side) : offset, turn, scale};
     });
   });
+  rig.bodyFingerHands ??= rig.fingerHands ?? [];
+  rig.fingerHands = [...new Set([...rig.bodyFingerHands, ...rig.propNodes.flatMap(piece => piece.hand?.chain ? [piece.side] : [])])];
+  rig.overlapSamples = null;   // the hands changed the surface (constraints/overlap.js)
   rig.propsKey = key;
+}
+
+let warnedHand = false;
+/** A hand prop's piece on its wrist, its own hand hidden; none, with one warning, when the model is not loaded. */
+function handPiece(rig, given) {
+  const joint = given.joint ?? PROPS.hand.joint, built = buildHand(rig, joint, handMaterial(rig, joint));
+  if (!built) {
+    if (!warnedHand) console.warn('warning: the hand prop needs models/hand.json and hand.bin (node tools/fetch-characters.mjs); it is skipped');
+    warnedHand = true;
+    return [];
+  }
+  built.node.name = PROPS.hand.name;
+  built.node.matrixAutoUpdate = false;
+  rig.actor.add(built.node);
+  hideOwnHand(rig, joint, true);
+  return [{...built, scale: given.scale ?? 1}];
 }
 
 /** Where a prop piece stands in the world: a wing on the body's back, else its joint's bone or the joint itself. */
@@ -126,13 +160,16 @@ function propAnchor(rig, joint, side) {
   return rig.keypoint('chest').add(new T.Vector3(x * side, y, z).multiplyScalar(size).applyQuaternion(chest.getWorldQuaternion(new T.Quaternion())));
 }
 
-/** Hang a figure's props where their joints are now: on the body's own bone when it has one, else on the joint. */
-export function attachProps(rig, props = []) {
+/** Hang a figure's props where their joints are now: on the body's own bone when it has one, else on the joint; a
+ * hand prop takes the figure's grip (`hands`). */
+export function attachProps(rig, props = [], hands = null) {
   buildProps(rig, props);
   if (!rig.propNodes.length) return;
   rig.actor.updateMatrixWorld(true);
   const toActor = rig.actor.matrixWorld.clone().invert();
-  for (const {node, joint, side, offset, turn, scale} of rig.propNodes) {
+  for (const piece of rig.propNodes) {
+    const {node, joint, side, offset, turn, scale} = piece;
+    if (piece.hand) { poseHand(rig, piece, hands, scale, toActor); continue; }
     const bone = rig.joints[joint], size = bone.getWorldScale(new T.Vector3()).x, facing = bone.getWorldQuaternion(new T.Quaternion());
     const frame = side ? rig.joints.chest.getWorldQuaternion(new T.Quaternion()) : facing;   // a wing's offset is in the chest's frame
     const at = propAnchor(rig, joint, side).add(offset.clone().multiplyScalar(size).applyQuaternion(frame));

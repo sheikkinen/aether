@@ -1,6 +1,6 @@
 // Fetch the released characters (B-23): Conan, Nefertiti (`human`) and Nefertiti full figure (`human-full`) from the
 // characters-cc0 release of this repository, CC0 (see its LICENSE.txt). Bodies and skins go into dist/models/, Conan's
-// references into dist/references/. They are not part of the repository. Usage: node tools/fetch-characters.mjs [--force]
+// references into dist/references/, and the hand prop's model (B-26). They are not part of the repository. Usage: node tools/fetch-characters.mjs [--force]
 import {mkdir, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -15,16 +15,19 @@ export const CHARACTER_FILES = [
     'human.json', 'human.bin', 'human-skin.png', 'human-base.png',
     'human-full.json', 'human-full.bin', 'human-full-skin.png', 'human-full-base.png', 'LICENSE.txt'].map(file => ({file, folder: 'models'})),
   ...['conan.png', ...VIEWS.map(view => `conan-${view}.png`)].map(file => ({file, folder: 'references'})),
+  // The hand prop's model (B-26), cut from human.bin: until the release holds it, `node tools/cut-hand.mjs` makes it.
+  ...['hand.json', 'hand.bin'].map(file => ({file, folder: 'models', optional: true})),
 ];
 
 const present = file => stat(file).then(found => found.size > 0, () => false);
 
 /** Download every released file not yet present (all of them with force). */
 async function fetchCharacters(force) {
-  for (const {file, folder} of CHARACTER_FILES) {
+  for (const {file, folder, optional} of CHARACTER_FILES) {
     const target = path.join(DIST, folder, file);
     if (!force && await present(target)) { console.log(`${folder}/${file}: present`); continue; }
     const answer = await fetch(RELEASE + file);
+    if (!answer.ok && optional) { console.warn(`warning: ${file}: ${answer.status} from the release; make it with node tools/cut-hand.mjs`); continue; }
     if (!answer.ok) throw Error(`${file}: ${answer.status} from the characters-cc0 release`);
     await mkdir(path.dirname(target), {recursive: true});
     const bytes = new Uint8Array(await answer.arrayBuffer());
