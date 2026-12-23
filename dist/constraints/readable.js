@@ -5,7 +5,6 @@
 import {sceneCamera} from '../build-scene.js';
 import {builtOf, figurePoint} from './points.js';
 import {QUALITIES} from './qualities.js';
-import {SHOT_SIZES} from '../camera/shots.js';
 
 export const READABLE = 0.015;   // the least visible move, as a share of the frame's height
 const LOOKS = ['face'];
@@ -32,7 +31,7 @@ export function readabilityLines(state, moves, share = READABLE) {
   return moves.flatMap(({c, before, after}) => {
     const moved = Math.max(...before.map((p, i) => Math.hypot(...pixel(p).map((v, k) => v - pixel(after[i])[k]))));
     if (moved >= least) return [];
-    const who = state.figures[c.who.index].name, size = (SHOT_SIZES[state.camera.shot.size]?.label ?? state.camera.shot.size).toLowerCase();
+    const who = state.figures[c.who.index].name, size = state.camera.shot.size.replaceAll('-', ' ');
     return [`readable: ${who} ${c.kind}: ${changeOf(c)} reads as ${Math.round(moved)} px at ${size} shot (under ${Math.round(least)} px); use a closer shot or a stronger ${changeOf(c)}`];
   });
 }
