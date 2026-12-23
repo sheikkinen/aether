@@ -221,7 +221,9 @@ constraint_report:            # written by the solve
 ```
 
 **Names.** A figure is named by its `name` (any case), by its character when only one figure has it, or as `figure1`
-to `figure4`; an animal by its model when only one has it, or as `animal1`..; a prop as `prop:<model>` or `prop1`...
+to `figure4`; an animal by its model when only one has it, or as `animal1`..; a prop as `prop:<model>` when only one
+prop has that model, else as `prop1` to `propN` in the order of the scene's `props:` (three crosses are `prop1`,
+`prop2`, `prop3`; `prop:cross` is then refused, naming the choices).
 A point is `name.point`, or a world point `[x, y, z]` in metres. A name alone means the entity's own place (a figure's
 pelvis, an animal's or prop's foot point on the floor).
 
@@ -248,6 +250,7 @@ a figure at about x -1.4, z 2.3 from the prop and give `distance: [conan, prop:t
 | `reach` | `{reach: who.leftHand, target: point, offset: [x, y, z]}` | that arm or leg (two-bone solve); an animal's foot by its leg |
 | `contact` | `{contact: [p, q], at: point, offset: [x, y, z], gap: 0.03}` | the hand(s) or foot (feet) named: they meet at `at`, else halfway |
 | `look_at` | `{look_at: who, target: point}` | the neck and head |
+| `sag`, `twist`, `arch`, `slump` | `{sag: who, strength: 0.8}`, `{twist: who, side: left, strength: 0.6}` | pose qualities (B-21, below) |
 
 `offset` is metres in the target's own frame: +X its left, +Y up, +Z its front (so `offset: [0, 0, 0.2]` on
 `kali.chest` is 20 cm in front of her chest); on a world point it is world metres. `contact` takes a pair `[p, q]`
@@ -256,15 +259,16 @@ between the two points as they stand, so for hands joined in front of the body g
 in contact are pressed palm to palm, fingers up (praying hands): the forearms twist and the wrists bend for it.
 
 **Order.** Start poses first, then placement (`on_ground`, `distance`, `left_of`, `face`), then limbs (`reach`,
-`contact`), then heads (`look_at`), then `on_ground` again. Within each step, file order; a constraint never breaks
+`contact`), then pose qualities, then heads (`look_at`), then `on_ground` again. Within each step, file order; a constraint never breaks
 one already met: the later one is undone and reported missed. Reorder or change the numbers to fix a miss; a reach
 that is out of arm's length is missed by the distance still to go (move the figures closer).
 
 **Limits.** Each joint a solve writes is held to its skeleton's range (`dist/joint-limits.js`): elbows and knees bend
 one way only, and a pose past a limit is clamped and reported as missed. Fingers are never changed, and a hand keeps
-the turn it had (its base pose's) except when two hands are pressed together. There is no collision: a hand can enter
-a body or a foot a prop, so aim at the named surface points and keep figures clear of props by `distance`. There is
-no lean of the body: a push reads by the arm alone. The `camera:` entry needs every field (`position`, `target`,
+the turn it had (its base pose's) except when two hands are pressed together. There is no collision solve: a hand can
+enter a body or a foot a prop, so aim at the named surface points and keep figures clear of props by `distance` (a
+figure attached to a prop gets a collision line in the report, B-20). The trunk bends only by a pose quality (`twist`,
+`arch`, `slump`, B-21); without one a push reads by the arm alone. The `camera:` entry needs every field (`position`, `target`,
 `fov`, `projection`, `orthoScale`), a perspective camera too, unless it names a `shot:` (Viewpoints, below).
 
 ### Contact points and attach (B-20)
@@ -317,8 +321,44 @@ tied to a post. Where the figure starts does not matter; give it a free spot nea
 attaches), then rests, then heads, then `on_ground` again (leave `on_ground` out for a hanging figure). An attach is
 met when each part is within 2 cm of its spot (a rest: within 2 cm of the surface and on it). After the constraint
 lines the report gives one **collision** line per figure and prop it is attached to: `clear`, `touches the prop near
-<joint>` (up to 2 cm) or `the body is N cm inside the prop near <joint>`, measured against the boxes of the prop's
-meshes, away from the nails (a fixed hand or foot may lie on the wood). It is reported, never solved.
+<joint>` (up to 2 cm) or `the body is N cm inside the prop near <joint>`, measured against each of the prop's meshes'
+own boxes, turned with the prop (B-21: world-axis boxes gave a turned cross a false collision), away from the nails (a
+fixed hand or foot may lie on the wood). It is reported, never solved.
+
+**Size.** A prop with contact points (pin, rest or grip; the cross) keeps `size: 1`: another size is refused when the
+scene is read, "Prop 2 (cross): size must be 1: contact points do not scale with the body", since the points would
+move with the prop and the body held on them would not (B-21). Rank between crosses comes from position, not scale.
+A prop with plain points only (the triceratops, the hill) scales.
+
+### Pose qualities (B-21)
+
+A pose quality says how a body carries itself, as a relation with a strength 0–1, not as joint numbers. They are met
+after the limbs and rests and before the heads turn, spread over the joints the figure already has within the
+joint-limit tables (no new bones; fingers untouched). Each keeps every met attach met: a held figure is settled again on
+its attaches afterwards; a quality that would break one is tried at 3/4, 1/2 and 1/4 of its strength, and the report
+says by how much it was missed. A figure takes each quality once, and not both `arch` and `slump`.
+
+| Quality | Form | What it does |
+|---|---|---|
+| `sag` | `{sag: who, strength: 1, side: left}` | gravity. A held body hangs lower on straighter arms (settle's 97 % stretch rises toward 99.5 %: the shallow U of bent elbows becomes a V), its knees yield to its pinned feet, its head drops; with `side` the knees fall to the figure's own left or right, which reads from the front where a forward knee bend does not. A free body bends its knees and hips and its head drops; `on_ground` then keeps its soles down. Met (in cm) when its straightest held arm is at the stretch asked, or (free) the knees bent by 30° × strength. |
+| `twist` | `{twist: who, side: left, strength: 0.6}` | the chest turns against the hips about the spine, up to 50° at strength 1, toward the figure's own side. |
+| `arch` | `{arch: who, strength: 0.6}` | the back bends backward, up to 36°. |
+| `slump` | `{slump: who, strength: 0.6}` | the spine folds forward, up to 44°, and the neck drops. |
+
+On a held body the arms hold the chest where it is, so `twist`, `arch` and `slump` turn the hips under it instead: a
+nailed thief's twist wrenches his hips and legs away, his arch pushes his belly out from the wood. The trunk
+qualities are met in degrees (spine plus chest against the turn asked). A `look_at` met after a quality turns the head
+again, so give the head's direction by `look_at`.
+
+### Terrain: the hill (B-21)
+
+`hill` is a terrain prop: a low mound about 8 m across and 1.2 m high at size 1 (it scales: size 1.2 is about 9.6 m by
+1.44 m), centred on its `position`, with a plain `crest` point. Where a hill lies under a figure, animal or prop,
+`on_ground` stands it on the hill's surface instead of the floor (with `feet: both`, each sole on the ground under it),
+and its measure reads that surface; beyond the hill it is the floor. A cross given `on_ground` stands on the slope, and
+the body attached to it is placed and settled on the cross where it then stands. The file (`models/props/hill.glb`) is
+built in Blender (game-engine `tools/aether/constraints/make_hill.py`) and, like the cross, is not yet in the props
+release.
 
 ### Props
 
@@ -409,6 +449,34 @@ another side). In the studio, Camera > Viewpoints (folded at first) has the same
 once and shows the line for the scene file; dragging the view, the FOV or Roll slider, or a named view drops the shot
 and keeps what is on screen; the shot is framed again when the picture size changes or Solve moves the figures. "Add
 this view" keeps a viewpoint as a close-up, roll included.
+
+**Readable at this shot (B-21).** A `look_at` or a pose quality can be met and still not show. When a scene with a
+`shot` is solved, the report adds a warning for each one whose landmarks (the face for a look; the head, chest, pelvis
+and knees for a quality) move less than 1.5 % of the frame height at the output size, as framed by the shot:
+`readable: gestas look_at: turn reads as 6 px at wide shot (under 15.4 px); use a closer shot or a stronger turn`. It
+is a warning, never a miss; `render.mjs` prints it and writes it into `constraint_report:`, and the studio's Solve
+shows it in the status line.
+
+### Composing from relations: Golgotha (B-18 to B-21)
+
+The worked example is game-engine `poses/scene-golgotha-v2.yaml` ("three men crucified, crosses positioned like on a
+hill"); it holds no joint numbers. What a composer writes, in order:
+
+1. **The set.** `props:` a `hill` and three `cross`es (`prop2`..`prop4`, as same-model props are numbered), and
+   `on_ground` for each cross: Christ's on the crest, the thieves' lower on the slope, turned in. Rank comes from
+   position (scaled crosses are refused).
+2. **The bodies.** A start pose for each figure, then `attach` each wrist to a nail, the ankles to `feetNail` and the
+   soles to `footrest`. Fit and settle hang each body below its wrists; no `on_ground` on a hanging figure.
+3. **Weight and character.** `sag` on all three (strongest on Christ, his knees to one side); on the penitent thief
+   `sag` and `slump`; on the other `sag`, `twist` and `arch`, so the three bodies contrast.
+4. **Heads.** `look_at` for each, last: Christ's falls toward the penitent thief, who looks to him; the other thief
+   throws his head back and away.
+5. **The shot.** `camera: {shot: ...}`. Render, read the report (every relation met or missed by how much; collision
+   lines; readability warnings), and frame closer or turn harder where a warning says a change does not show.
+
+The first version (`scene-golgotha.yaml`, before B-21) met all its relations and still read as stiff standing men:
+the qualities, the hill and the warning are what that picture asked for. Notes: game-engine
+`docs/research/golgotha/README.md`.
 
 ## 4. Coordinate system and FK
 
@@ -627,8 +695,9 @@ Use Aether as-is when the composition can be described by up to four figures (ea
 moment of a move), their props and wings, up to four animals (each at one moment of one of its own moves, joints turned on top) and one
 camera. Aether renders still frames: a move is a source of poses, not an animation to export.
 
-If requirements exceed the scene contract (more figures, arbitrary props, an animal's foot pinned to a spot (IK), exact facial
-rig, rigged fingers, contact constraints, cloth, a rendered sequence of frames), choose one of:
+If requirements exceed the scene contract (more figures, arbitrary props, exact facial rig, rigged fingers, cloth, a
+rendered sequence of frames), choose one of (2026-12-23: limbs pinned to points, IK and contact constraints are now in
+the contract, B-18 to B-21):
 
 - Extend the deterministic scene representation and add geometry tests.
 - Switch to a suitable existing 3D tool (e.g. Blender with an appropriate rig).

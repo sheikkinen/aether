@@ -209,6 +209,11 @@ gh release download props-cc0 -R sheikkinen/aether --dir dist/models/props
 
 Until then a prop shows in the menu as "(model missing)". Plan: [docs/props-plan.md](docs/props-plan.md).
 
+The wooden cross (contact points for `attach`, B-20) and the hill (terrain: `on_ground` stands things on its surface,
+B-21) are built in Blender; they are not yet in the release. A prop with contact points keeps size 1. Constraints,
+pose qualities (`sag`, `twist`, `arch`, `slump`) and the readability warning are described in
+[AETHER_USAGE.md](AETHER_USAGE.md) § 3.
+
 ## Workflow integration
 
 Aether is designed to be an upstream geometry stage in an image-generation pipeline, rather than a replacement for an image model.
@@ -464,8 +469,9 @@ Aether is a proof of concept, not a fully featured character rigging or 3D anima
 Current limitations:
 
 - Geometry is stylized and procedural, not a medically or anatomically precise human mesh.
-- Forward kinematics only: no inverse kinematics, anatomical joint limits, collision solver or cloth simulation.
-- Manual poses may produce intersections.
+- No collision solver or cloth simulation. (Since 2026-12, B-18 to B-21: declarative constraints with two-bone IK and
+  joint limits, contact points with a collision report, pose qualities and film shots; see AETHER_USAGE.md § 3.)
+- Manual poses may produce intersections; a constraint solve reports, but does not solve, a body inside a prop.
 - Wings are articulated attachments but are not encoded in the standard human pose map; an imported pose keeps the figure's wings as they were.
 - Pose import reads one frame of the body: fingers, face and props in the file are not read, and the figure is turned to face front unless told to keep the file's heading.
 - Depth is normalized 8-bit output, not metric depth or a floating-point depth buffer.
@@ -474,9 +480,9 @@ Current limitations:
 
 Potential directions:
 
-- Multiple actors and arbitrary props or attachments.
-- Declarative spatial constraints, such as contact, alignment, distance and containment.
-- Inverse kinematics, joint limits and collision checks.
+- Arbitrary props (four figures, four animals and eight props are in the contract today).
+- Containment constraints and a collision solve (contact, alignment, distance, IK, joint limits and a collision report
+  are in, B-18 to B-21).
 - Object segmentation, normal maps and line-art render passes.
 - Automated composition verification and model-specific conditioning adapters.
 - A stable scene contract suitable for agent-generated production pipelines.
