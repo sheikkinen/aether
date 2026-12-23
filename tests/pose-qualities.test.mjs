@@ -44,3 +44,11 @@ await test('A cross turned 22 degrees with the body clear of the wood reports cl
     assert.match(report.at(-1), /^collision: Christ and cross: (clear|touches the prop near \w+ \(\d\.\d cm\))$/, `turn ${turn}: ${report.at(-1)}`);
   }
 });
+
+await test('A prop with contact points refuses a size other than 1, naming the prop and why; a plain prop still scales', () => {
+  assert.throws(() => crossScene([], {size: 1.1}), /Prop 1 \(cross\): size must be 1: contact points do not scale with the body/);
+  assert.ok(crossScene([], {size: 1}), 'size 1 is fine');
+  const scene = newScene('standing');
+  scene.props = [{model: 'triceratops', position: [0, 0, 0], turn: 0, size: 1.5}];
+  assert.ok(readScene(scene, () => true), 'the triceratops has plain points only: it scales');
+});

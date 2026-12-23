@@ -7,7 +7,7 @@ import {CHARACTERS, characterBounds, characterFor, skinsOf} from './characters.j
 import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 import {jointIdsOfRig} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
-import {MAX_SCENE_PROPS, readPropPoints, SCENE_PROPS, scenePropBounds} from './scene-props.js';
+import {hasContactPoints, MAX_SCENE_PROPS, readPropPoints, SCENE_PROPS, scenePropBounds} from './scene-props.js';
 import {readConstraints} from './constraints/refs.js';
 import {MAX_ROLL, readCamera} from './camera/shots.js';
 
@@ -152,6 +152,7 @@ function readSceneProp(raw, index) {
   demand(number(raw.turn, -360, 360), `${who}: turn must be -360–360 degrees`);
   demand(number(raw.size, .25, 4), `${who}: size must be 0.25–4`);
   const points = readPropPoints(raw.points, who);
+  demand(raw.size === 1 || !hasContactPoints({model: raw.model, points}), `${who} (${raw.model}): size must be 1: contact points do not scale with the body`);   // B-21
   return {model: raw.model, position: position.slice(), turn: raw.turn, size: raw.size, ...(points ? {points} : {})};
 }
 

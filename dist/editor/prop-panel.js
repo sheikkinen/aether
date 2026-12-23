@@ -1,6 +1,6 @@
 // A prop in the scene list (docs/props-plan.md): its place (X, Y, Z, turn, size) in the place block a figure uses, and
 // no move block, as a prop has no moves; adding and removing one.
-import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from '../scene-props.js';
+import {hasContactPoints, MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from '../scene-props.js';
 import {newSceneProp, REACH, MAX_HEIGHT} from '../scene.js';
 import {$, editor, status} from './context.js';
 import {bounds, draw, viewPreset} from './view.js';
@@ -37,7 +37,13 @@ export function propControls(entry) {
   ['X m', 'Y m', 'Z m'].forEach((label, i) => slider(label, i === 1 ? 0 : -REACH, i === 1 ? MAX_HEIGHT : REACH, .01,
     entry.position[i], value => { entry.position[i] = value; }));
   slider('Turn °', -180, 180, 1, entry.turn, value => { entry.turn = value; });
-  slider('Size', .25, 4, .01, entry.size, value => { entry.size = value; });
+  if (!hasContactPoints(entry)) slider('Size', .25, 4, .01, entry.size, value => { entry.size = value; });
+  else {   // B-21: a held body does not scale with the prop, so its contact points would no longer fit it
+    const fixed = document.createElement('p');
+    fixed.className = 'note';
+    fixed.textContent = 'Size stays 1: contact points do not scale with the body.';
+    place.append(fixed);
+  }
 }
 
 /** A new prop of this model, standing just right of what is in the scene; gives its place in the list, or -1 when full. */

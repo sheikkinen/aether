@@ -41,6 +41,10 @@ export const contactPoint = point => Array.isArray(point) ? {at: point, kind: nu
 /** A prop entry's points: its model's, with the scene's own `points:` added or moved over them (B-20). */
 export const propPoints = entry => ({...(SCENE_PROPS[entry.model]?.points ?? {}), ...(entry.points ?? {})});
 
+/** Whether a prop entry carries contact points (pin, rest or grip): such a prop keeps size 1 (B-21), since its points
+ * would move with the size and the body held on them would not. */
+export const hasContactPoints = entry => Object.values(propPoints(entry)).some(point => contactPoint(point).kind);
+
 const isTriple = (value, limit) => Array.isArray(value) && value.length === 3 && value.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= limit);
 
 /** Check a scene prop's own `points:` (name to [x, y, z] or {at, kind, facing}); returns a copy, or null when absent. */
