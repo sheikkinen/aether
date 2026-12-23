@@ -8,6 +8,7 @@ import {animalLookError} from './animal-ik.js';
 import {leftGap} from './placement.js';
 import {attachMiss, spotsOf} from './attach.js';
 import {QUALITIES, qualityMiss} from './qualities.js';
+import {groundAt, groundUnder} from './ground.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -22,11 +23,12 @@ export function endPoint(world, ref) {
   return ref.kind === 'figure' ? figurePoint(built, ref.point) : animalJointNode(built, ref.point).getWorldPosition(new T.Vector3());
 }
 
-/** How far an entity is from standing on the floor: its lowest point off y 0, and with feet: both, a sole above it. */
+/** How far an entity is from standing on the ground (the floor, or a hill's surface under it, B-21): its lowest point
+ * off it, and with feet: both, a sole above the ground under that sole. */
 function groundMiss(world, c) {
-  const lowest = Math.abs(entityBounds(world, c.who).min.y);
+  const lowest = Math.abs(entityBounds(world, c.who).min.y - groundUnder(world, c.who));
   if (c.who.kind !== 'figure' || c.feet !== 'both') return lowest;
-  const rig = builtOf(world, c.who), soles = ['leftFoot', 'rightFoot'].map(foot => Math.max(0, figurePoint(rig, foot).y));
+  const rig = builtOf(world, c.who), soles = ['leftFoot', 'rightFoot'].map(foot => figurePoint(rig, foot)).map(sole => Math.max(0, sole.y - groundAt(world, sole, c.who)));
   return Math.max(lowest, ...soles);
 }
 
@@ -86,5 +88,5 @@ export function guideEnds(world, c) {
   if (c.kind === 'face') return [entityRoot(world, c.who), pointIn(world, c.toward, c.offset)];
   if (c.kind === 'look_at') return [pointIn(world, {...c.who, point: c.who.kind === 'figure' ? 'head' : c.who.kind === 'animal' ? 'head' : 'top'}), pointIn(world, c.target, c.offset)];
   const root = entityRoot(world, c.who), low = entityBounds(world, c.who).min.y;
-  return [root, root.clone().setY(Math.min(low, 0))];
+  return [root, root.clone().setY(Math.min(low, groundUnder(world, c.who)))];
 }

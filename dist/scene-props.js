@@ -22,8 +22,8 @@ const CROSS_POINTS = {
   top: [0, 3.0, -0.11],
 };
 
-/** Each prop: id, menu name, file beside index.html, the words a drawing prompt uses for it, and its named points for
- * constraints (B-18): metres in the prop's own frame as it stands centred on the floor at size 1, read off its mesh.
+/** Each prop: id, menu name, file beside index.html, the words a drawing prompt uses for it, its named points for
+ * constraints (B-18), and whether it is terrain (B-21: on_ground stands things on its surface where it lies under them): metres in the prop's own frame as it stands centred on the floor at size 1, read off its mesh.
  * A point is [x, y, z] (a plain place), or a contact point (B-20) {at: [x, y, z], kind: pin | rest | grip, facing:
  * [x, y, z]}: a body part nailed there, resting on its surface, or a hand closed on it, the surface facing that way. */
 export const SCENE_PROP_LIST = [
@@ -32,7 +32,8 @@ export const SCENE_PROP_LIST = [
     hornTip: [-0.19, 0.76, 2.95], lowerHornTip: [-1.23, 0.11, 2.25], frill: [-0.04, 1.66, 1.44],
     ribcage: [0.25, 1.26, 0.43], pelvis: [0.82, 1.46, -1.0], tail: [-0.2, 0.15, -2.8]}],
   ['cross', 'Wooden cross', 'a rough wooden Latin cross with a small footrest', CROSS_POINTS],
-].map(([id, name, prompt, points]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt, points: Object.freeze(points)}));
+  ['hill', 'Hill (terrain)', 'a low bare hill of dry earth', {crest: [0, 1.2, 0]}, true],   // B-21: about 8 m across, 1.2 m high
+].map(([id, name, prompt, points, terrain = false]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt, points: Object.freeze(points), terrain}));
 export const SCENE_PROPS = Object.freeze(Object.fromEntries(SCENE_PROP_LIST.map(prop => [prop.id, prop])));
 
 /** A point as a contact point: {at, kind, facing}; a plain [x, y, z] has no kind or facing (null). */

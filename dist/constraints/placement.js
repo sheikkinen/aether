@@ -5,6 +5,7 @@ import * as T from '../vendor/three.module.js';
 import {entityBounds, entityRoot, entityYaw, figurePoint, pointIn} from './points.js';
 import {reachWith} from './limbs.js';
 import {MAX_HEIGHT, REACH} from '../scene.js';
+import {groundAt, groundUnder} from './ground.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const DEG = 180 / Math.PI;
@@ -22,8 +23,9 @@ export function shiftEntity(world, ref, dx, dz) {
   world.refresh(ref);
 }
 
-/** Raise or lower an entity so its lowest point is at `floor`; a figure's height is its root's, at its own scale. */
-function settle(world, ref, floor = 0) {
+/** Raise or lower an entity so its lowest point is at `floor` (the ground under it: the floor, or a hill's surface);
+ * a figure's height is its root's, at its own scale. */
+function settle(world, ref, floor = groundUnder(world, ref)) {
   const entry = entryOf(world, ref), lowest = entityBounds(world, ref).min.y;
   const scale = ref.kind === 'figure' ? world.rigs[ref.index].actor.scale.x : 1;
   entry.position = [entry.position[0], round(clamp(entry.position[1] - (lowest - floor) / scale, 0, MAX_HEIGHT)), entry.position[2]];
@@ -37,7 +39,8 @@ export function placeOnGround(world, c) {
   const rig = world.rigs[c.who.index], figure = entryOf(world, c.who);
   for (const foot of ['leftFoot', 'rightFoot']) {
     const sole = figurePoint(rig, foot);
-    if (sole.y > 0.005) reachWith(rig, figure, foot, sole.setY(0), () => world.refresh(c.who));
+    const ground = groundAt(world, sole, c.who);
+    if (sole.y > ground + 0.005) reachWith(rig, figure, foot, sole.setY(ground), () => world.refresh(c.who));
   }
   settle(world, c.who);
 }

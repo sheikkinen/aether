@@ -155,3 +155,19 @@ await test('A solve keeps what each look and quality moved; a wide shot of a sma
   const lines = readabilityLines(scene, moves);
   assert.ok(lines.some(line => /^readable: Christ look_at: turn reads as \d+ px at extreme wide shot/.test(line)), lines.join('\n'));
 });
+
+await test('The hill is terrain: on_ground stands a figure and a cross on its surface where it lies under them, and on the floor beyond it', async () => {
+  await setScenePropFile('hill', await readGltf(boxesGltf([[-2, 2, 0, 0.6, -2, 2], [-1, 1, 0.6, 1.2, -1, 1]])));   // a stepped mound: 1.2 m in the middle, 0.6 m around it
+  const scene = crossScene([{on_ground: 'prop:cross'}, ...HUNG, {on_ground: 'figure2', feet: 'both'}, {on_ground: 'figure3'}],
+    {extra: {figures: [{...poseFigure('standing', 'angel', [0, 0]), name: 'Christ'}, {...poseFigure('standing', 'angel', [1.5, 0]), name: 'John'},
+      {...poseFigure('standing', 'angel', [3, 0]), name: 'Far'}]}});
+  scene.props = [{model: 'hill', position: [0, 0, 0], turn: 0, size: 1}, {model: 'cross', position: [0, 0, 0.2], turn: 0, size: 1, points: POINTS}];
+  scene.constraints = scene.constraints.map(c => JSON.parse(JSON.stringify(c).replaceAll('prop:cross', 'prop2')));
+  const ready = readScene(scene, () => true), {report, missed, built} = await solved(ready);
+  assert.equal(missed, 0, report.join('\n'));
+  const lowest = index => new T.Box3().setFromObject(built.props[index].actor).min.y;
+  assert.ok(Math.abs(lowest(1) - 1.2) < 0.02, `the cross stands on the crest: ${lowest(1)}`);
+  assert.ok(jointPoint(built.rigs[0], 'root').y > 2.2, 'the body on the cross is lifted with it');
+  assert.ok(Math.abs(figurePoint(built.rigs[1], 'leftFoot').y - 0.6) < 0.03, `John stands on the lower step: ${figurePoint(built.rigs[1], 'leftFoot').y}`);
+  assert.ok(Math.abs(figurePoint(built.rigs[2], 'leftFoot').y) < 0.03, 'beyond the hill the floor');
+});
