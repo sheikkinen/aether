@@ -75,3 +75,15 @@ await test('A close-up on a pointing hand frames every fingertip, the pointing i
     assert.ok(lens.position.distanceTo(hand.palm) > 2 * length, `${side}: the camera ${lens.position.distanceTo(hand.palm).toFixed(2)} m from a hand ${length.toFixed(2)} m long`);
   }
 });
+
+await test('A close-up on two pressed hands frames the hands: both whole, at least half the frame\'s height', async () => {
+  const both = [{prop: 'hand', joint: 'wristL'}, {prop: 'hand', joint: 'wristR'}];
+  for (const side of ['front', 'three-quarter-right']) {
+    const {state, rig} = await staged([{contact: ['a.leftHand', 'a.rightHand'], at: 'a.chest', offset: [0, 0, 0.18], fingers: 'up'}],
+      `close-up, ${side}, on a.leftHand and a.rightHand`, both);
+    const box = new T.Box2();
+    rig.actor.traverse(node => { if (node.name === 'Hand prop') box.union(seenBox(state, node)); });
+    assert.ok(box.min.x > -1 && box.max.x < 1 && box.min.y > -1 && box.max.y < 1, `${side}: both hands inside, ${box.min.y.toFixed(2)} to ${box.max.y.toFixed(2)}`);
+    assert.ok(box.max.y - box.min.y >= 1, `${side}: the hands fill ${((box.max.y - box.min.y) / 2).toFixed(2)} of the height`);
+  }
+});

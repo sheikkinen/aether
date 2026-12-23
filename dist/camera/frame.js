@@ -105,18 +105,21 @@ function pairYaw(world, a, b) {
 const PART_REACH = {'close-up': .11, 'extreme-close-up': .05};   // metres round a framed part (B-25): a hand fills a close-up
 const PALM_HALF = .045;    // metres from the palm's middle to its edge at the Angel's size (B-27)
 const HAND_LENGTH = .19;   // metres from wrist to fingertips at the Angel's size (B-27): a hand close-up holds them all
+const PRESSED = .06;          // metres: one figure's two hands this near are pressed together, as praying (B-27)
+const PRESSED_MARGIN = .12;   // of a close-up's reach round two pressed hands: they fill the frame, the chest a margin
 const HAND_SIDE = Object.freeze({leftHand: 'L', leftWrist: 'L', wristL: 'L', rightHand: 'R', rightWrist: 'R', wristR: 'R'});
 
-/** The balls a part close-up holds, [centre, radius]: a ball round the part; for a hand (B-27), half-size balls round
- * its wrist and its fingertips, along the hand's fingers, so the whole hand fills the frame with a margin. */
-function partBalls(world, ref, reach) {
+/** The balls a part close-up holds, [centre, radius]: a ball round the part; for a hand (B-27), smaller balls round
+ * its wrist, its fingertips and its palm's edges, so the whole hand fills the frame with a margin: `margin` of `reach`
+ * (two pressed hands want less than one hand alone, whose pointing finger needs room). */
+function partBalls(world, ref, reach, margin = .75) {
   const centre = pointIn(world, ref), side = ref.kind === 'figure' ? HAND_SIDE[ref.point] : null;
   if (!side) return [[centre, reach]];
   const rig = builtOf(world, ref), wrist = figurePoint(rig, side === 'L' ? 'leftWrist' : 'rightWrist');
   const hand = handPoints(rig, side);
   if (!hand) return [[wrist, reach / 2], [wrist.clone().addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x), reach / 2]];
   const across = hand.fingers.clone().cross(hand.normal).multiplyScalar(PALM_HALF * rig.actor.scale.x);   // measured: the palm's width too
-  return [wrist, hand.fingertips, ...hand.tips, hand.thumb, hand.palm.clone().add(across), hand.palm.clone().sub(across)].map(point => [point, reach * .75]);   // every fingertip: a pointing index too
+  return [wrist, hand.fingertips, ...hand.tips, hand.thumb, hand.palm.clone().add(across), hand.palm.clone().sub(across)].map(point => [point, reach * margin]);   // every fingertip: a pointing index too
 }
 
 /** A close-up on one or two body parts (B-25): a small ball round each part (and round a hand's fingertips, B-27),
@@ -124,8 +127,9 @@ function partBalls(world, ref, reach) {
 function partPlan(shot, world, names, list) {
   const reach = PART_REACH[shot.size], refs = list.map(name => pointOf(names, name, `camera.shot subject ${name}`));
   const centres = refs.map(ref => pointIn(world, ref)), offsets = [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)];
-  const points = refs.flatMap(ref => partBalls(world, ref, reach)).flatMap(([centre, radius]) => offsets.map(offset => centre.clone().addScaledVector(offset, radius)));
   const apart = refs.length === 2 && (refs[0].kind !== refs[1].kind || refs[0].index !== refs[1].index);   // B-27: two entities' parts, held close
+  const pressed = refs.length === 2 && !apart && refs.every(ref => ref.kind === 'figure' && HAND_SIDE[ref.point]) && centres[0].distanceTo(centres[1]) <= PRESSED;
+  const points = refs.flatMap(ref => partBalls(world, ref, reach, pressed ? PRESSED_MARGIN : undefined)).flatMap(([centre, radius]) => offsets.map(offset => centre.clone().addScaledVector(offset, radius)));
   const ends = refs.map((ref, k) => ({ref: {kind: ref.kind, index: ref.index}, box: apart ? entityBounds(world, ref) : new T.Box3().setFromPoints([centres[k]])}));
   const pair = apart || (ends.length === 2 && centres[0].distanceTo(centres[1]) > .05);   // two entities: square to the line between them
   return {fill: SHOT_SIZES[shot.size].fill, points, pair, yaw: pair ? pairYaw(world, ...ends) : entityYaw(world, ends[0].ref)};
