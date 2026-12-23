@@ -33,6 +33,11 @@ Test the terminal once: `curl -sI https://github.com/sheikkinen/aether/archive/r
 
 Read the agent instructions and use the schema from the repository. Preserve an existing scene unless changes are needed. Start characters near their intended positions; prefer declarative constraints to manual joint angles. Specify the camera shot and clearly name all figures. Use constraints such as pose, distance, face, reach, contact and look_at, as appropriate. Keep the quotes around a shot: inside `{…}` a bare comma ends the value.
 
+Wings, a halo, a sword or a second pair of arms go on a figure as its own props, so they follow its pose: an angel is
+`{name: Seraph, character: human, props: [{prop: wings}, {prop: halo}]}`, never a second figure placed behind. The
+props are `wings`, `halo`, `sword` (in the right hand; `joint: wristL` for the left) and `arms` (on Conan or Nefertiti);
+at most 8 a figure ([AGENTS.md](https://github.com/sheikkinen/aether/blob/main/AGENTS.md) section 3).
+
 ### Self-contained smoke-test scene
 
 The following uses built-in geometry, not externally downloaded character bodies:

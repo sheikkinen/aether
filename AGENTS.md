@@ -79,6 +79,29 @@ or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard)
 Yasmine 1.68 m. `height: 1.62` (1.4 to 2.1 metres) scales a figure about the floor, so "his head above hers" is
 `height: 1.95` on him and `height: 1.62` on her. Constraints, `on_ground` and `sit_on` use the scaled body.
 
+**Figure props: wings, halo, sword, second arms.** Any figure wears them under its own `props:`, and they follow its
+pose. An angel is Nefertiti or Conan with `wings` (and a `halo`), never a second figure standing behind:
+
+```yaml
+figures:
+  - name: Seraph
+    character: human
+    props: [{prop: wings}, {prop: halo}]      # wings find a rigged body's back by themselves
+  - name: Conan
+    character: conan
+    props: [{prop: sword}]                    # in the right hand, blade down; joint: wristL for the left
+```
+
+| Prop | Sits on | Notes |
+|---|---|---|
+| `wings` | the back | a pair, sized to the shoulders; spread by `joints: {wingL: [...], wingR: [...]}` |
+| `halo` | the head | a broken gold ring behind the crown |
+| `sword` | `wristR` | `joint: wristL` for the other hand; `turn: [90, 0, 0]` points it forward |
+| `arms` | below the shoulders | a second pair of arms on a rigged body (Conan, Nefertiti), joints `shoulder2L`.. |
+
+At most 8 props a figure. Props show in the colour and depth pictures, not the pose picture. Details: AETHER_USAGE.md,
+Props.
+
 ## 4. Names and points
 
 - A figure answers to its `name` (any case), to its character when only one figure has it, or to `figure1`..`figure4`.
@@ -285,5 +308,17 @@ camera: {shot: "two-shot, on salome and constantius"}
 
 **Mutual gaze:** two `look_at`s at each other's faces fight (the second moves the face the first aimed at). Aim the
 first at the other's neck: `{look_at: taramis, target: constantius.neck}`, then `{look_at: constantius, target: taramis.face}`.
+
+**An angel and a demon** (wings on a body, not a second figure):
+
+```yaml
+figures:
+  - {name: Seraph, character: human, props: [{prop: wings}, {prop: halo}]}
+  - {name: Conan, character: conan, position: [1.2, 0.99, 0], props: [{prop: sword}]}
+constraints:
+  - {on_ground: seraph}
+  - {on_ground: conan}
+camera: {shot: "full two-shot, on seraph and conan"}
+```
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).
