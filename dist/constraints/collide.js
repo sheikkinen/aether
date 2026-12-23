@@ -25,16 +25,21 @@ export function bodyVertices(rig) {
   return out;
 }
 
-/** How deep a point is inside a box, metres (0 outside). */
-function depthIn(box, p) {
+/** How deep a world point is inside a mesh's own box (oriented with the mesh), metres (0 outside). */
+function depthIn({box, toLocal, scale}, world) {
+  const p = world.clone().applyMatrix4(toLocal);
   if (!box.containsPoint(p)) return 0;
-  return Math.min(p.x - box.min.x, box.max.x - p.x, p.y - box.min.y, box.max.y - p.y, p.z - box.min.z, box.max.z - p.z);
+  return scale * Math.min(p.x - box.min.x, box.max.x - p.x, p.y - box.min.y, box.max.y - p.y, p.z - box.min.z, box.max.z - p.z);
 }
 
-/** The world boxes of a prop's meshes. */
+/** The boxes of a prop's meshes, each in its mesh's own frame, so a turned prop's boxes turn with it (B-21: world-axis
+ * boxes of a turned beam grew around the body and reported a false collision). */
 function meshBoxes(prop) {
   prop.actor.updateMatrixWorld(true);
-  return prop.meshes.map(mesh => new T.Box3().setFromObject(mesh, true));
+  return prop.meshes.map(mesh => {
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    return {box: mesh.geometry.boundingBox, toLocal: mesh.matrixWorld.clone().invert(), scale: mesh.matrixWorld.getMaxScaleOnAxis()};
+  });
 }
 
 /** The joint of a figure nearest a world point. */
