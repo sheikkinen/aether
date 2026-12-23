@@ -1,7 +1,7 @@
 // Typical film viewpoints (B-19): the shot sizes, angles, sides and lenses a scene's `camera.shot:` may name, and the
 // reading of the camera entry with them. A shot is solved into the camera's position, target, fov and roll by
 // frame.js; this file only says what may be written and checks it, so a model can write "close-up, low angle, on Kali".
-import {entityNames, entityOf} from '../constraints/refs.js';
+import {entityNames, entityOf, pointOf} from '../constraints/refs.js';
 
 /** Each shot size: menu label, the span it frames (top and bottom landmark of a figure), how much of the frame's height
  * the span fills, and how many subjects it takes. `box` frames the subject's whole box; `scene` the whole scene's. */
@@ -129,10 +129,25 @@ function pick(table, value, fallback, what) {
   return key;
 }
 
+export const PART_SIZES = Object.freeze(['close-up', 'extreme-close-up']);   // B-25: the sizes that frame a body part
+
+/** Whether a subject names a part of an entity (`seraph.leftHand`) rather than the entity itself. */
+export const isPart = (names, name) => typeof name === 'string' && name.includes('.') && !names.has(name.toLowerCase());
+
+/** Check a body-part subject (B-25): one part or two (`on a.leftHand and b.rightHand`), each a point of its entity, at a
+ * close-up or extreme close-up. */
+function readParts(list, size, names) {
+  demand(PART_SIZES.includes(size), `camera.shot: a part (${list.join(', ')}) is framed at close-up or extreme-close-up, not ${size}`);
+  demand(list.length <= 2, 'camera.shot: frame one part or two: "close-up, on seraph.leftHand and devil.rightHand"');
+  list.forEach(name => pointOf(names, name, `camera.shot subject ${name}`));
+  return list.length === 2 ? list.slice() : list[0];
+}
+
 /** Check the subject (one name, or two for a two-shot and over the shoulder) against the scene's entities. */
 function readSubject(subject, size, scene) {
   const two = SHOT_SIZES[size].subjects === 2, names = entityNames(scene);
   if (SHOT_SIZES[size].scene && subject === undefined) return undefined;   // the extreme wide frames the whole scene
+  if ([].concat(subject).some(name => isPart(names, name))) return readParts([].concat(subject), size, names);
   const list = Array.isArray(subject) ? subject : [subject];
   demand(list.length === (two ? 2 : 1) && list.every(name => typeof name === 'string' && name.length),
     two ? `camera.shot: a ${size} needs two subjects: end the words with "on <a> and <b>"` : `camera.shot: a ${size} needs one subject: end the words with "on <name>" (a figure, animal or prop name)`);

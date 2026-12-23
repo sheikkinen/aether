@@ -7,7 +7,9 @@ import {entityNames, entityOf} from '../constraints/refs.js';
 import {animalJointNode, builtOf, entityBounds, entityYaw, figurePoint, jointPoint} from '../constraints/points.js';
 import {SCENE_PROPS} from '../scene-props.js';
 import {sceneBounds} from '../scene.js';
-import {ANGLES, LENSES, SHOT_SIZES, SIDES} from './shots.js';
+import {ANGLES, LENSES, SHOT_SIZES, SIDES, isPart} from './shots.js';
+import {pointOf} from '../constraints/refs.js';
+import {pointIn} from '../constraints/points.js';
 import {rollCamera} from './roll.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -82,9 +84,23 @@ function pairYaw(world, a, b) {
   return Math.atan2(front.x, front.z);
 }
 
+const PART_REACH = {'close-up': .11, 'extreme-close-up': .05};   // metres round a framed part (B-25): a hand fills a close-up
+
+/** A close-up on one or two body parts (B-25): a small ball round each part, turned from the first part's entity's
+ * facing (two parts: square to the line between them, as a pair). */
+function partPlan(shot, world, names, list) {
+  const reach = PART_REACH[shot.size], refs = list.map(name => pointOf(names, name, `camera.shot subject ${name}`));
+  const centres = refs.map(ref => pointIn(world, ref)), offsets = [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)];
+  const points = centres.flatMap(centre => offsets.map(offset => centre.clone().addScaledVector(offset, reach)));
+  const ends = refs.map((ref, k) => ({ref: {kind: ref.kind, index: ref.index}, box: new T.Box3().setFromPoints([centres[k]])}));
+  const pair = ends.length === 2 && centres[0].distanceTo(centres[1]) > .05;
+  return {fill: SHOT_SIZES[shot.size].fill, points, pair, yaw: pair ? pairYaw(world, ...ends) : entityYaw(world, ends[0].ref)};
+}
+
 /** What a shot frames: the points to fit, how full, the facing it turns from and the eye height (eye level). */
 function framePlan(shot, world) {
   const names = entityNames(world.state), shape = SHOT_SIZES[shot.size], list = [].concat(shot.subject ?? []);
+  if (list.some(name => isPart(names, name))) return partPlan(shot, world, names, list);
   const subjects = list.map(name => marksOf(world, names, name)), [first] = subjects;
   const plan = {fill: shape.fill, box: Boolean(shape.box || shape.scene), eyes: first?.eyes.y};
   if (shape.scene) return {...plan, points: corners(sceneBounds(world.rigs, world.animals, world.props)), yaw: first ? entityYaw(world, first.ref) : 0};

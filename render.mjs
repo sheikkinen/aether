@@ -3,7 +3,8 @@
 // background picture in the scene, the colour picture over it too; with AETHER_FLAT=1, the unlit skin and the skin
 // coordinate of each pixel (texturing/patch-skin.mjs writes a repainted flat picture back into the skin); with close-ups
 // that have pictures, the close-ups laid onto the figures; with --closeup <name>, every pass from that close-up's camera;
-// with --beats, every beat of the scene into its own folder and beats.json (B-23). Errors print as one line and a hint
+// with --beats, every beat of the scene into its own folder and beats.json (B-23); with --solve-only, the solved scene,
+// keypoints and report alone, no pictures (B-25). Errors print as one line and a hint
 // (node/hints.mjs); --debug adds the stack.
 import * as T from './dist/vendor/three.module.js';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
@@ -58,7 +59,7 @@ function useCloseupCamera(state, name) {
   const closeup = (state.closeups || []).find(c => c.name === name);
   ensure(closeup, 'No close-up named ' + name);
   const {shot, roll, ...camera} = state.camera;   // the close-up's own camera, its own roll or none (B-19)
-  state.camera = {...camera, ...closeup.camera, fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};   // the scene camera's floor
+  state.camera = {...camera, ...structuredClone(closeup.camera), fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};   // a copy: no YAML anchors   // the scene camera's floor
 }
 
 /** The scene's close-ups that have pictures, laid onto shown (node/closeups.mjs): the picture and where they were used. */
@@ -111,10 +112,10 @@ async function renderBeats(state, input, out) {
 async function renderState(state, {input, preset, out, closeupName, quiet}) {
   checkStudioSize(state.resolution);
   const built = await buildScene(state, {texturesFor});
-  const {solved, bounds} = solveAndFrame(state, built, {input, preset, closeupName});
-  const files = await writePasses(state, built, bounds, {input, preset, out, closeupName});
+  const {solved, bounds, lines} = solveAndFrame(state, built, {input, preset, closeupName});
+  const files = solveOnly ? await writeSolved(state, built, lines, out) : await writePasses(state, built, bounds, {input, preset, out, closeupName});
   if (!quiet) console.log(JSON.stringify({output: path.resolve(out), resolution: state.resolution, passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu',
-    ...(solved ? {constraints: {missed: solved.missed, report: solved.report}} : {})}, null, 2));
+    ...(solved ? {constraints: {missed: solved.missed, report: solved.report}} : {}), ...(solveOnly ? {passes: [], files} : {})}, null, 2));
   return {solved, files};
 }
 
@@ -126,7 +127,17 @@ function solveAndFrame(state, built, {input, preset, closeupName}) {
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
-  return {solved, bounds};
+  return {solved, bounds, lines};
+}
+
+/** Write a solved, framed scene with no pictures (--solve-only, B-25): scene.yaml, keypoints.json and report.txt. */
+async function writeSolved(state, built, lines, out) {
+  const [w, h] = state.resolution;
+  await mkdir(out, {recursive: true});
+  await writeFile(path.join(out, 'scene.yaml'), dump(sceneForFile(state)));
+  await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(built.rigs, sceneCamera(state.camera, w, h), w, h)));
+  await writeFile(path.join(out, 'report.txt'), lines.map(line => line + '\n').join(''));
+  return ['scene.yaml', 'keypoints.json', 'report.txt'];
 }
 
 /** Draw every pass of a solved, framed scene into the output folder; returns the file names written. */
@@ -163,13 +174,14 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
   return files;
 }
 
-const OPTIONS = ['--strict', '--debug', '--beats'];
+const OPTIONS = ['--strict', '--debug', '--beats', '--solve-only'];
 let overlapFailed = null;   // B-25: --strict fails on an overlap deeper than 3 cm
+const solveOnly = process.argv.includes('--solve-only');   // B-25: the solved scene, keypoints and report, no pictures
 const strict = process.argv.includes('--strict'), debug = process.argv.includes('--debug'), beatsWanted = process.argv.includes('--beats');
 const argv = process.argv.slice(2).filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--debug: the stack with an error]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--debug: the stack with an error]');
 else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');

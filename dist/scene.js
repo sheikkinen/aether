@@ -11,7 +11,7 @@ import {hasContactPoints, MAX_SCENE_PROPS, readPropPoints, SCENE_PROP_LIST, SCEN
 import {isLocalName} from './import/local-names.js';
 import {expectLocalProp} from './local-props.js';
 import {readConstraints} from './constraints/refs.js';
-import {MAX_ROLL, readCamera} from './camera/shots.js';
+import {LENSES, MAX_ROLL, readCamera, readShot} from './camera/shots.js';
 import {withDefaults} from './scene-defaults.js';
 import {readBeats} from './beats.js';
 import {readHands} from './grips.js';
@@ -211,7 +211,7 @@ function readOptional(raw, scene, resolutionOk) {
     scene.overlay = {file: overlay.file.slice(0, 200), opacity: overlay.opacity, shown: overlay.shown};
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
-  if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups);
+  if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups, scene);
   if (raw.constraints !== undefined) scene.constraints = readConstraints(raw.constraints, scene, Object.keys(PRESETS));   // B-18
   if (raw.beats !== undefined) scene.beats = readBeats(raw.beats, scene, shown => readScene(shown, resolutionOk));   // B-23: each beat's scene is read as a scene
   if (raw.constraint_report !== undefined) {
@@ -222,21 +222,24 @@ function readOptional(raw, scene, resolutionOk) {
 
 export const MAX_CLOSEUPS = 8;
 
-/** Check a scene's close-ups: each the perspective camera it was seen from and its picture file (none until drawn), names unique. */
-export function readCloseups(list) {
+/** Check a scene's close-ups: each the perspective camera it was seen from and its picture file (none until drawn), names unique.
+ * A close-up may give a shot instead of a camera (B-25: "close-up, on seraph.leftHand"), solved when the scene is staged. */
+export function readCloseups(list, scene = null) {
   demand(Array.isArray(list) && list.length <= MAX_CLOSEUPS, `closeups holds at most ${MAX_CLOSEUPS}`);
   const names = new Set();
   return list.map(raw => {
     demand(raw && typeof raw.name === 'string' && /^.{1,40}$/.test(raw.name) && !names.has(raw.name), 'a close-up needs a unique name of 1-40 characters');
     names.add(raw.name);
     demand(raw.file === undefined || (typeof raw.file === 'string' && raw.file.length > 0), `close-up ${raw.name}: file must be a path`);   // none yet: a place saved before its picture is drawn
-    const camera = raw.camera;
-    demand(camera && number(camera.fov, 5, 95), `close-up ${raw.name} needs a camera with fov 5-95`);
+    const shot = raw.shot === undefined || !scene ? null : readShot(raw.shot, scene);
+    const camera = raw.camera ?? (shot ? {position: [0, 1.5, 1], target: [0, 1, 0], fov: LENSES[shot.lens].fov} : null);   // placed when staged
+    demand(camera && number(camera.fov, 5, 95), `close-up ${raw.name} needs a camera with fov 5-95, or a shot`);
     for (const key of ['position', 'target']) demand(Array.isArray(camera[key]) && camera[key].length === 3 && camera[key].every(value => number(value, -30, 30)), `close-up ${raw.name}: invalid camera ${key}`);
     demand(new T.Vector3(...camera.position).distanceTo(new T.Vector3(...camera.target)) >= .05, `close-up ${raw.name}: camera and target overlap`);
     demand(camera.roll === undefined || number(camera.roll, -MAX_ROLL, MAX_ROLL), `close-up ${raw.name}: roll must be -${MAX_ROLL} to ${MAX_ROLL} degrees`);
     const closeup = {name: raw.name, camera: {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov, ...(camera.roll ? {roll: camera.roll} : {})}};
-    return raw.file === undefined ? closeup : {name: closeup.name, file: raw.file.slice(0, 200), camera: closeup.camera};
+    if (shot) closeup.shot = shot;
+    return raw.file === undefined ? closeup : {...closeup, file: raw.file.slice(0, 200)};
   });
 }
 
