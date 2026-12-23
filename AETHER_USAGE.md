@@ -283,7 +283,7 @@ there), and a model point whose kind is changed is copied into the scene's `poin
 **The cross** (`prop:cross`, size 1, turn 0): a rough wooden Latin cross 3.0 m high, facing +Z, its upright 0.22 m
 wide, the crossbeam 1.7 m long at 2.02-2.24 m, a footrest (suppedaneum) with its top at 0.58 m and a title board
 above. Its points: `leftNail` [0.66, 2.13, 0.02] and `rightNail` [-0.66, 2.13, 0.02] (pins facing +Z; a figure hung on
-it faces +Z, so its own left wrist goes to `leftNail` at +X), `feetNail` [0, 0.68, 0.07] (a pin before the upright,
+it faces +Z, so its own left wrist goes to `leftNail` at +X), `feetNail` [0, 0.7, 0.07] (a pin before the upright,
 over the footrest), `footrest` [0, 0.58, 0.18] (a rest facing up) and `top`. The points suit Conan's body at size 1.
 
 **New figure points**: `leftWrist`, `rightWrist`, `leftAnkle`, `rightAnkle` (the joints, where a nail goes) and

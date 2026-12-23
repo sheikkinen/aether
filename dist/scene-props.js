@@ -17,7 +17,7 @@ export const CONTACT_KINDS = Object.freeze(['pin', 'rest', 'grip']);
 const CROSS_POINTS = {
   leftNail: {at: [0.66, 2.13, 0.02], kind: 'pin', facing: [0, 0, 1]},     // the crossbeam's front is at z -0.02; a wrist's middle 4 cm before it
   rightNail: {at: [-0.66, 2.13, 0.02], kind: 'pin', facing: [0, 0, 1]},
-  feetNail: {at: [0, 0.68, 0.07], kind: 'pin', facing: [0, 0, 1]},       // the ankles, heels against the upright, over the footrest
+  feetNail: {at: [0, 0.7, 0.07], kind: 'pin', facing: [0, 0, 1]},       // the ankles, heels against the upright, over the footrest
   footrest: {at: [0, 0.58, 0.18], kind: 'rest', facing: [0, 1, 0]},       // the footrest's top, 0.34 wide, from the upright to z 0.2
   top: [0, 3.0, -0.11],
 };
