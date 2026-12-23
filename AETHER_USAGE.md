@@ -352,6 +352,40 @@ At most 8 per figure. A prop grows with its character's scale. On a skinned body
 the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour
 and depth passes, not in the pose pass. The scene-wide `halo` switch is still the Angel's own halo.
 
+### Props and characters from files (B-22)
+
+Two buttons under *In the scene* open files from disk; nothing is uploaded, and the files stay in the tab.
+- **Prop file…** takes a `.glb` or `.gltf`. It becomes a scene prop named `local:<file name>`, placed, turned and sized
+  like the built-in ones, shown in the RGB and depth passes and left out of the pose pass. It has no points of its own:
+  *Add point* (Contact points, under Move) gives it some, and they are written to the entry's `points:`.
+- **New character…** takes a rigged, skinned `.glb` or `.gltf` with a MakeHuman/MPFB `game_engine`, Mixamo, Daz Genesis,
+  SMPL, Unreal or Rigify skeleton. The bone maps (`dist/import/bone-maps.js`) find its pelvis, spine, chest, neck, head
+  and limbs; those bones are posed by Aether's joints and the rest (fingers, toes, extra spine bones) follow. It joins
+  the Character and Add menus under its file's name as `local:<file name>`, poses, solves and settles like the built-in
+  figures, and its base-colour picture is its textured look. Its size against the Angel comes from its leg length (a
+  file in centimetres is read as such). A skeleton that matches no map is refused with the missing points and the bone
+  names each map wanted; points held by no bone of the body (Blender's `neutral_bone`) are counted in its description
+  and ride the pelvis.
+
+```yaml
+figures:
+  - {character: local:dismas.glb, name: dismas, look: textured, position: [-2.3, 1, -0.8], joints: {}}
+props:
+  - model: local:golgotha-hill.glb
+    position: [0, 0, 0.4]
+    turn: 0
+    size: 1                     # a prop with points keeps size 1
+    points:
+      slope: {at: [-1.0, 0.421, 2.2], kind: rest, facing: [-0.15, 0.92, 0.35]}
+```
+
+A scene naming a `local:` file that is not open still opens. The prop is built empty and listed as
+"golgotha-hill.glb (file missing)"; the figure stands as the Angel's mannequin, listed the same way and not choosable.
+**Find file…** shows while anything is missing (its tooltip names the files) and takes them, several at once.
+`node render.mjs` finds `local:` files beside the scene file first, then in `dist/models/`, and stops with the places it
+looked when one is missing. A body to open is made with `tools/aether/make_body.py` in game-engine
+(`docs/cookbook-aether-custom-figures.md`).
+
 ### Close-ups
 
 A scene may keep close-ups: detail pictures, each with the camera it was seen from, so a full picture can be built up

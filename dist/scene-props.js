@@ -33,7 +33,12 @@ export const SCENE_PROP_LIST = [
     ribcage: [0.25, 1.26, 0.43], pelvis: [0.82, 1.46, -1.0], tail: [-0.2, 0.15, -2.8]}],
   ['cross', 'Wooden cross', 'a rough wooden Latin cross with a small footrest', CROSS_POINTS],
 ].map(([id, name, prompt, points]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt, points: Object.freeze(points)}));
-export const SCENE_PROPS = Object.freeze(Object.fromEntries(SCENE_PROP_LIST.map(prop => [prop.id, prop])));
+export const SCENE_PROPS = Object.fromEntries(SCENE_PROP_LIST.map(prop => [prop.id, prop]));   // and props from files (local-props.js)
+
+/** Add or replace a prop opened from a file (B-22, local-props.js): {id, name, prompt, points, local, missing}. */
+export function registerSceneProp(prop) {
+  SCENE_PROPS[prop.id] = Object.freeze({file: null, ...prop, points: Object.freeze(prop.points ?? {})});
+}
 
 /** A point as a contact point: {at, kind, facing}; a plain [x, y, z] has no kind or facing (null). */
 export const contactPoint = point => Array.isArray(point) ? {at: point, kind: null, facing: null} : point;
@@ -117,6 +122,7 @@ function propMaterial(gltfMaterial, texture) {
 /** A prop built from its loaded file, standing centred on the floor at the origin at its own size. */
 export function createSceneProp(id) {
   const loaded = LOADED[id];
+  if (!loaded && SCENE_PROPS[id]?.missing) return {id, actor: new T.Group(), meshes: [], missing: true};   // a file not found yet: nothing to show
   if (!loaded) throw Error(`${SCENE_PROPS[id]?.name ?? id}'s model ${SCENE_PROPS[id]?.file ?? ''} is missing`);
   const {file, texture} = loaded, actor = new T.Group(), body = new T.Group(), nodes = buildNodes(file.json);
   actor.add(body);
@@ -138,6 +144,7 @@ export function placeSceneProp(prop, entry) {
 
 /** The box around a placed prop, in the world (its meshes' own boxes carried along: a little loose when turned). */
 export function scenePropBounds(prop) {
+  if (prop.missing) return new T.Box3().setFromCenterAndSize(prop.actor.position, new T.Vector3());   // its place alone
   prop.actor.updateMatrixWorld(true);
   return new T.Box3().setFromObject(prop.actor);
 }
@@ -145,6 +152,7 @@ export function scenePropBounds(prop) {
 /** Throw a plain message when a scene's prop cannot be built: its file is missing. */
 export function checkSceneProp(entry) {
   const prop = SCENE_PROPS[entry.model];
+  if (prop.missing) return;   // a file to find again: the scene opens without it (B-22)
   if (!scenePropReady(entry.model)) throw Error(`${prop.name}'s model ${prop.file} is missing`);
 }
 

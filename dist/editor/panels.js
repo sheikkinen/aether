@@ -12,7 +12,8 @@ import {motionPanel} from './motion-panel.js';
 import {addAnimal, animalControls, animalLabel, removeAnimal, sceneAnimals} from './animal-panel.js';
 import {animalJointPanel} from './animal-joints.js';
 import {addSceneProp, propControls, propLabel, removeSceneProp, sceneProps} from './prop-panel.js';
-import {MAX_SCENE_PROPS, SCENE_PROP_LIST, scenePropReady} from '../scene-props.js';
+import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropReady} from '../scene-props.js';
+import {showMissingFiles} from './import-files.js';
 import {moveLabel} from '../motion-library.js';
 import {fillSkinMenu, skinNote} from './skin-menu.js';
 
@@ -55,6 +56,7 @@ function lookNote() {
 export function refresh() {
   const state = editor.state;
   applyAll();
+  showMissingFiles();
   $('character').value = F().character;
   angelControls();
   $('floor').checked = state.floor;
@@ -210,7 +212,7 @@ function figureControls() {
 /** Fill the add menu: people (each character), animals and props, a missing model shown and not choosable. */
 export function fillAddMenu() {
   const menu = $('addWhat');
-  menu.append(new Option('Add…', ''));
+  menu.replaceChildren(new Option('Add…', ''));   // filled again when a file adds a character or prop (B-22)
   const group = (label, entries, kind, ready) => {
     const options = document.createElement('optgroup');
     options.label = label;
@@ -223,7 +225,7 @@ export function fillAddMenu() {
   };
   group('People', Object.entries(CHARACTERS).map(([id, entry]) => [id, entry.name]), 'figure', characterReady);
   group('Animals', ANIMAL_LIST.map(({id, name}) => [id, name]), 'animal', animalReady);
-  group('Props', SCENE_PROP_LIST.map(({id, name}) => [id, name]), 'prop', scenePropReady);
+  group('Props', Object.values(SCENE_PROPS).filter(prop => !prop.missing).map(({id, name}) => [id, name]), 'prop', scenePropReady);
   menu.value = '';
   menu.onchange = addButtons;
 }

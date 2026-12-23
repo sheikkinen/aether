@@ -2,9 +2,10 @@ import * as T from './vendor/three.module.js';
 import {createRig} from './rig.js';
 import {CHARACTER_LIST} from './characters/index.js';
 import {readModel} from './skinned.js';
+import {isLocalName, localFile} from './import/local-names.js';
 
-/** Every character by id, from its own file in characters/. */
-export const CHARACTERS = Object.freeze(Object.fromEntries(CHARACTER_LIST.map(character => [character.id, Object.freeze(character)])));
+/** Every character by id, from its own file in characters/, and those opened from files (`local:<file name>`, B-22). */
+export const CHARACTERS = Object.fromEntries(CHARACTER_LIST.map(character => [character.id, Object.freeze(character)]));
 
 const MODELS = {};   // loaded skinned-body models by character id; each keeps its loaded skins by skin id (`skins`)
 
@@ -39,6 +40,21 @@ export async function loadModels(read) {
   }
 }
 
+/** Add or replace a character opened from a file (B-22): its definition, and its loaded model with its skins by id. */
+export function registerCharacter(character, model = null) {
+  CHARACTERS[character.id] = Object.freeze(character);
+  if (model) MODELS[character.id] = {...model, skins: model.skins ?? {}};
+  else delete MODELS[character.id];
+}
+
+/** A scene's `local:` character whose file is not open yet: shown as the Angel's mannequin, named "(file missing)". */
+function expectLocalCharacter(id) {
+  if (CHARACTERS[id]) return;
+  const file = localFile(id);
+  registerCharacter({id, name: `${file} (file missing)`, description: `Opened from ${file}: find the file to see its body`, scale: 1,
+    reference: null, prompt: '', model: id, local: true, missing: true});
+}
+
 /** Whether a character's body model has been loaded. */
 export const hasModel = id => Boolean(MODELS[id]);
 
@@ -51,6 +67,7 @@ export const characterReady = id => !CHARACTERS[id].model || CHARACTERS[id].mode
 export function characterFor(scene) {
   if (!Object.hasOwn(scene, 'character')) return 'angel';
   const {character} = scene;
+  if (isLocalName(character)) expectLocalCharacter(character);
   if (typeof character !== 'string' || !Object.hasOwn(CHARACTERS, character)) {
     const names = Object.keys(CHARACTERS);
     throw new Error(`Unknown character. Choose ${names.slice(0, -1).join(', ')}, or ${names.at(-1)}.`);

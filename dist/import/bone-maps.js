@@ -31,6 +31,13 @@ export const BONE_MAPS = {
     headEnd: ['head_end'], hip: ['thigh_{s}'], knee: ['calf_{s}'], ankle: ['foot_{s}'], toe: ['ball_{s}'],
     shoulder: ['upperarm_{s}'], elbow: ['lowerarm_{s}'], wrist: ['hand_{s}'], handEnd: ['middle_01_{s}'], eye: ['eye_{s}'],
   },
+  // MakeHuman's MPFB 2 "game_engine" rig (B-22; tools/aether/make_body.py in game-engine): Unreal-like names with three
+  // spine bones, a Root under the pelvis's parent and no eye or head-end bones
+  'mpfb-game-engine': {
+    pelvis: ['pelvis'], spine: ['spine_01'], chest: ['spine_03'], neck: ['neck_01'], head: ['head'], hip: ['thigh_{s}'],
+    knee: ['calf_{s}'], ankle: ['foot_{s}'], toe: ['ball_{s}'], shoulder: ['upperarm_{s}'], elbow: ['lowerarm_{s}'],
+    wrist: ['hand_{s}'], handEnd: ['middle_01_{s}'],
+  },
   rigify: {
     // full Rigify names first, then the lighter rig of Quaternius's Universal Animation Library (hips, neck, head)
     pelvis: ['spine', 'hips'], spine: ['spine.001'], chest: ['spine.003'], neck: ['spine.004', 'neck'], head: ['spine.006', 'head'],
@@ -68,11 +75,16 @@ export function resolvePoints(boneNames, chosen = null) {
     return {candidates, points: Object.fromEntries(Object.entries(candidates).map(([point, bones]) => [point, bones[0]]))};
   };
   if (chosen && typeof chosen === 'object') return {profile: 'custom', ...resolveWith(chosen)};
-  let best = null;
+  // the map naming the most points wins; between equals, the one whose first choices the file has most often, then
+  // the earlier map (an Unreal file stays Unreal, an MPFB file, whose chest is Unreal's second choice, is MPFB's)
+  const score = ({points}, map) => [Object.keys(points).length,
+    Object.entries(points).filter(([point, bone]) => boneKey(expandMap(map)[point][0]) === boneKey(bone)).length];
+  const better = (a, b) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+  let best = null, bestScore = null;
   for (const [profile, map] of Object.entries(BONE_MAPS)) {
     if (chosen && chosen !== profile) continue;
-    const resolved = resolveWith(map);
-    if (!best || Object.keys(resolved.points).length > Object.keys(best.points).length) best = {profile, ...resolved};
+    const resolved = resolveWith(map), own = score(resolved, map);
+    if (!best || better(own, bestScore)) { best = {profile, ...resolved}; bestScore = own; }
   }
   if (!best) throw Error(`Unknown skeleton map ${chosen}; known: ${Object.keys(BONE_MAPS).join(', ')}`);
   return best;

@@ -26,7 +26,12 @@ function unfilter(raw, width, height, channels) {
 
 /** The picture in a PNG file. */
 export async function readPng(file) {
-  const bytes = await readFile(file);
+  return decodePng(await readFile(file), file);
+}
+
+/** The picture in PNG bytes (a Buffer or Uint8Array); `file` names it in an error. */
+export function decodePng(given, file = 'PNG') {
+  const bytes = Buffer.from(given.buffer, given.byteOffset, given.byteLength);
   let at = 8, width, height, depth, kind, interlace;
   const parts = [];
   while (at < bytes.length) {

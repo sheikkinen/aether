@@ -22,6 +22,7 @@ import {resetAnimalJoint} from './editor/animal-joints.js';
 import {setupConstraints} from './editor/constraints-panel.js';
 import {setupViewpoints, solveViewpoint} from './editor/viewpoints-panel.js';
 import {setupContactPoints} from './editor/contact-points.js';
+import {setupImportFiles} from './editor/import-files.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
   sceneText, setPicture} from './editor/files.js';
 
@@ -88,6 +89,7 @@ $('characterFiles').onclick = () => openCharacterFiles(false);
 $('characterFolder').onclick = () => openCharacterFiles(true);
 
 fillAddMenu();
+setupImportFiles({changed: () => { fillCharacterMenu(); fillAddMenu(); refresh(); inspector(); }, addProp: id => { $('addWhat').value = 'prop:' + id; addToScene(); }});   // B-22
 
 // figure and pose
 $('preset').onchange = event => setPreset(event.target.value);

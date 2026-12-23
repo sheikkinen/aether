@@ -7,7 +7,9 @@ import {CHARACTERS, characterBounds, characterFor, skinsOf} from './characters.j
 import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 import {jointIdsOfRig} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
-import {MAX_SCENE_PROPS, readPropPoints, SCENE_PROPS, scenePropBounds} from './scene-props.js';
+import {MAX_SCENE_PROPS, readPropPoints, SCENE_PROP_LIST, SCENE_PROPS, scenePropBounds} from './scene-props.js';
+import {isLocalName} from './import/local-names.js';
+import {expectLocalProp} from './local-props.js';
 import {readConstraints} from './constraints/refs.js';
 import {MAX_ROLL, readCamera} from './camera/shots.js';
 
@@ -79,6 +81,7 @@ function readLook(look, who) {
 /** A figure's skin: one of its character's skin ids; absent means the default, and is kept absent. */
 function readSkin(skin, character, who) {
   if (skin === undefined) return {};
+  if (CHARACTERS[character].missing) return typeof skin === 'string' ? {skin: skin.slice(0, 40)} : {};   // checked once its file is open
   const ids = skinsOf(CHARACTERS[character]).map(entry => entry.id);
   demand(ids.includes(skin), ids.length ? `${who}: skin must be one of ${ids.join(', ')}` : `${who}: ${CHARACTERS[character].name} has no skins to choose`);
   return {skin};
@@ -145,7 +148,8 @@ function readAnimalJoints(joints, who, known) {
 function readSceneProp(raw, index) {
   const who = `Prop ${index + 1}`;
   demand(raw && typeof raw === 'object', `${who}: not a prop`);
-  demand(typeof raw.model === 'string' && Object.hasOwn(SCENE_PROPS, raw.model), `${who}: model must be one of ${Object.keys(SCENE_PROPS).join(', ')}`);
+  if (isLocalName(raw.model)) expectLocalProp(raw.model);   // B-22: a prop from a file, asked for again when missing
+  demand(typeof raw.model === 'string' && Object.hasOwn(SCENE_PROPS, raw.model), `${who}: model must be one of ${SCENE_PROP_LIST.map(prop => prop.id).join(', ')}, or local:<file name>`);
   const position = raw.position;
   demand(Array.isArray(position) && position.length === 3 && number(position[0], -REACH, REACH) && number(position[1], 0, MAX_HEIGHT)
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] like a figure's`);

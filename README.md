@@ -209,6 +209,15 @@ gh release download props-cc0 -R sheikkinen/aether --dir dist/models/props
 
 Until then a prop shows in the menu as "(model missing)". Plan: [docs/props-plan.md](docs/props-plan.md).
 
+## Props and characters from files
+
+**Prop file…** and **New character…** (under *In the scene*) open a `.glb` or `.gltf` from your disk, with no code
+and no upload. A prop file becomes a prop like the built-in ones, and *Add point* gives it contact points. A rigged,
+skinned body (a MakeHuman/MPFB `game_engine`, Mixamo, Daz Genesis, SMPL, Unreal or Rigify skeleton, found by the bone
+maps) becomes a character that poses, solves and settles like the others and wears its own picture. The scene names
+them `local:<file name>`; a scene opened without the files still opens, and **Find file…** asks for them. Details:
+[AETHER_USAGE.md](AETHER_USAGE.md), "Props and characters from files".
+
 ## Workflow integration
 
 Aether is designed to be an upstream geometry stage in an image-generation pipeline, rather than a replacement for an image model.
