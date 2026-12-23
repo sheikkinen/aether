@@ -8,7 +8,7 @@
 import * as T from './dist/vendor/three.module.js';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
 import {PRESETS} from './dist/rig.js';
-import {newScene, readScene, sceneBounds} from './dist/scene.js';
+import {newScene, readScene} from './dist/scene.js';
 import {sceneForFile} from './dist/scene-defaults.js';
 import {renderSize, studioSize, studioSizesText} from './dist/resolutions.js';
 import {buildScene, sceneCamera} from './dist/build-scene.js';
@@ -18,13 +18,11 @@ import {loadModelsFromDisk} from './node/models-node.mjs';
 import {loadLocalFiles} from './node/local-node.mjs';
 import {readPng} from './node/png-read.mjs';
 import {pngBytes} from './node/png-write.mjs';
-import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
+import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './dist/passes.js';
 import {closeupViews, layCloseups} from './node/closeups.mjs';
 import {reportError} from './node/hints.mjs';
 import {beatScene} from './dist/beats.js';
-import {solveScene} from './dist/constraints/solve.js';
-import {readabilityLines} from './dist/constraints/readable.js';
-import {applyShot} from './dist/camera/frame.js';
+import {stageScene} from './dist/stage.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -119,15 +117,8 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
 
 /** Solve a built scene's constraints and set its camera: the shot, a preset's framing or a close-up's; prints the report. */
 function solveAndFrame(state, built, {input, preset, closeupName}) {
-  const {rigs} = built;
-  const solved = state.constraints?.length ? solveScene(state, built) : null;   // B-18: constraints posed into joints
-  if (solved) for (const line of solved.report) console.error(line);
-  const bounds = solved ? sceneBounds(rigs, built.animals, built.props) : built.bounds;
-  if (state.camera.shot) applyShot(state, built);   // B-19: the named shot, framed on the figures as solved
-  if (solved) for (const line of readabilityLines(state, solved.moves)) {   // B-21: a look or quality too small to see at this shot
-    console.error(line);
-    state.constraint_report.push(line);   // solved.report is the same list
-  }
+  const {solved, bounds, lines} = stageScene(state, built);
+  for (const line of lines) console.error(line);
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);

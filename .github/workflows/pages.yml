@@ -28,6 +28,8 @@ jobs:
           node-version: 22
       - name: Tests
         run: npm test
+      - name: Version line for the render page (B-24)
+        run: echo "commit ${GITHUB_SHA::7}, built $(date -u +%F)" > dist/version.txt
       - name: Animals (CC0, Quaternius and the Smithsonian Triceratops; from the animals-cc0 release, as Poly Pizza refuses GitHub's runners)
         env:
           GH_TOKEN: ${{ github.token }}

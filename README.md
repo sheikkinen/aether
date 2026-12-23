@@ -4,11 +4,37 @@
 
 Aether lets artists and automated workflows specify *where things are* before asking an image model to decide *what they look like*. A scene is a short YAML file: figures, animals and props, the relations between them, and a film shot. Aether solves it and renders camera-aligned colour, depth, ink, mask and pose pictures for image models.
 
-It runs locally, entirely in JavaScript: no image-generation API, account, CDN or build step. **Agents: read [AGENTS.md](AGENTS.md).** It is the whole path on one page.
+It runs locally, entirely in JavaScript: no image-generation API, account, CDN or build step. **AI agents: start at [For AI agents](#for-ai-agents)**, then [AGENTS.md](AGENTS.md), the whole path on one page.
 
 > Geometry is deterministic. Artistic rendering is generative.
 
 **Try it online:** [sheikkinen.github.io/aether](https://sheikkinen.github.io/aether/) (the studio with every CC0 character, animal, prop and move).
+
+## For AI agents
+
+Three routes, by what the agent has. The scene file is the same on every route: [AGENTS.md](AGENTS.md) § 2–8 (start with the 12-line minimal scene).
+
+**(a) A browser, no shell** (ChatGPT agent, Claude in a browser): put the scene YAML, URL-encoded, after `render.html#yaml=` and open the link. The page renders on the CPU (no WebGL needed) and shows the colour, depth and pose pictures side by side, then as plain text the constraint report (`met` or `missed` by how much), any `readable:` warning, and any error with a `Hint:` line. The line `Status: done, nothing missed` (or `Status: error`) tells when it is finished; each picture has a Download PNG link. `render.html#beats&yaml=…` renders every beat of a shot list in a row. The scene never leaves the browser: everything after `#` stays on the page. A worked link, Conan and Nefertiti in a medium two-shot:
+
+[sheikkinen.github.io/aether/render.html#yaml=figures…](https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A)
+
+```
+https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A
+```
+
+Change the YAML, open the new link, read the report, fix what it says, open again. A scene too long for a link (about 2,000 characters) goes compressed as `#z=` ([AGENTS.md](AGENTS.md) § 1 has the one-line Python that writes it); plain `#yaml=` is the first choice.
+
+**(b) A shell and the network** (Claude Code, Codex): clone, fetch the CC0 bodies, render, look at the pictures:
+
+```
+git clone https://github.com/sheikkinen/aether && cd aether
+node tools/fetch-characters.mjs && node tools/fetch-animals.mjs
+node render.mjs scene.yaml out --strict
+```
+
+The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
+
+**(c) No network and no browser:** not supported. Aether needs its body and animal files from the releases (an attached zip of the repository and the release files works as route (b); see AGENTS.md "No network?").
 
 ## What Aether can do
 
@@ -18,10 +44,11 @@ It runs locally, entirely in JavaScript: no image-generation API, account, CDN o
 - A scene is one YAML file: 1–4 figures, up to 4 animals, 8 props, 8 close-ups, 32 constraints and 8 beats. Every bookkeeping key has a default, so a working scene is about 12 lines.
 - Passes from one camera: RGB, depth (near = white), ink outlines, mask, an OpenPose-style pose pass (18 points) and `keypoints.json`; a background composite and close-up passes when the scene has them.
 - Five studio picture sizes (1280×720, 1024×1024, 1536×1024 (the default), 1024×1536, 1920×1080), shared with the headless render.
+- A render page for browser agents: `render.html#yaml=<scene>` draws the scene on the CPU and prints its report as text ([For AI agents](#for-ai-agents)).
 
 **Figures and characters**
 - A figure with no character is a plain, wingless mannequin. Characters: Mannequin, Angel (wings and halo), Conan, Yasmine, Nefertiti (`human`) and Nefertiti full figure (`human-full`). Conan and the Nefertitis are rigged MakeHuman bodies released as CC0 (`node tools/fetch-characters.mjs`). A character whose file is missing stands in as the mannequin, with a one-line warning.
-- 25 joints, eight pose presets, the Quaternius move library or any BVH/glTF/GLB move, looks (mannequin, bare, textured) and skins.
+- 25 joints, eight pose presets, the Quaternius move library or any BVH/glTF/GLB move, looks (mannequin, bare, textured) and skins. `height:` 1.4–2.1 m scales a figure about the floor, so he can stand a head taller than she.
 
 **Animals and props**
 - Thirteen CC0 animals with their clips and posable joints; props (a fallen Triceratops, a wooden cross, a hill) with contact points (`pin`, `rest`, `grip`).
@@ -30,12 +57,12 @@ It runs locally, entirely in JavaScript: no image-generation API, account, CDN o
 - `constraints:` instead of angles: `pose`, `on_ground`, `distance`, `left_of`, `face`, `look_at`, `reach`, `contact`, `attach`, `sit_on` (astride a horse or on a seat), and the qualities `sag`, `twist`, `arch`, `slump`. The report says each one is met or missed by how much.
 
 **Camera and shot lists**
-- Film shots in words (`camera: {shot: "medium two-shot, low angle, on conan and nefertiti"}`): extreme close-up to extreme wide, two-shots (medium, close or full), over the shoulder; angles, sides and lenses. A two-shot's sides are measured from the pair's own line, so both faces show.
+- Film shots in words (`camera: {shot: "medium two-shot, low angle, on conan and nefertiti"}`): extreme close-up to extreme wide, two-shots (medium, close, cowboy (knees up) or full), over the shoulder; angles, sides and lenses. A two-shot's sides are measured from the pair's own line, so both faces show. A low or worm's-eye angle that the floor would flatten moves in with the wide lens, so it still looks up.
 - `beats:` is a shot list of up to 8 pictures of one set and cast, each with its shot, narration flag and own constraints, and `node render.mjs scene.yaml out/ --beats` renders them all. It follows a cut-scene plan's frames ([docs/cutscene-to-aether.md](docs/cutscene-to-aether.md)).
 
 **Studio and tools**
 - The studio edits all of it, including the Constraints, Viewpoints and Beats cards. It can draw through a running ComfyUI and open your own props and rigged characters from disk ([docs/studio.md](docs/studio.md)).
-- Errors print as one line and a hint (`--debug` for the stack). 28 fast test files (`npm test`); no downloads or GPU needed.
+- Errors print as one line and a hint (`--debug` for the stack). 30 fast test files (`npm test`); no downloads or GPU needed.
 
 ## Minimal scene
 

@@ -1,9 +1,9 @@
 // The pictures render.mjs writes, one function each (brief 948, addendum 12): colour, flat (unlit skin and its skin
 // coordinates), depth, ink, mask, the scene over its background picture, the OpenPose skeletons and their keypoints.
 // Each takes and gives plain RGBA pixel arrays, width by height.
-import * as T from '../dist/vendor/three.module.js';
-import {posePoints, POSE_EDGES} from '../dist/rig.js';
-import {SoftwareRenderer} from '../dist/software.js';
+import * as T from './vendor/three.module.js';
+import {posePoints, POSE_EDGES} from './rig.js';
+import {SoftwareRenderer} from './software.js';
 
 // OpenPose's colours for its 18 points and the bones that end at them
 const POSE_COLOURS = ['ff0000', 'ff5500', 'ffaa00', 'ffff00', 'aaff00', '55ff00', '00ff00', '00ff55', '00ffaa', '00ffff',

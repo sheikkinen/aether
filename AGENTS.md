@@ -5,6 +5,18 @@ Every field is specified in [AETHER_USAGE.md](AETHER_USAGE.md) § 3; you should 
 
 ## 1. The loop
 
+Three routes, by what you have (the same as README § For AI agents):
+
+- **A browser, no shell:** open `https://sheikkinen.github.io/aether/render.html#yaml=<the scene YAML, URL-encoded>`.
+  The page draws on the CPU (no WebGL), shows colour, depth and pose side by side, then prints the report, any
+  `readable:` warning and any error with its `Hint:` as text; wait for the line `Status: done…` or `Status: error…`.
+  `#beats&yaml=…` renders every beat. At most a few links per scene: read the report, fix, open the next link.
+  Worked link: `https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A`
+  A scene too long for a plain link (about 2,000 characters) goes as `#z=`, base64url of raw deflate; this line writes it:
+  `python -c "import sys,zlib,base64;c=zlib.compressobj(9,zlib.DEFLATED,-15);print('https://sheikkinen.github.io/aether/render.html#z='+base64.urlsafe_b64encode(c.compress(open(sys.argv[1],'rb').read())+c.flush()).decode().rstrip('='))" scene.yaml`
+- **A shell and the network:** the commands below.
+- **No network and no browser:** not supported (but see "No network?" below for an attached zip).
+
 ```bash
 node tools/fetch-characters.mjs            # once per clone: Conan and Nefertiti (CC0) into dist/models/
 node tools/fetch-animals.mjs               # once, if a scene has animals
@@ -63,6 +75,10 @@ the floor, facing +z (the camera's usual side). No `camera` at all frames the wh
 `look: textured` puts a body's baked skin on (`skin: realistic` for Conan's second skin); the default look is plain grey
 or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard) is a `mannequin` with that `name`.
 
+**Heights.** At rest: mannequin 1.95 m, Angel 1.95 m to the crown (wings higher), Conan 1.81 m, Nefertiti 1.78 m,
+Yasmine 1.68 m. `height: 1.62` (1.4 to 2.1 metres) scales a figure about the floor, so "his head above hers" is
+`height: 1.95` on him and `height: 1.62` on her. Constraints, `on_ground` and `sit_on` use the scaled body.
+
 ## 4. Names and points
 
 - A figure answers to its `name` (any case), to its character when only one figure has it, or to `figure1`..`figure4`.
@@ -113,16 +129,23 @@ whole shot**: YAML ends an unquoted value at a comma inside `{...}`.
 
 - **Sizes:** `extreme-close-up`, `close-up`, `medium-close-up`, `medium`, `cowboy`, `full`, `wide` (each needs
   `on <name>`), `extreme-wide` (the only size with no subject: the whole scene, small); for two subjects `two-shot` (full figures), `medium two-shot` (heads to
-  waists), `close two-shot` (heads to chests), `over-the-shoulder` (from behind the first, at the second's face).
-- **Angles:** `eye-level` (default), `high`, `low`, `birds-eye`, `worms-eye`, `dutch` (`dutch 25 left`).
+  waists), `close two-shot` (heads to chests), `cowboy two-shot` (crowns to knees, for an embrace), `over-the-shoulder` (from behind the first, at the second's face).
+- **Angles:** `eye-level` (default), `high`, `low`, `birds-eye`, `worms-eye`, `dutch` (`dutch 25 left`). A `low` or
+  `worms-eye` that the floor would flatten (a full or wide shot) moves in with the wide lens by itself, so it still
+  looks up; a lens you name is kept.
 - **Sides:** `front` (default), `three-quarter-left`, `three-quarter-right`, `profile-left`, `profile-right`, `behind`.
   On one subject they are measured from its own facing. On a two-shot they are measured from the pair: `front` and both
   profiles look across the line between them, so both faces show; three-quarter turns 30° off it.
 - **Lenses:** `normal` (default), `wide lens`, `telephoto`.
 - **Two subjects:** `on conan and nefertiti`. When the two face each other, the first is on the picture's left.
   A two-shot looks across the line between the two, whatever else is in the scene: to see a horse side-on, frame the
-  horse (`full shot, low angle, three-quarter right, on horse`), not the two people.
-- **Three or more people:** stand them about 0.7 m apart and frame the middle one: `full shot on taramis`.
+  horse or the rider (`full shot, low angle, three-quarter right, on conan`), not the two people.
+- **Three or more people:** frame the two outer ones as a pair, `two-shot, on constantius and salome`: all three show,
+  the first on the left. With the middle one in a tighter two-shot (`cowboy two-shot, on constantius and taramis`),
+  move the third out of it in that beat (`distance: [taramis, salome], metres: 1.6`).
+- **Close on a thing with height** (a figure on a cross, on a horse): a close-up shows only head and beam. Use a
+  `medium shot, low angle, three-quarter left, on conan` and bow the head (`look_at: conan, target: [x, 0, z]`, a floor
+  point in front of the cross): beam, nailed hands and bowed head read.
 
 ## 7. Animals and props
 
@@ -209,7 +232,7 @@ Each renders `--strict` with no misses as written. Copy the closest, then change
 ```yaml
 figures:
   - {name: Conan, character: conan}
-  - {name: Nefertiti, character: human, position: [-0.6, 0.99, 0.9]}
+  - {name: Nefertiti, character: human, position: [1.0, 0.99, -0.8]}   # beyond the horse's chest: clear of the low camera
 animals:
   - {model: horse, clip: Idle, time: 0, position: [0, 0, 0], turn: 90, size: 1}
 constraints:
@@ -219,7 +242,7 @@ constraints:
   - {on_ground: nefertiti}
   - {face: nefertiti, toward: horse}
   - {look_at: conan, target: nefertiti.head}
-camera: {shot: "full shot, low angle, three-quarter right, on horse"}
+camera: {shot: "full shot, low angle, three-quarter right, on conan"}   # framed on the rider: the horse towers
 ```
 
 **A man hanging on a cross** (needs the props; a close-up crops the arms, so frame the whole figure):
@@ -238,18 +261,25 @@ constraints:
 camera: {shot: "full shot, low angle, three-quarter left, on conan"}
 ```
 
-**Three people in a row:**
+Closer on the cross: change the shot to `"medium shot, low angle, three-quarter left, on conan"` and add
+`- {look_at: conan, target: [0.3, 0, 1.2]}` (the head bowed to the ground in front). A true close-up shows only head and
+beam and does not read as a cross.
+
+**Three people in a row, one taller:**
 
 ```yaml
 figures:
-  - {name: Salome, position: [-0.7, 0.99, 0]}
-  - {name: Taramis, position: [0, 0.99, 0]}
-  - {name: Constantius, position: [0.7, 0.99, 0]}
+  - {name: Salome, position: [-0.7, 0.99, 0], height: 1.66}
+  - {name: Taramis, position: [0, 0.99, 0], height: 1.62}
+  - {name: Constantius, position: [0.7, 0.99, 0], height: 1.95}
 constraints:
   - {on_ground: salome}
   - {on_ground: taramis}
   - {on_ground: constantius}
-camera: {shot: "full shot, on taramis"}
+camera: {shot: "two-shot, on salome and constantius"}
 ```
+
+**Mutual gaze:** two `look_at`s at each other's faces fight (the second moves the face the first aimed at). Aim the
+first at the other's neck: `{look_at: taramis, target: constantius.neck}`, then `{look_at: constantius, target: taramis.face}`.
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).

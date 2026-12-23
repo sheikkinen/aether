@@ -7,7 +7,7 @@ import {dump, load} from '../dist/vendor/js-yaml.mjs';
 import {newScene, poseFigure, readScene} from '../dist/scene.js';
 import {buildScene, sceneCamera} from '../dist/build-scene.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
-import {keypoints} from '../node/passes.mjs';
+import {keypoints} from '../dist/passes.js';
 import {closeupCamera} from '../node/closeups.mjs';
 import {applyShot, pictureBox, shotPoints, solveShot} from '../dist/camera/frame.js';
 import {readShot, shotFromWords, SHOT_SIZES} from '../dist/camera/shots.js';

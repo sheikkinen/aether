@@ -131,6 +131,7 @@ figures:                      # 1 to 4
     description: ...          # optional: the pose in prose, added to Draw's prompt
     look: bare                # optional: mannequin (default, absent), bare or textured
     position: [0, 0.99, 0]    # metres: x and z -5..5, y (the root's height) 0..3
+    height: 1.62              # optional (B-24): 1.4..2.1 metres; scales the body about the floor from its natural height
     joints:                   # degrees [x, y, z], each -180..180; a missing joint is [0, 0, 0]
       root: [0, 0, 0]
       # ... every joint of JOINTS below
@@ -500,7 +501,7 @@ camera:
 
 | Field | Choices (default first where optional) |
 |---|---|
-| `size` | `extreme-close-up` (the eyes), `close-up` (chin to crown), `medium-close-up` (chest up), `medium` (waist up), `cowboy` (mid-thigh up), `full` (the whole figure with a little room), `wide` (the figure small), `extreme-wide` (the whole scene, small), `two-shot` (two subjects, both whole), `medium-two-shot` (two subjects, crown to waist), `close-two-shot` (two subjects, crown to chest), `over-the-shoulder` (behind A's shoulder at B) |
+| `size` | `extreme-close-up` (the eyes), `close-up` (chin to crown), `medium-close-up` (chest up), `medium` (waist up), `cowboy` (mid-thigh up), `full` (the whole figure with a little room), `wide` (the figure small), `extreme-wide` (the whole scene, small), `two-shot` (two subjects, both whole), `medium-two-shot` (two subjects, crown to waist), `close-two-shot` (two subjects, crown to chest), `cowboy-two-shot` (two subjects, crown to knees; B-24), `over-the-shoulder` (behind A's shoulder at B) |
 | `subject` | a figure, animal or prop name as in constraints (`kali`, `horse`, `prop:triceratops`); `[a, b]` or `on a and b` for two-shot and over the shoulder; none for extreme-wide frames the whole scene from the front |
 | `angle` | `eye-level` (the camera at the subject's eyes), `high` (30° down), `low` (30° up), `birds-eye` (straight down), `worms-eye` (from the floor, up to 75° up), `dutch` (eye level, rolled) |
 | `dutch` | with `angle: dutch`: the roll in degrees, 15 by default; positive left (counter-clockwise), negative right; words: `dutch 25 right` |
