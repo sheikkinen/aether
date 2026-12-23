@@ -21,6 +21,13 @@ node render.mjs scene.yaml out/ --strict   # solve, frame the shot, write the pi
 Output: `aether-rgb.png` (shaded colour), `aether-depth.png` (near is white), `aether-ink.png`, `aether-mask.png`,
 `aether-pose.png` (OpenPose), `keypoints.json`, and `scene.yaml`: the solved scene, which renders the same again.
 
+**No network?** (a sandbox with Node but no internet, such as ChatGPT's): attach
+`https://github.com/sheikkinen/aether/archive/refs/heads/main.zip`, unzip it and run `node render.mjs` in the folder; it
+needs only Node, no `npm install`. Offline, only the mannequin and the Angel work unless you also attach the bodies from
+the `characters-cc0` release (`https://github.com/sheikkinen/aether/releases/tag/characters-cc0`) and put them in
+`dist/models/`: `conan.json` and `conan.bin` for Conan, `human.json` and `human.bin` for Nefertiti (add `conan-skin.png`
+or `human-skin.png` for `look: textured`). A scene naming a missing body renders it as the mannequin, with a warning.
+
 ## 2. Minimal scene
 
 ```yaml
