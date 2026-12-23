@@ -1,0 +1,15 @@
+# Aether: 3D composition studio for AI image work
+
+> Write a short YAML scene (figures, animals, props, relations between them, and a camera shot in words). Aether solves the geometry and renders colour, depth, ink, mask and OpenPose pictures for image models. Geometry is deterministic; the look is left to the model. Runs in a browser or with Node. No account, no image API.
+
+## Use it
+
+- [Render page](https://sheikkinen.github.io/aether/render.html): put the scene after `#yaml=` (URL-encoded). It renders on the CPU and prints a text report: each constraint met or missed, by how much.
+- [Studio](https://sheikkinen.github.io/aether/): edit a scene visually, with Constraints, Viewpoints and Beats cards.
+- [Agent guide](https://github.com/sheikkinen/aether/blob/main/AGENTS.md): the whole path for an agent, from a 12-line scene to the error hints.
+- [Render cookbook](https://sheikkinen.github.io/aether/AETHER_RENDER_COOKBOOK.md): every route (browser, shell with network, offline fallbacks) and the acceptance checklist.
+
+## Reference
+
+- [Scene format and CLI](https://github.com/sheikkinen/aether/blob/main/AETHER_USAGE.md): every field of the scene file.
+- [README](https://github.com/sheikkinen/aether#readme): what Aether can do, with the minimal scene and the render commands.
