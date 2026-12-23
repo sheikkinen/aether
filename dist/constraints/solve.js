@@ -20,8 +20,9 @@ import {applyQuality, QUALITIES} from './qualities.js';
 import {landmarks, watched} from './readable.js';
 import {sitOn} from './seat.js';
 import {bendPole, reachFigure} from './hands.js';
+import {holdGrips, holdHands} from './hold.js';
 
-const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
+const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
 const SHARES = [1, 0.75, 0.5, 0.25];   // a pose quality that would break a met constraint is tried this much weaker (B-21)
 
 /** The phase a constraint is met in: a rest attach after the limbs (B-20), every other by its kind. */
@@ -100,7 +101,7 @@ function attemptsFor(world, c) {
     left_of: [() => placeLeftOf(world, c, 0), () => placeLeftOf(world, c, 1)], face: [() => placeFacing(world, c)],
     reach: [() => reachTo(world, c.end, pointIn(world, c.target, c.offset), c)], contact: [() => meet(world, c)], look_at: [() => lookTo(world, c)],
     attach: [() => (c.how === 'rest' ? restParts : attachParts)(world, c)],
-    sit_on: [() => sitOn(world, c)],
+    sit_on: [() => sitOn(world, c)], hold_hands: [() => holdHands(world, c)],
     ...Object.fromEntries(QUALITIES.map(kind => [kind, SHARES.map(share => () => applyQuality(world, world.list, c, share))])),
   };
   return ways[c.kind];
@@ -141,6 +142,8 @@ function meetOne(world, c, kept) {
  * the landmarks each look_at and pose quality moved (`moves`, for readable.js once a shot frames the scene). */
 export function solveScene(state, built, {halo = false} = {}) {
   const world = solveWorld(state, built, halo), list = world.list, kept = [], moves = [];
+  holdGrips(state, list);   // B-25: the holding hands take their grip before anything moves
+  state.figures.forEach((figure, index) => world.refresh({kind: 'figure', index}));
   for (const phase of PHASES) {
     if (phase[0] === 'fit') fitBodies(world, list);   // B-20: held bodies placed and settled before their limbs
     list.forEach((c, i) => {

@@ -2,7 +2,7 @@
 // reach and contact. The figures are the Angel's mannequin, which needs no model file.
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
-import {newScene, poseFigure, readScene} from '../dist/scene.js';
+import {sceneOf} from './hand-fixtures.mjs';
 import {buildScene} from '../dist/build-scene.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {solveScene} from '../dist/constraints/solve.js';
@@ -13,14 +13,6 @@ import {clampJoint, HUMAN_LIMITS} from '../dist/joint-limits.js';
 await loadPosesFromDisk();
 const test = (name, run) => Promise.resolve().then(run).then(() => console.log(name, 'PASS'));
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-
-/** A scene of the Angel's mannequins named after `names`, each at x = 0.8 k, with these constraints. */
-export function sceneOf(names, constraints = []) {
-  const scene = newScene('standing');
-  scene.figures = names.map((name, k) => ({...poseFigure('standing', 'angel', [0.8 * k, 0]), name}));
-  scene.camera = {position: [0, 1.2, 5], target: [0, 1, 0], fov: 40, projection: 'perspective', orthoScale: 3.6};
-  return readScene({...scene, constraints}, () => true);
-}
 
 /** Solve a scene on freshly built rigs: the report and the rigs. */
 async function solved(scene) {

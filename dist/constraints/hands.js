@@ -53,6 +53,7 @@ export function palmNormal(rig, side) {
 export function palmWanted(world, c, end) {
   if (!c.palm || !isArmEnd(end.point)) return null;
   const rig = builtOf(world, end);
+  if (c.palm.direction) return c.palm.direction.clone();   // hold.js: a world direction
   if (c.palm.toward) return pointIn(world, c.palm.toward).sub(figurePoint(rig, end.point)).normalize();
   const [x, y, z] = WAYS[c.palm], side = sideOf(end.point) === 'L' ? 1 : -1;
   if (y) return V(0, y, 0);   // up and down are the world's

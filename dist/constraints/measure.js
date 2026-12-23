@@ -11,6 +11,7 @@ import {QUALITIES, qualityMiss} from './qualities.js';
 import {groundAt, groundUnder} from './ground.js';
 import {seatMiss} from './seat.js';
 import {PALM_TOLERANCE, palmMiss} from './hands.js';
+import {holdMiss} from './hold.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -60,17 +61,17 @@ const MEASURES = {
   contact: (world, c) => Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,
   attach: attachMiss,
   sit_on: (world, c) => seatMiss(world, c) * CM,   // B-23
+  hold_hands: holdMiss,   // B-25: cm past touching, with the palms' angle off facing
   ...Object.fromEntries(QUALITIES.map(kind => [kind, (world, c) => qualityMiss(world, world.list ?? [c], c)])),   // B-21
 };
 
 /** A resolved constraint's miss in its unit, and whether it is met; with a palm word (B-25) also the palm's angle off
  * the way asked (`palm`, degrees), which must be within 20° too. */
 export function measure(world, c) {
-  const found = MEASURES[c.kind](world, c), {miss, unit} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
-  const met = miss <= (c.within ?? (unit === '°' ? 5 : 2));
-  if (!c.palm) return {miss, unit, met};
-  const palm = palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]);
-  return {miss, unit, met: met && (palm ?? 0) <= PALM_TOLERANCE, palm};
+  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
+  const met = miss <= (c.within ?? (unit === '°' ? 5 : 2)), palm = c.palm ? palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]) : held;
+  if (palm === null) return {miss, unit, met};
+  return {miss, unit, met: met && palm <= PALM_TOLERANCE, palm};
 }
 
 /** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
@@ -94,7 +95,7 @@ export function guideEnds(world, c) {
   if (QUALITIES.includes(c.kind)) return [figurePoint(builtOf(world, c.who), 'chest'), figurePoint(builtOf(world, c.who), 'head')];
   if (c.kind === 'attach') return [figurePoint(builtOf(world, c.parts[0]), c.parts[0].point), spotsOf(world, c)[0]];
   if (c.kind === 'reach') return [endPoint(world, c.end), pointIn(world, c.target, c.offset)];
-  if (c.kind === 'contact' || c.kind === 'distance' || c.kind === 'left_of') return [pointIn(world, c.a), pointIn(world, c.b)];
+  if (['contact', 'distance', 'left_of', 'hold_hands'].includes(c.kind)) return [pointIn(world, c.a), pointIn(world, c.b)];
   if (c.kind === 'face') return [entityRoot(world, c.who), pointIn(world, c.toward, c.offset)];
   if (c.kind === 'look_at') return [pointIn(world, {...c.who, point: c.who.kind === 'figure' ? 'head' : c.who.kind === 'animal' ? 'head' : 'top'}), pointIn(world, c.target, c.offset)];
   const root = entityRoot(world, c.who), low = entityBounds(world, c.who).min.y;
