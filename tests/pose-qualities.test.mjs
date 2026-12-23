@@ -142,7 +142,7 @@ await test('Readable at this shot: a move under 1.5 % of the frame height warns,
   const small = [V(0, 1.7, 0)], moved = (dx, c) => ({c, before: small, after: [V(dx, 1.7, 0)]});
   const lines = readabilityLines(state, [moved(0.05, look), moved(0.6, twist)]);
   assert.equal(lines.length, 1, lines.join('\n'));
-  assert.match(lines[0], /^readable: gestas look_at: turn reads as \d px at wide shot \(under 15 px\); use a closer shot or a stronger turn$/);
+  assert.match(lines[0], /^readable: gestas look_at: turn reads as \d px at wide shot \(under 15.4 px\); use a closer shot or a stronger turn$/);
   assert.deepEqual(readabilityLines({...state, camera: {...state.camera, position: [0, 1.5, 1.5]}}, [moved(0.05, look)]), [], 'close in, the same turn shows');
   assert.deepEqual(readabilityLines({...state, camera: {...state.camera, shot: undefined}}, [moved(0.05, look)]), [], 'no shot, no warning');
 });

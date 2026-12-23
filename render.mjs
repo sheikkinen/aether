@@ -88,8 +88,7 @@ async function render(input, out, closeupName) {
   if (state.camera.shot) applyShot(state, built);   // B-19: the named shot, framed on the figures as solved
   if (solved) for (const line of readabilityLines(state, solved.moves)) {   // B-21: a look or quality too small to see at this shot
     console.error(line);
-    solved.report.push(line);
-    state.constraint_report.push(line);
+    state.constraint_report.push(line);   // solved.report is the same list
   }
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
