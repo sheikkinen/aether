@@ -8,6 +8,7 @@ import {loadAnimals} from './animals.js';
 import {loadSceneProps} from './scene-props.js';
 import {loadMotionLibrary} from './motion-library.js';
 import {newScene} from './scene.js';
+import {STUDIO_RESOLUTIONS} from './resolutions.js';
 import {setupDrawPanel} from './draw-panel.js';
 import {$, editor, F, status} from './editor/context.js';
 import {setupCards} from './editor/cards.js';
@@ -136,6 +137,7 @@ $('view').onchange = event => {
   if (event.target.value !== 'custom') viewPreset(event.target.value);
 };
 $('frame').onclick = () => viewPreset($('view').value === 'custom' ? 'studio' : $('view').value);
+$('resolution').replaceChildren(...STUDIO_RESOLUTIONS.map(({size, label}) => new Option(label, size.join(','))));
 $('resolution').onchange = event => {
   editor.state.resolution = event.target.value.split(',').map(Number);
   updateProjection();

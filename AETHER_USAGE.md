@@ -96,6 +96,10 @@ Reclining preset from its head end); a YAML input uses its camera verbatim, what
 Required: `version`, `figures` (each with `position` and `joints`), `active` (version 2), `halo`, `floor`, `skeleton`,
 `resolution` and `camera`. Everything marked optional below may be left out.
 
+`resolution` must be one of the studio's five sizes (`dist/resolutions.js`): `[1280, 720]`, `[1024, 1024]`,
+`[1536, 1024]`, `[1024, 1536]` or `[1920, 1080]`. Any other size will not open in the studio ("Unsupported output
+dimensions"). `render.mjs` draws any size from 64 to 4096 but warns about one the studio lacks, and `--strict` refuses it.
+
 ~~~yaml
 version: 2
 active: 0                     # the figure the editor edits
@@ -127,7 +131,7 @@ animals:                      # optional, at most 4: see Animals
 halo: true                    # the Angel's own halo
 floor: false                  # editor helpers only; renders leave floor and markers out
 skeleton: false
-resolution: [1280, 720]       # 64..4096 each on the command line; the editor's menu sizes in the browser
+resolution: [1280, 720]       # one of the studio sizes: [1280, 720], [1024, 1024], [1536, 1024], [1024, 1536], [1920, 1080]
 camera:
   position: [0, 1.05, -3.08]  # each -30..30, more than 0.1 from the target
   target: [0, 0.48, -0.06]

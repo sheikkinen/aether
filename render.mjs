@@ -7,6 +7,7 @@ import * as T from './dist/vendor/three.module.js';
 import {load, dump} from './dist/vendor/js-yaml.mjs';
 import {PRESETS} from './dist/rig.js';
 import {newScene, readScene, sceneBounds} from './dist/scene.js';
+import {renderSize, studioSize, studioSizesText} from './dist/resolutions.js';
 import {buildScene, sceneCamera} from './dist/build-scene.js';
 import {texturesFor} from './node/textures-node.mjs';
 import {loadPosesFromDisk} from './node/poses.mjs';
@@ -62,10 +63,19 @@ async function closeupPass(state, input, scene, camera, zbuf, shown, w, h) {
   return {rgba: laid.rgba, mask: grey};
 }
 
+/** Warn when the size is one the studio cannot open; with --strict refuse it. */
+function checkStudioSize([w, h]) {
+  if (studioSize([w, h])) return;
+  const message = `resolution ${w}x${h} will not open in the studio (it offers ${studioSizesText()})`;
+  ensure(!strict, message);
+  console.error(`warning: ${message}`);
+}
+
 /** Render one scene or preset into the output folder (from the named close-up's camera when closeupName is given). */
 async function render(input, out, closeupName) {
   const preset = Object.hasOwn(PRESETS, input);
-  const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), size => size.every(n => Number.isInteger(n) && n >= 64 && n <= 4096));
+  const state = preset ? newScene(input) : readScene(load(await readFile(input, 'utf8')), renderSize);
+  checkStudioSize(state.resolution);
   const [w, h] = state.resolution;
   const built = await buildScene(state, {texturesFor});
   const {scene, rigs} = built;
@@ -108,7 +118,7 @@ async function render(input, out, closeupName) {
 const strict = process.argv.includes('--strict'), argv = process.argv.slice(2).filter(arg => arg !== '--strict');
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--closeup <name>: every pass from that close-up\'s camera] [--strict: exit 1 when a constraint is missed]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--closeup <name>: every pass from that close-up\'s camera] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed]');
 else {
   ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
   await loadPosesFromDisk();

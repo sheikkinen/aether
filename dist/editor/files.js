@@ -5,6 +5,7 @@ import {load, dump} from '../vendor/js-yaml.mjs';
 import {isSkeletonFile} from '../import/skeleton-file.js';
 import {findSceneMotions, takeMotion} from './motion-panel.js';
 import {readScene} from '../scene.js';
+import {studioSize} from '../resolutions.js';
 import {checkAnimal} from '../animals.js';
 import {checkSceneProp} from '../scene-props.js';
 import {zipStore} from '../zip.js';
@@ -121,7 +122,7 @@ export function sceneText() {
  * pictures chosen with it (`chosen`), else the studio's pictures/ folder; any still missing is named "(load it again)". */
 export function applyYaml(text, chosen = []) {
   const previous = editor.state, open = {...editor.pictures};
-  const next = readScene(load(text), size => [...$('resolution').options].some(option => option.value === size.join(',')));
+  const next = readScene(load(text), studioSize);
   (next.animals || []).forEach(checkAnimal);
   (next.props || []).forEach(checkSceneProp);
   editor.state = next;
