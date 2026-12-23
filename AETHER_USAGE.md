@@ -397,7 +397,7 @@ A figure may carry props on its joints, so they follow its pose (`dist/props.js`
 
 ```yaml
 props:
-  - prop: halo                # halo, sword, wings or arms
+  - prop: halo                # halo, sword, wings, arms or hand
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame (each -2..2), at the Angel's size
@@ -418,6 +418,17 @@ shoulders 6 cm below and 1 cm behind the first, with the same skin and texture. 
 Attachments) for a figure wearing the prop. A prop can hang on them too (`joint: wrist2R`). The prop takes no joint,
 offset, turn or scale, and does nothing on the Angel. From behind, a soft edge shows where the copied shoulder skin
 begins.
+
+`hand` (B-26, `dist/hand-prop.js`) puts a hand with fingers on a wrist (`joint:` `wristR` by default, `wristL`,
+`wrist2L`, `wrist2R`; one prop per hand) in place of the figure's own: a body of shapes hides its hand shapes on that
+joint, a skinned body shrinks its hand bone into the wrist. The model is Nefertiti's right hand cut from the CC0 `human`
+body with its 20 bones (`node tools/cut-hand.mjs` writes `dist/models/hand.json` and `hand.bin`; released with the
+bodies, never in git); the left is the same model mirrored. It is laid in the wrist's frame (fingers down the arm, the
+palm where the figure's palm is), sized by the figure's forearm against hers, times `scale:`; it takes no offset or turn.
+The finger finder (`fingerChains` with the prop's root) gives its fingers the figure's `hands:` grip, so grips, palm
+words, `hold_hands` and the overlap lines work on it as on a rigged body. It is drawn in the hidden hand's material, or
+with `look: textured` in Nefertiti's skin. A scene with the prop loads the model only then; without the file the prop
+is skipped with one warning and the grip is reported not shown.
 
 At most 8 per figure. A prop grows with its character's scale. On a skinned body (Conan, the Human) the prop stands on
 the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour
@@ -507,7 +518,7 @@ closeups:
 - `hands:` grips: `relaxed` (default), `open`, `fist`, `point`, `grasp`, `pinch`, `interlaced` (`dist/grips.js`).
   Finger chains are found by structure (five three-bone chains under each hand; the thumb nearest the wrist), never by
   bone names; a grip turns only the three chain bones (`dist/fingers.js`). A body where they are not found reports
-  `hands: <Name>: <grip> not shown (...)`.
+  `hands: <Name>: <grip> not shown (...)`, unless the figure wears the `hand` prop on that wrist (Props).
 - `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
   `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
   figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).

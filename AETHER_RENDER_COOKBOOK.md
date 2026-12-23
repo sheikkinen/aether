@@ -189,7 +189,8 @@ Keep a bounded iteration loop. After three unsuccessful composition corrections,
 - [ ] Final source YAML and solved YAML (where available) delivered.
 - [ ] Constraint misses, warnings, runtime errors and unverified checks disclosed.
 - [ ] Every `overlap:` line read: `clear` or `touch`, or the depth disclosed (`--strict` fails past 3 cm).
-- [ ] Grips asked for (`hands:`) are visible in a close-up on the hand, and no `not shown` line is left unexplained.
+- [ ] Grips asked for (`hands:`) are visible in a close-up on the hand, and no `not shown` line is left unexplained
+      (a fingerless figure shows a grip only with the `hand` prop on that wrist and the hand model fetched).
 
 Report: execution route, final status, visual description, constraints, files, remaining limitations. A successful command alone is not visual acceptance.
 

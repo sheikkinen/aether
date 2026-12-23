@@ -79,7 +79,7 @@ or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard)
 Yasmine 1.68 m. `height: 1.62` (1.4 to 2.1 metres) scales a figure about the floor, so "his head above hers" is
 `height: 1.95` on him and `height: 1.62` on her. Constraints, `on_ground` and `sit_on` use the scaled body.
 
-**Figure props: wings, halo, sword, second arms.** Any figure wears them under its own `props:`, and they follow its
+**Figure props: wings, halo, sword, second arms, hands.** Any figure wears them under its own `props:`, and they follow its
 pose. An angel is Nefertiti or Conan with `wings` (and a `halo`), never a second figure standing behind:
 
 ```yaml
@@ -98,6 +98,7 @@ figures:
 | `halo` | the head | a broken gold ring behind the crown |
 | `sword` | `wristR` | `joint: wristL` for the other hand; `turn: [90, 0, 0]` points it forward |
 | `arms` | below the shoulders | a second pair of arms on a rigged body (Conan, Nefertiti), joints `shoulder2L`.. |
+| `hand` | `wristR` | a hand with fingers in place of the figure's own: `joint: wristL` for the left, one prop per hand; `scale:` only. Grips (`hands:`) show on it, on any figure |
 
 At most 8 props a figure. Props show in the colour and depth pictures, not the pose picture. Details: AETHER_USAGE.md,
 Props.
@@ -157,7 +158,10 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   `MISSED by palm 27° off (3.3 cm)`. Words only, never angles.
 - **Grips:** `hands: {right: point, left: fist}` on a figure (or `hands: fist` for both). Words: `relaxed` (the
   default), `open`, `fist`, `point` (index out), `grasp`, `pinch`, `interlaced`. A body without finger bones (the
-  mannequin, the Angel) says `hands: <Name>: fist not shown (...)` in the report.
+  mannequin, the Angel, Yasmine) says `hands: <Name>: fist not shown (...)` in the report, unless it wears the hand
+  prop on that wrist: `props: [{prop: hand, joint: wristR}, {prop: hand, joint: wristL}]` (B-26), a hand with fingers
+  that replaces its own. The hand model comes with the bodies (`node tools/fetch-characters.mjs`, or
+  `node tools/cut-hand.mjs` from `human.bin`); without it the prop is skipped with a warning.
 - **Holding hands:** `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}`. Grips: `clasp` (the default),
   `interlaced`, or `wrist` with a wrist for the second point (`[conan.rightHand, nefertiti.leftWrist]`: only his arm
   moves, and she keeps her own reach). It sets the grips itself, takes `at:` and an `elbow:` word, and is met within
@@ -269,7 +273,7 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 | `left_of` met but the picture is the other way round | the shot's side flips it: for a pair, the shot's first subject is on the left |
 | `readable: ... turn reads as 14 px` | a closer shot, or a stronger turn |
 | `MISSED by palm 27° off (3.3 cm)` | drop the palm word, or give the elbow a word that lets the hand turn |
-| `hands: X: fist not shown` | that body has no finger bones: use `conan`, `human` or `human-full` |
+| `hands: X: fist not shown` | that body has no finger bones: give it the hand prop on that wrist, or use `conan`, `human` |
 | `overlap: X's forearm is 6 cm inside Y` | stand the two further apart, or aim the hand further out from the body |
 | `warning: resolution ... will not open in the studio` | use one of 1280x720, 1024x1024, 1536x1024, 1024x1536, 1920x1080 |
 
@@ -403,6 +407,29 @@ camera: {shot: "medium two-shot, three-quarter left, on conan and nefertiti"}
 closeups:
   - {name: finger, shot: "close-up, profile right, on conan.rightHand"}
 ```
+
+**An Angel and a mannequin holding hands** (hand props; needs the animals and the hand model):
+
+```yaml
+figures:
+  - {name: Angel, character: angel, props: [{prop: hand, joint: wristR}, {prop: hand, joint: wristL}]}
+  - {name: Mann, character: mannequin, props: [{prop: hand, joint: wristR}, {prop: hand, joint: wristL}]}
+animals:
+  - {model: horse-white, clip: Idle, time: 0, position: [0, 0, 0], turn: 0, size: 1}
+  - {model: horse, clip: Idle, time: 0, position: [-1.1, 0, 0], turn: 0, size: 1}
+constraints:
+  - {on_ground: horse-white}
+  - {on_ground: horse}
+  - {sit_on: angel, on: horse-white}
+  - {sit_on: mann, on: horse}
+  - {hold_hands: [angel.rightHand, mann.leftHand], grip: interlaced}
+  - {look_at: angel, target: mann.face}
+camera: {shot: "full two-shot, front, on mann and angel"}
+closeups:
+  - {name: hands, shot: "close-up, front, on angel.rightHand and mann.leftHand"}   # lines up with the full picture
+```
+
+A mannequin's wrist turns less than a body's: point with `palm: in` (thumb up), not `palm: down`, with the arm forward.
 
 **An embrace** (arms round each other's backs). It renders with nothing missed, but `--strict` exits 1 on its overlap
 line (her forearm about 4 cm inside his chest, out of sight behind him): render it without `--strict`.
