@@ -52,6 +52,7 @@ export const FIGURE_POINTS = Object.freeze({
 /** The limb each end point moves: root joint, hinge joint and end joint of the chain. */
 export const LIMB_OF = Object.freeze({
   leftHand: ['shoulderL', 'elbowL', 'wristL'], rightHand: ['shoulderR', 'elbowR', 'wristR'],
+  leftGrip: ['shoulderL', 'elbowL', 'wristL'], rightGrip: ['shoulderR', 'elbowR', 'wristR'],   // B-27: hold.js only (points.js GRIP_POINTS)
   leftFoot: ['hipL', 'kneeL', 'ankleL'], rightFoot: ['hipR', 'kneeR', 'ankleR'],
   wristL: ['shoulderL', 'elbowL', 'wristL'], wristR: ['shoulderR', 'elbowR', 'wristR'],
   ankleL: ['hipL', 'kneeL', 'ankleL'], ankleR: ['hipR', 'kneeR', 'ankleR'],

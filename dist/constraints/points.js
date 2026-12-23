@@ -15,11 +15,17 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 /** The skin's bones each hand and foot point is measured on, with the joint whose frame carries them. */
 const SKIN_PARTS = Object.freeze({
   leftHand: {bones: ['Hand.L'], joint: 'wristL'}, rightHand: {bones: ['Hand.R'], joint: 'wristR'},
+  leftGrip: {bones: ['Hand.L'], joint: 'wristL'}, rightGrip: {bones: ['Hand.R'], joint: 'wristR'},
   leftFoot: {bones: ['Foot.L', 'ball_l'], joint: 'ankleL', sole: true}, rightFoot: {bones: ['Foot.R', 'ball_r'], joint: 'ankleR', sole: true},
   leftSole: {bones: ['Foot.L', 'ball_l'], joint: 'ankleL', sole: true}, rightSole: {bones: ['Foot.R', 'ball_r'], joint: 'ankleR', sole: true},
 });
 const SKINNED_JOINTS = new Set(['root', 'spine', 'chest', 'neck', 'head', ...['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'shoulder2', 'elbow2', 'wrist2']
   .flatMap(joint => [joint + 'L', joint + 'R'])]);
+
+/** Where two holding hands are set apart (hold.js, B-27): the hand's middle on its hand bone, as a hand point was
+ * before the palm was measured, with the palm's frame as it was then (palmAxes), so a curled grip's fingers lace round
+ * the other hand, not through it. Not a scene word: the hold uses them for leftHand and rightHand. */
+export const GRIP_POINTS = Object.freeze({leftGrip: ['wristL', [0, -0.07, 0]], rightGrip: ['wristR', [0, -0.07, 0]]});
 
 /** A rig's skinned body mesh, or null for a body built of shapes. */
 function skinOf(rig) {
@@ -73,7 +79,7 @@ export function figurePoint(rig, point) {
   if (measured) return measured;
   const onSkin = skinPoint(rig, point);
   if (onSkin) return onSkin;
-  const [joint, offset, frame = joint] = FIGURE_POINTS[point] ?? [point, [0, 0, 0]];
+  const [joint, offset, frame = joint] = FIGURE_POINTS[point] ?? GRIP_POINTS[point] ?? [point, [0, 0, 0]];
   const turn = rig.joints[frame].getWorldQuaternion(new T.Quaternion());
   return jointPoint(rig, joint).add(V(...offset).multiplyScalar(rig.actor.scale.x).applyQuaternion(turn));
 }
@@ -149,9 +155,9 @@ export function pointIn(world, ref, offset = [0, 0, 0]) {
 /** A hand's axes in its wrist's frame: where its fingers point and its palm's normal. A hand with finger bones (a
  * skinned body's, or the hand prop) is measured from its posed bones (B-27, hand-points.js): the middle finger's line and
  * the palm's normal from its finger chains. A hand without them hangs fingers down, its palm forward on a body of
- * shapes and toward the thigh on a skin. */
-export function palmAxes(rig, side) {
-  const measured = handAxes(rig, side);
+ * shapes and toward the thigh on a skin. A hold's grip point (GRIP_POINTS) keeps that unmeasured frame on every hand. */
+export function palmAxes(rig, side, point = null) {
+  const measured = GRIP_POINTS[point] ? null : handAxes(rig, side);   // a hold's grip point keeps the frame it had before
   if (measured) {
     const toWrist = rig.joints['wrist' + side].getWorldQuaternion(new T.Quaternion()).invert();
     const fingers = measured.fingers.applyQuaternion(toWrist), palm = measured.normal.applyQuaternion(toWrist);

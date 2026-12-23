@@ -59,9 +59,9 @@ export function checkFingerWord(raw, ends, who) {
   if (!ends.some(end => end.kind === 'figure' && isArmEnd(end.point))) throw Error(`${who}: fingers needs a hand to turn`);
 }
 
-/** A hand's palm normal in the world. */
-export function palmNormal(rig, side) {
-  return palmAxes(rig, side).palm.applyQuaternion(worldTurn(rig.joints['wrist' + side])).normalize();
+/** A hand's palm normal in the world; a hold's grip `point` keeps the frame it had before B-27 (points.js palmAxes). */
+export function palmNormal(rig, side, point = null) {
+  return palmAxes(rig, side, point).palm.applyQuaternion(worldTurn(rig.joints['wrist' + side])).normalize();
 }
 
 /** The way a constraint asks a figure's hand (`end`, a figure reference) to face, in the world; null when it asks none. */
@@ -82,14 +82,14 @@ export function turnPalmTo(world, c, end, entry, refresh) {
   if (!wanted) return;
   const rig = builtOf(world, end), side = sideOf(end.point);
   const along = c.fingers ? fingersWay(world, end, c.fingers) : jointPoint(rig, 'wrist' + side).sub(jointPoint(rig, 'elbow' + side)).normalize();
-  turnPalm(rig, entry, side, wanted, along, refresh);
+  turnPalm(rig, entry, side, wanted, along, refresh, palmAxes(rig, side, end.point));
 }
 
 /** How far, in degrees, the palms a constraint names are from facing as asked: the worst of its hands; null for none. */
 export function palmMiss(world, c, ends) {
   const misses = ends.flatMap(end => {
     const wanted = end.kind === 'figure' ? palmWanted(world, c, end) : null;
-    return wanted ? [palmNormal(builtOf(world, end), sideOf(end.point)).angleTo(wanted) * DEG] : [];
+    return wanted ? [palmNormal(builtOf(world, end), sideOf(end.point), end.point).angleTo(wanted) * DEG] : [];
   });
   return misses.length ? Math.max(...misses) : null;
 }

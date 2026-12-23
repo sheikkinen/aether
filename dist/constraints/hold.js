@@ -15,7 +15,7 @@ export const HOLD_WORDS = Object.freeze(Object.keys(HOLD_GRIPS));
 const TOUCH = {clasp: 0.04, interlaced: 0.035, wrist: 0.045};   // metres between the hands' middles (or hand and wrist) when they hold
 
 const sideOf = point => /^left|L$/.test(point) ? 'L' : 'R';
-const handOf = ref => ({...ref, point: sideOf(ref.point) === 'L' ? 'leftHand' : 'rightHand'});
+const handOf = ref => ({...ref, point: sideOf(ref.point) === 'L' ? 'leftGrip' : 'rightGrip'});   // B-27: the hand bone's middle (points.js GRIP_POINTS)
 const wristOf = ref => ({...ref, point: sideOf(ref.point) === 'L' ? 'leftWrist' : 'rightWrist'});
 
 /** The line from the first figure's shoulder to the second's, laid flat: the way the first palm faces. */
@@ -65,7 +65,7 @@ function holdFacing(world, c, facing, elbow) {
       continue;
     }
     const pa = figurePoint(builtOf(world, a), a.point), pb = figurePoint(builtOf(world, b), b.point);
-    const middle = c.at ? pointIn(world, c.at, c.offset) : pa.clone().lerp(pb, 0.5), half = facing.clone().normalize().multiplyScalar(TOUCH[c.grip] / 2);   // B-27: apart along the palms' facing, not side by side
+    const middle = c.at ? pointIn(world, c.at, c.offset) : pa.clone().lerp(pb, 0.5), half = pb.clone().sub(pa).normalize().multiplyScalar(TOUCH[c.grip] / 2);
     reachFigure(world, {...words, palm: {direction: facing}}, a, middle.clone().sub(half), refresh(a));
     reachFigure(world, {...words, palm: {direction: facing.clone().negate()}}, b, middle.clone().add(half), refresh(b));
   }
@@ -96,11 +96,11 @@ export function holdHands(world, c) {
 /** How far a hold is from met: cm past touching, and the palms' angle off facing (degrees). */
 export function holdMiss(world, c) {
   const a = handOf(c.a), rigA = builtOf(world, a), rigB = builtOf(world, c.b), pa = figurePoint(rigA, a.point);
-  const palmA = palmNormal(rigA, sideOf(a.point));
+  const palmA = palmNormal(rigA, sideOf(a.point), a.point);
   if (c.grip === 'wrist') {
     const wrist = figurePoint(rigB, wristOf(c.b).point);
     return {miss: Math.max(0, pa.distanceTo(wrist) - TOUCH.wrist) * 100, unit: 'cm', palm: palmA.angleTo(wrist.sub(pa).normalize()) * DEG};
   }
-  const b = handOf(c.b), pb = figurePoint(rigB, b.point), palmB = palmNormal(rigB, sideOf(b.point));
+  const b = handOf(c.b), pb = figurePoint(rigB, b.point), palmB = palmNormal(rigB, sideOf(b.point), b.point);
   return {miss: Math.max(0, pa.distanceTo(pb) - TOUCH[c.grip]) * 100, unit: 'cm', palm: palmA.angleTo(palmB.negate()) * DEG};
 }

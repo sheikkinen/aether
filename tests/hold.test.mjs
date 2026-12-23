@@ -6,6 +6,13 @@ import {resolvedConstraints, solveScene, solveWorld} from '../dist/constraints/s
 import {measure} from '../dist/constraints/measure.js';
 import {sceneOf} from './hand-fixtures.mjs';
 import {loadPosesFromDisk} from '../node/poses.mjs';
+import * as T from '../dist/vendor/three.module.js';
+import {readScene} from '../dist/scene.js';
+import {setHandModel} from '../dist/hand-prop.js';
+import {handPoints} from '../dist/hand-points.js';
+import {figurePoint, palmAxes} from '../dist/constraints/points.js';
+import {palmNormal} from '../dist/constraints/hands.js';
+import {smallHand} from './hand-model-fixture.mjs';
 
 await loadPosesFromDisk();
 
@@ -50,4 +57,24 @@ await test('Face to face 1 m apart with no elbow word, the hold tries other elbo
     {hold_hands: ['a.rightHand', 'b.leftHand'], grip: 'interlaced'}]);
   const {report} = await solved(scene);
   assert.match(report.at(-1), /^4\. hold_hands: \[a\.rightHand, b\.leftHand\], grip: interlaced: met /, report.at(-1));
+});
+
+await test('A hold on hands with finger bones sets them apart from the hand bone\'s middle in its old frame, not the measured palm (B-27)', async () => {
+  // Cause pinned: holding by the measured palm, in the measured frame, laid one hand's curled fingers through the other
+  // (the B-25 elopement close-up). The hold keeps the point and the frame a hand had before B-27 (points.js GRIP_POINTS).
+  setHandModel(smallHand().model);
+  const props = [{prop: 'hand', joint: 'wristR'}, {prop: 'hand', joint: 'wristL'}], scene = sceneOf(['A', 'B'], []);
+  scene.figures.forEach(figure => { figure.props = props; });
+  const held = readScene({...scene, constraints: [{hold_hands: ['a.leftHand', 'b.rightHand'], grip: 'interlaced'}]}, () => true);
+  const built = await buildScene(held), {report} = solveScene(held, built), world = solveWorld(held, built), [a, b] = built.rigs;
+  assert.match(report[0], /grip: interlaced: met /, report[0]);
+  assert.ok(handPoints(a, 'L') && handPoints(b, 'R'), 'both hands have finger bones');
+  const gripA = figurePoint(a, 'leftGrip'), gripB = figurePoint(b, 'rightGrip');
+  assert.ok(gripA.distanceTo(figurePoint(a, 'leftHand')) > 0.01, 'the grip point is not the measured palm');
+  assert.ok(gripA.distanceTo(gripB) <= 0.035 + 0.02, `the hand bones' middles meet: ${gripA.distanceTo(gripB)}`);
+  const old = palmNormal(a, 'L', 'leftGrip'), unmeasured = palmAxes(a, 'L', 'leftGrip').palm;
+  assert.ok(unmeasured.distanceTo(new T.Vector3(0, 0, 1)) < 1e-6, 'the grip frame is the unmeasured one: palm forward on a body of shapes');
+  assert.ok(old.angleTo(palmNormal(a, 'L')) > 0.05, 'and differs from the measured palm');
+  assert.ok(measure(world, resolvedConstraints(held)[0]).palm <= 20);
+  setHandModel(null);
 });

@@ -73,7 +73,8 @@ Successful execution produces (one function each in `node/passes.mjs`):
 `node tools/shadow-pass.mjs <scene.yaml> <out> [--light x,y,z]` adds the shadow on the floor and the contact shadow
 (`aether-shadow.png`, `aether-contact.png`) of the same scene.
 
-It emits a JSON summary to stdout:
+It prints the constraint report once, one line per constraint (stderr), then a JSON summary to stdout, with
+`constraints.missed` (the count) when the scene has constraints:
 
 ~~~json
 {"output":"/absolute/output/path","resolution":[1280,720],"passes":["rgb","depth","ink","pose"],"renderer":"cpu"}
@@ -526,6 +527,9 @@ closeups:
 - `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
   `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
   figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).
+  A hold sets its two hands apart from each hand bone's middle and turns them in the frame they had before the hand
+  points were measured (`points.js` `GRIP_POINTS`, not scene words): from the measured palm, a curled grip's fingers
+  went through the other hand (B-27).
 - Hand points (B-27 addendum, `dist/hand-points.js`): on a hand with finger bones (a skinned body's, or the hand prop
   on that wrist) everything is measured by structure from its finger chains (`dist/fingers.js`) in the posed bones and
   skin: `leftHand` is the middle of the skin owned by the hand bone and every bone under it that is not a finger chain
