@@ -484,6 +484,43 @@ closeups:                    # optional, at most 8
   through it again, Picture… names its file, Remove drops it. Export and Import keep them. A close-up's camera may
   carry a `roll` (one kept from a Dutch angle), which its passes honour.
 
+### Hands and holding (B-25)
+
+All keys are optional; a scene without them solves and renders as before.
+
+```yaml
+figures:
+  - {name: Conan, character: conan, hands: {right: point, left: fist}}   # or hands: fist (both)
+constraints:
+  - {reach: conan.rightHand, target: nefertiti.face, elbow: down, palm: down}          # palm: {toward: <point>} too
+  - {hold_hands: [seraph.rightHand, devil.leftHand], grip: interlaced, at: [0, 1.3, 0.2], elbow: down}
+camera: {shot: "close-up, front, on seraph.rightHand and devil.leftHand"}
+closeups:
+  - {name: hands, shot: "close-up, front, on seraph.rightHand and devil.leftHand"}
+```
+
+- `elbow:` / `knee:` on `reach` and `contact`: `out`, `down`, `back`, `forward`, `in`, `up`, in the figure's frame
+  (`out` away from its body). The word sets the hinge's lean; the solve blends it toward the natural lean when the word
+  alone would miss (`dist/constraints/hands.js`).
+- `palm:` on `reach` and `contact`: `down`, `up` (the world's), `forward`, `back`, `in`, `out` (the body's), or
+  `{toward: <point>}`. Met needs the palm within 20°; the report gives the angle (`met (0.0 cm, palm 15°)`).
+- `hands:` grips: `relaxed` (default), `open`, `fist`, `point`, `grasp`, `pinch`, `interlaced` (`dist/grips.js`).
+  Finger chains are found by structure (five three-bone chains under each hand; the thumb nearest the wrist), never by
+  bone names; a grip turns only the three chain bones (`dist/fingers.js`). A body where they are not found reports
+  `hands: <Name>: <grip> not shown (...)`.
+- `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
+  `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
+  figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).
+- Overlap report (`dist/constraints/overlap.js`): each body is a set of capsules round its segments (radius: the median
+  distance of its own surface points). One `overlap:` line per pair: `clear` (over 0.5 cm apart), `touch near ...`
+  (2 cm or less inside), or `X's <part> is n cm inside Y near the <part>`; held hands and hand-on-forearm pairs of a
+  `hold_hands` or a `contact` are left out. A forearm or hand more than 4 cm inside its own trunk gets its own line.
+  Overlaps are never solved. `render.mjs --strict` exits 1 past 3 cm; the render page shows the same lines.
+- Close-up on a part: `close-up` or `extreme-close-up` `on <figure>.<point>` or `on a.<point> and b.<point>`, in
+  `camera:`, a beat's `shot`, or a close-up's `shot:` (its camera is solved when the scene is staged).
+- `node render.mjs scene.yaml out/ --solve-only` writes `scene.yaml`, `keypoints.json` and `report.txt` without
+  pictures, in under 2 s.
+
 ### Viewpoints (B-19)
 
 A scene may name its camera as a film shot instead of numbers (`dist/camera/shots.js` reads it, `dist/camera/frame.js`

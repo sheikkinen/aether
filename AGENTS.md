@@ -133,6 +133,7 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 | `sit_on` | `{sit_on: who, on: horse}` or `on: prop:<model>.<point>` | seated astride an animal's back, or on a prop's rest point; faces its front |
 | `sag`, `arch`, `slump` | `{slump: who, strength: 0.6}` | the trunk, by a strength 0-1; `sag` may take `side` |
 | `twist` | `{twist: who, side: left, strength: 0.5}` | the trunk turns |
+| `hold_hands` | `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}` | both arms (one, for `grip: wrist`); see Hands below |
 
 The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left_of`, `face`), `sit_on`, limbs, qualities,
 `look_at`, `on_ground` again. A step that would break a met constraint is undone and reported missed.
@@ -147,6 +148,30 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
 - `left_of` only orders two figures for the camera; put the order in `position` as well, so the solve need not swap them.
 - Qualities (`arch`, `twist`, `slump`, `sag`) stop where a met hand or foot would move; on a figure with reaches, keep
   the strength at 0.5 or below, or drop the quality.
+
+### Hands (B-25)
+
+- **Elbow, knee and palm words** on `reach` and `contact`: `elbow:` or `knee:` takes `out`, `down`, `back`, `forward`,
+  `in` or `up` (the figure's own: `out` is away from its body), and the solve leans the joint that way. `palm:` takes a
+  word (`down`, `up`, `forward`, `back`, `in`, `out`) or `{toward: point}`. A palm counts within 20°; a miss says so:
+  `MISSED by palm 27° off (3.3 cm)`. Words only, never angles.
+- **Grips:** `hands: {right: point, left: fist}` on a figure (or `hands: fist` for both). Words: `relaxed` (the
+  default), `open`, `fist`, `point` (index out), `grasp`, `pinch`, `interlaced`. A body without finger bones (the
+  mannequin, the Angel) says `hands: <Name>: fist not shown (...)` in the report.
+- **Holding hands:** `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}`. Grips: `clasp` (the default),
+  `interlaced`, or `wrist` with a wrist for the second point (`[conan.rightHand, nefertiti.leftWrist]`: only his arm
+  moves, and she keeps her own reach). It sets the grips itself, takes `at:` and an `elbow:` word, and is met within
+  2 cm and 20°. Two riders can hold hands.
+- **Overlap lines:** the report ends with one `overlap:` line per pair: `clear`, `hands held, otherwise clear`,
+  `touch near ...` (2 cm or less) or `Nefertiti's right forearm is 4.3 cm inside Conan near the chest`, and a line when
+  a forearm or hand is more than 4 cm inside its own trunk. Overlaps are reported, never solved: move the figures or
+  the targets. `--strict` exits 1 past 3 cm. The render page prints the same lines.
+- **Close-up on a body part:** `"close-up, front, on seraph.rightHand and devil.leftHand"` (one or two figure points,
+  `close-up` or `extreme-close-up`), in `camera:`, in a beat, or as a named close-up:
+  `closeups: [{name: hands, shot: "close-up, front, on seraph.rightHand and devil.leftHand"}]`, rendered with
+  `node render.mjs scene.yaml out/ --closeup hands`.
+- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s: use it to
+  try placements before a render.
 
 ## 6. Shots
 
@@ -243,9 +268,12 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 | `contact ...: MISSED` | give `at:` a point in front of the bodies, or use two `reach`es to one point |
 | `left_of` met but the picture is the other way round | the shot's side flips it: for a pair, the shot's first subject is on the left |
 | `readable: ... turn reads as 14 px` | a closer shot, or a stronger turn |
+| `MISSED by palm 27° off (3.3 cm)` | drop the palm word, or give the elbow a word that lets the hand turn |
+| `hands: X: fist not shown` | that body has no finger bones: use `conan`, `human` or `human-full` |
+| `overlap: X's forearm is 6 cm inside Y` | stand the two further apart, or aim the hand further out from the body |
 | `warning: resolution ... will not open in the studio` | use one of 1280x720, 1024x1024, 1536x1024, 1024x1536, 1920x1080 |
 
-Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); nothing stops a hand inside a body. A scene file name and every
+Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); nothing stops a hand inside a body, but the `overlap:` lines say so. A scene file name and every
 file it names (backgrounds, `local:` bodies) are relative to the scene's folder.
 
 ## 10. Recipes
@@ -319,6 +347,82 @@ constraints:
   - {on_ground: seraph}
   - {on_ground: conan}
 camera: {shot: "full two-shot, on seraph and conan"}
+```
+
+**Holding hands on horseback** (needs the animals; fingers interlaced, with a close-up on the hands):
+
+```yaml
+figures:
+  - {name: Seraph, character: human, props: [{prop: wings}, {prop: halo}]}
+  - {name: Devil, character: conan}
+animals:
+  - {model: horse-white, clip: Idle, time: 0, position: [0, 0, 0], turn: 0, size: 1}
+  - {model: horse, clip: Idle, time: 0, position: [-1.1, 0, 0], turn: 0, size: 1}
+constraints:
+  - {on_ground: horse-white}
+  - {on_ground: horse}
+  - {sit_on: seraph, on: horse-white}
+  - {sit_on: devil, on: horse}
+  - {hold_hands: [seraph.rightHand, devil.leftHand], grip: interlaced}
+  - {look_at: seraph, target: devil.face}
+camera: {shot: "full two-shot, front, on devil and seraph"}
+closeups:
+  - {name: hands, shot: "close-up, front, on seraph.rightHand and devil.leftHand"}
+```
+
+**Seized by the wrist** (his hand closes round her wrist as she reaches toward him):
+
+```yaml
+figures:
+  - {name: Conan, character: conan, position: [-0.35, 0.99, 0]}
+  - {name: Nefertiti, character: human, position: [0.35, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: nefertiti}
+  - {face: conan, toward: nefertiti}
+  - {face: nefertiti, toward: conan}
+  - {distance: [conan, nefertiti], metres: 0.75}
+  - {reach: nefertiti.leftHand, target: conan.chest, offset: [-0.15, -0.3, 0.3]}
+  - {hold_hands: [conan.rightHand, nefertiti.leftWrist], grip: wrist}
+camera: {shot: "medium two-shot, three-quarter left, on conan and nefertiti"}
+```
+
+**Pointing** (one finger out; a profile close-up shows it best):
+
+```yaml
+figures:
+  - {name: Conan, character: conan, position: [-0.8, 0.99, 0], hands: {right: point, left: fist}}
+  - {name: Nefertiti, character: human, position: [0.8, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: nefertiti}
+  - {face: conan, toward: nefertiti}
+  - {face: nefertiti, toward: conan}
+  - {reach: conan.rightHand, target: nefertiti.face, offset: [0, -0.1, 1.0], elbow: down, palm: down}
+camera: {shot: "medium two-shot, three-quarter left, on conan and nefertiti"}
+closeups:
+  - {name: finger, shot: "close-up, profile right, on conan.rightHand"}
+```
+
+**An embrace** (arms round each other's backs). It renders with nothing missed, but `--strict` exits 1 on its overlap
+line (her forearm about 4 cm inside his chest, out of sight behind him): render it without `--strict`.
+
+```yaml
+figures:
+  - {name: Conan, character: conan, position: [-0.2, 0.99, 0]}
+  - {name: Nefertiti, character: human, position: [0.2, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: nefertiti}
+  - {face: conan, toward: nefertiti}
+  - {face: nefertiti, toward: conan}
+  - {distance: [conan, nefertiti], metres: 0.3}
+  - {reach: conan.rightHand, target: nefertiti.back, offset: [0.13, -0.1, -0.06], elbow: out, palm: {toward: nefertiti.chest}, within: 4}
+  - {reach: conan.leftHand, target: nefertiti.back, offset: [-0.13, -0.1, -0.06], elbow: out, palm: {toward: nefertiti.chest}, within: 4}
+  - {reach: nefertiti.rightHand, target: conan.back, offset: [0.15, 0, -0.06], elbow: down, within: 4}
+  - {reach: nefertiti.leftHand, target: conan.back, offset: [-0.15, 0, -0.06], elbow: down, within: 4}
+  - {look_at: nefertiti, target: conan.neck}
+camera: {shot: "medium two-shot, three-quarter right, on conan and nefertiti"}
 ```
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).

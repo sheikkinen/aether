@@ -57,6 +57,7 @@ The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
 
 **Composing from relations**
 - `constraints:` instead of angles: `pose`, `on_ground`, `distance`, `left_of`, `face`, `look_at`, `reach`, `contact`, `attach`, `sit_on` (astride a horse or on a seat), and the qualities `sag`, `twist`, `arch`, `slump`. The report says each one is met or missed by how much.
+- Hands (B-25): `elbow:`, `knee:` and `palm:` words on a reach, grips (`hands: {right: point}`: fist, point, grasp, pinch, open, interlaced), `hold_hands` (clasp, interlaced or round a wrist, also between riders), `overlap:` report lines (clear, touch or how deep, never solved; `--strict` fails past 3 cm), close-ups on a body part (`close-up, on seraph.rightHand and devil.leftHand`) and `render.mjs --solve-only` (no pictures, under 2 s).
 
 **Camera and shot lists**
 - Film shots in words (`camera: {shot: "medium two-shot, low angle, on conan and nefertiti"}`): extreme close-up to extreme wide, two-shots (medium, close, cowboy (knees up) or full), over the shoulder; angles, sides and lenses. A two-shot's sides are measured from the pair's own line, so both faces show. A low or worm's-eye angle that the floor would flatten moves in with the wide lens, so it still looks up.
@@ -64,7 +65,7 @@ The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
 
 **Studio and tools**
 - The studio edits all of it, including the Constraints, Viewpoints and Beats cards. It can draw through a running ComfyUI and open your own props and rigged characters from disk ([docs/studio.md](docs/studio.md)).
-- Errors print as one line and a hint (`--debug` for the stack). 30 fast test files (`npm test`); no downloads or GPU needed.
+- Errors print as one line and a hint (`--debug` for the stack). 36 fast test files (`npm test`); no downloads or GPU needed.
 
 ## Minimal scene
 
