@@ -117,6 +117,10 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
 - Every `to`, `target`, `toward` and `at` is **one** point; two hands on two points are two constraints.
 - An arm reaches about 0.6 m from the shoulder: for a hand on another body, stand the two 0.4 to 0.7 m apart
   (`distance`); a `reach` that misses by tens of centimetres means they stand too far apart.
+- **A tall figure holding a shorter one** (`height:` 1.95 and 1.62): his hands reach her shoulders, not her waist or
+  belly. Stand them 0.4 m apart (`distance`), aim both hands at `leftShoulder` and `rightShoulder` (or `back` with
+  `within: 8`), and give her hands his `chest`. A hold that misses by a few centimetres reads as a hold: add
+  `within: 6` rather than spend a render. Aim one `look_at` at the other's `neck` when both look at each other.
 - `left_of` only orders two figures for the camera; put the order in `position` as well, so the solve need not swap them.
 - Qualities (`arch`, `twist`, `slump`, `sag`) stop where a met hand or foot would move; on a figure with reaches, keep
   the strength at 0.5 or below, or drop the quality.
