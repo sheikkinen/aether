@@ -70,12 +70,13 @@ const MEASURES = {
  * the way asked (`palm`, degrees), which must be within 20° too; a figure's own pressed hands (B-27) also give `palms`,
  * `fingers` and `low` (praying.js), and a finger word on a contact or hold its `fingers`, each within its tolerance. */
 export function measure(world, c) {
-  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null, ...hands} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
-  const met = miss <= (c.within ?? (unit === '°' ? 5 : 2)), palm = c.palm ? palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]) : held;
+  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null, tolerance: own = null, ...hands} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
+  const tolerance = c.within ?? own ?? (unit === '°' ? 5 : 2), met = miss <= tolerance, palm = c.palm ? palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]) : held;
   if (c.fingers && hands.fingers === undefined) hands.fingers = fingersMiss(world, c, [c.a, c.b]);
   const word = fingerWord(c), held2 = handsHeld(hands), extra = Object.keys(hands).length ? {...hands, word} : {};
-  if (palm === null) return {miss, unit, met: met && held2, ...extra};
-  return {miss, unit, met: met && held2 && palm <= PALM_TOLERANCE, palm, ...extra};
+  const within = own === null ? {} : {tolerance};   // praying's own (praying.js), for the report line
+  if (palm === null) return {miss, unit, met: met && held2, ...within, ...extra};
+  return {miss, unit, met: met && held2 && palm <= PALM_TOLERANCE, palm, ...within, ...extra};
 }
 
 /** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
@@ -87,11 +88,11 @@ export function constraintLabel(raw) {
 
 /** One report line: number, the constraint as written, and met or the miss; a miss by a hand's turn alone (palm, palms,
  * fingers, a wrist under its elbow) leads with that, as `MISSED by fingers 40° from up (0.2 cm, palms 6°)`. */
-export function reportLine(n, raw, {miss, unit, met, palm = null, word = null, ...hands}) {
+export function reportLine(n, raw, {miss, unit, met, palm = null, word = null, tolerance = null, ...hands}) {
   const amount = `${miss.toFixed(1)}${unit === 'cm' ? ' cm' : '°'}`, turned = palm === null ? '' : `, palm ${palm.toFixed(0)}°`;
   const parts = handParts(hands, word), rest = parts.map(part => `, ${part.text}`).join('');
   if (met) return `${n}. ${constraintLabel(raw)}: met (${amount}${turned}${rest})`;
-  const there = miss <= (raw.within ?? 2), over = parts.filter(part => part.over);
+  const there = miss <= (raw.within ?? tolerance ?? 2), over = parts.filter(part => part.over);
   if (there && over.length) {
     const others = [amount + turned, ...parts.filter(part => !part.over).map(part => part.text)].join(', ');
     return `${n}. ${constraintLabel(raw)}: MISSED by ${over.map(part => part.text).join(', ')} (${others})`;

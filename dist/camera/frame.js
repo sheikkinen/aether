@@ -12,6 +12,7 @@ import {pointOf} from '../constraints/refs.js';
 import {pointIn} from '../constraints/points.js';
 import {rollCamera} from './roll.js';
 import {fingersOf} from '../constraints/praying.js';
+import {handPoints} from '../hand-points.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const LOOK_UP = new Set(['low', 'worms-eye']), FLAT_UP = 20, CENTRED = .05;   // a low angle that looks up less than this many degrees (of its 30) reads as nearly level
@@ -111,7 +112,8 @@ function partBalls(world, ref, reach) {
   const centre = pointIn(world, ref), side = ref.kind === 'figure' ? HAND_SIDE[ref.point] : null;
   if (!side) return [[centre, reach]];
   const rig = builtOf(world, ref), wrist = figurePoint(rig, side === 'L' ? 'leftWrist' : 'rightWrist');
-  return [[wrist.clone(), reach / 2], [wrist.addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x), reach / 2]];
+  const tips = handPoints(rig, side)?.fingertips ?? wrist.clone().addScaledVector(fingersOf(rig, side), HAND_LENGTH * rig.actor.scale.x);   // measured, on a hand with fingers
+  return [[wrist, reach / 2], [tips, reach / 2]];
 }
 
 /** A close-up on one or two body parts (B-25): a small ball round each part (and round a hand's fingertips, B-27),

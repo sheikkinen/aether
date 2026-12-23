@@ -19,8 +19,8 @@ import {collisionLines} from './collide.js';
 import {applyQuality, QUALITIES} from './qualities.js';
 import {landmarks, watched} from './readable.js';
 import {sitOn} from './seat.js';
-import {BEND_WORDS, bendPole, fingersWay, reachFigure} from './hands.js';
-import {bothHands, fingerWord, handsHeld, pressedMiss} from './praying.js';
+import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
+import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
@@ -67,14 +67,14 @@ function reachTo(world, end, target, c = {}) {
 /** Press a figure's own two hands together (B-27, praying): each elbow lean tried from the same start until the hands
  * meet flat with the fingers as asked and the wrists above the elbows, else the closest is kept (praying.js). */
 function pressBest(world, c, middle, rightward) {
-  const entry = entryOf(world, c.a), start = structuredClone(entry.joints), way = fingersWay(world, c.a, fingerWord(c));
+  const entry = entryOf(world, c.a), start = structuredClone(entry.joints), way = pressedWay(world, c);
   let best = null;
   for (const lean of pressLeans(c)) {
     entry.joints = structuredClone(start);
     world.refresh(c.a);
     pressHands(builtOf(world, c.a), entry, middle, rightward, () => world.refresh(c.a), lean, way);
-    const found = pressedMiss(world, c), held = found.miss <= (c.within ?? 2) && handsHeld(found);
-    const score = (held ? 0 : 1000) + found.miss + found.palms / 10 + (found.fingers ?? 0) / 10 + found.low;
+    const found = pressedMiss(world, c), held = found.miss <= (c.within ?? found.tolerance) && handsHeld(found);
+    const score = (held ? 0 : 1000) + found.miss + (found.palms + found.fingers + found.parallel) / 10 + found.tips / 2 + Math.max(0, found.thumbs ?? 0) + found.low + found.high;
     if (!best || score < best.score) best = {score, joints: structuredClone(entry.joints)};
     if (held) break;
   }
@@ -94,7 +94,7 @@ function meet(world, c) {
   const middle = c.at ? pointIn(world, c.at, c.offset) : a.clone().lerp(b, 0.5), across = b.clone().sub(a);
   if (across.lengthSq() < 1e-10) across.set(1, 0, 0);
   across.normalize().multiplyScalar(c.gap / 2);
-  if (bothHands(c)) pressBest(world, c, middle, c.a.point === 'leftHand' ? across : across.clone().negate());
+  if (bothHands(c)) pressBest(world, c, middle, across.normalize().multiplyScalar(Math.max(0.002, pressGap(builtOf(world, c.a))) / 2 * (c.a.point === 'leftHand' ? 1 : -1)));   // B-27: a palm's thickness apart
   else if (isEnd(c.a) && isEnd(c.b)) {
     reachTo(world, c.a, middle.clone().sub(across), c);
     reachTo(world, c.b, middle.clone().add(across), c);
@@ -102,7 +102,7 @@ function meet(world, c) {
   else reachTo(world, c.b, c.at ? middle : a, c);
 }
 
-const reachable = ref => /^(left|right)(Hand|Foot|Wrist|Ankle|Sole)$|^(wrist|ankle)[LR]$|Foot[LR]$/.test(ref.point ?? '');   // every limb end LIMB_OF names (B-23: a wrist moves too)
+const reachable = ref => /^(left|right)(Hand|Foot|Wrist|Ankle|Sole|Fingertips|Heel|Thumb)$|^(wrist|ankle)[LR]$|Foot[LR]$/.test(ref.point ?? '');   // every limb end LIMB_OF names (B-23: a wrist moves too)
 
 /** Turn a figure's or animal's head toward a point (a prop has none). */
 function lookTo(world, c) {

@@ -8,6 +8,7 @@ import {characterBounds} from '../characters.js';
 import {animalBounds} from '../animals.js';
 import {contactPoint, propPoints, scenePropBounds} from '../scene-props.js';
 import {jointsOfRig} from '../animal-rig.js';
+import {HAND_POINTS, handAxes, handPoints} from '../hand-points.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -67,6 +68,9 @@ export function jointPoint(rig, joint) {
 
 /** A figure's named point or joint in the world. */
 export function figurePoint(rig, point) {
+  const [side, field] = HAND_POINTS[point] ?? [];
+  const measured = side && handPoints(rig, side)?.[field];   // B-27: a hand with finger bones, by structure
+  if (measured) return measured;
   const onSkin = skinPoint(rig, point);
   if (onSkin) return onSkin;
   const [joint, offset, frame = joint] = FIGURE_POINTS[point] ?? [point, [0, 0, 0]];
@@ -142,12 +146,17 @@ export function pointIn(world, ref, offset = [0, 0, 0]) {
   return namedPoint(world, ref).add(V(...offset).applyAxisAngle(V(0, 1, 0), entityYaw(world, ref)));
 }
 
-/** A hand's axes in its wrist's frame: where its fingers point and its palm's normal. Every hand hangs fingers down
- * at rest; the mannequin's palm faces forward, a skinned body's faces the thigh (as measured on Conan's skin; the
- * women's hands are too sparse to measure). */
+/** A hand's axes in its wrist's frame: where its fingers point and its palm's normal. A hand with finger bones (a
+ * skinned body's, or the hand prop) is measured from its posed bones (B-27, hand-points.js): the middle finger's line and
+ * the palm's normal from its finger chains. A hand without them hangs fingers down, its palm forward on a body of
+ * shapes and toward the thigh on a skin. */
 export function palmAxes(rig, side) {
-  const own = rig.handAxes?.[side], prop = rig.propNodes?.some(piece => piece.hand && piece.joint === 'wrist' + side);
-  if (own && !prop) return {fingers: own.fingers.clone(), palm: own.palm.clone()};   // B-27: the skin's own hand, measured (skinned.js)
+  const measured = handAxes(rig, side);
+  if (measured) {
+    const toWrist = rig.joints['wrist' + side].getWorldQuaternion(new T.Quaternion()).invert();
+    const fingers = measured.fingers.applyQuaternion(toWrist), palm = measured.normal.applyQuaternion(toWrist);
+    return {fingers, palm: palm.sub(fingers.clone().multiplyScalar(palm.dot(fingers))).normalize()};
+  }
   const inward = side === 'L' ? -1 : 1;
   return {fingers: V(0, -1, 0), palm: skinOf(rig) ? V(inward, 0, 0) : V(0, 0, 1)};
 }

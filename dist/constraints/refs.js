@@ -40,6 +40,9 @@ export const FIGURE_POINTS = Object.freeze({
   leftShoulder: ['shoulderL', [0, 0.06, 0], 'chest'], rightShoulder: ['shoulderR', [0, 0.06, 0], 'chest'],
   leftElbow: ['elbowL', [0, 0, 0]], rightElbow: ['elbowR', [0, 0, 0]],
   leftHand: ['wristL', [0, -0.07, 0]], rightHand: ['wristR', [0, -0.07, 0]],
+  leftFingertips: ['wristL', [0, -0.17, 0]], rightFingertips: ['wristR', [0, -0.17, 0]],   // B-27: measured on a hand with
+  leftHeel: ['wristL', [0, -0.035, 0]], rightHeel: ['wristR', [0, -0.035, 0]],                // finger bones (hand-points.js);
+  leftThumb: ['wristL', [0.03, -0.08, 0.01]], rightThumb: ['wristR', [-0.03, -0.08, 0.01]],   // these on one without
   leftHip: ['hipL', [0, 0, 0]], rightHip: ['hipR', [0, 0, 0]], leftKnee: ['kneeL', [0, 0, 0.06]], rightKnee: ['kneeR', [0, 0, 0.06]],
   leftFoot: ['ankleL', [0, -0.105, 0.06]], rightFoot: ['ankleR', [0, -0.105, 0.06]],
   leftWrist: ['wristL', [0, 0, 0]], rightWrist: ['wristR', [0, 0, 0]], leftAnkle: ['ankleL', [0, 0, 0]], rightAnkle: ['ankleR', [0, 0, 0]],
@@ -55,6 +58,7 @@ export const LIMB_OF = Object.freeze({
   leftWrist: ['shoulderL', 'elbowL', 'wristL'], rightWrist: ['shoulderR', 'elbowR', 'wristR'],
   leftAnkle: ['hipL', 'kneeL', 'ankleL'], rightAnkle: ['hipR', 'kneeR', 'ankleR'],
   leftSole: ['hipL', 'kneeL', 'ankleL'], rightSole: ['hipR', 'kneeR', 'ankleR'],
+  ...Object.fromEntries(['Fingertips', 'Heel', 'Thumb'].flatMap(part => [['left' + part, ['shoulderL', 'elbowL', 'wristL']], ['right' + part, ['shoulderR', 'elbowR', 'wristR']]])),   // B-27
 });
 
 const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;

@@ -6,6 +6,7 @@ import {aimTurn, hingeAngle, limbEnd} from './two-bone.js';
 import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 import {figurePoint, jointPoint, palmAxes} from './points.js';
 import {LIMB_OF} from './refs.js';
+import {pressAxes} from '../hand-points.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const DEG = 180 / Math.PI;
@@ -87,9 +88,10 @@ function frameTurn(a, b, c, d) {
   return new T.Quaternion().setFromRotationMatrix(to.multiply(from.transpose()));
 }
 
-/** Turn a hand at its wrist so its palm faces `toward` (a world direction) with its fingers as near `up` as that allows. */
-export function turnPalm(rig, figure, side, toward, up, refresh) {
-  const {fingers, palm} = palmAxes(rig, side), normal = toward.clone().normalize();
+/** Turn a hand at its wrist so its palm faces `toward` (a world direction) with its fingers as near `up` as that allows;
+ * `axes` (wrist frame) are the hand's to turn, else palmAxes's. */
+export function turnPalm(rig, figure, side, toward, up, refresh, axes = palmAxes(rig, side)) {
+  const {fingers, palm} = axes, normal = toward.clone().normalize();
   const along = up.clone().sub(normal.clone().multiplyScalar(up.dot(normal))).normalize();
   const flatFingers = fingers.clone().sub(palm.clone().multiplyScalar(fingers.dot(palm))).normalize();
   const world = frameTurn(flatFingers, palm, along, normal), elbow = rig.joints['wrist' + side].parent;
@@ -108,8 +110,8 @@ export function turnPalm(rig, figure, side, toward, up, refresh) {
 export function pressHands(rig, figure, middle, across, refresh, pole = null, way = null) {
   const up = way ?? V(0, 1, 0).applyQuaternion(worldTurn(rig.joints.chest)), half = across.clone().normalize();
   for (let pass = 0; pass < 3; pass++) {
-    turnPalm(rig, figure, 'L', half, up, refresh);
-    turnPalm(rig, figure, 'R', half.clone().negate(), up, refresh);
+    turnPalm(rig, figure, 'L', half, up, refresh, pressAxes(rig, 'L') ?? palmAxes(rig, 'L'));   // B-27: heel to fingertip, on a hand
+    turnPalm(rig, figure, 'R', half.clone().negate(), up, refresh, pressAxes(rig, 'R') ?? palmAxes(rig, 'R'));   // with finger bones
     reachWith(rig, figure, 'leftHand', middle.clone().sub(across), refresh, null, pole?.('shoulderL'));
     reachWith(rig, figure, 'rightHand', middle.clone().add(across), refresh, null, pole?.('shoulderR'));
   }
