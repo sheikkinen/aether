@@ -6,6 +6,7 @@ import {animalJointNode, builtOf, entityBounds, entityRoot, entityYaw, figurePoi
 import {lookError} from './limbs.js';
 import {animalLookError} from './animal-ik.js';
 import {leftGap} from './placement.js';
+import {attachMiss, spotsOf} from './attach.js';
 
 const DEG = 180 / Math.PI;
 const CM = 100;
@@ -52,6 +53,7 @@ const MEASURES = {
   look_at: (world, c) => lookMiss(world, c) * DEG,
   reach: (world, c) => endPoint(world, c.end).distanceTo(pointIn(world, c.target, c.offset)) * CM,
   contact: (world, c) => Math.max(0, pointIn(world, c.a).distanceTo(pointIn(world, c.b)) - c.gap) * CM,
+  attach: attachMiss,
 };
 
 /** A resolved constraint's miss in its unit, and whether it is met. */
@@ -75,6 +77,7 @@ export function reportLine(n, raw, {miss, unit, met}) {
 /** The two world points a constraint joins, for drawing it in the studio: an end and its target, two ends, two
  * entities, an entity and what it faces or looks at, or (on_ground) the lowest point and the floor below it. */
 export function guideEnds(world, c) {
+  if (c.kind === 'attach') return [figurePoint(builtOf(world, c.parts[0]), c.parts[0].point), spotsOf(world, c)[0]];
   if (c.kind === 'reach') return [endPoint(world, c.end), pointIn(world, c.target, c.offset)];
   if (c.kind === 'contact' || c.kind === 'distance' || c.kind === 'left_of') return [pointIn(world, c.a), pointIn(world, c.b)];
   if (c.kind === 'face') return [entityRoot(world, c.who), pointIn(world, c.toward, c.offset)];

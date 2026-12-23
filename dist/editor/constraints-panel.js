@@ -8,13 +8,13 @@ import {guideEnds, measure, reportLine, constraintLabel} from '../constraints/me
 import {reportScene, resolvedConstraints, solveScene, solveWorld} from '../constraints/solve.js';
 import {jointIdsOfRig} from '../animal-rig.js';
 import {ANIMALS} from '../animals.js';
-import {SCENE_PROPS} from '../scene-props.js';
+import {propPoints} from '../scene-props.js';
 import {PRESETS} from '../rig.js';
 import {$, editor, status} from './context.js';
 import {camera, canvas, scene} from './view.js';
 import {pointIn} from '../constraints/points.js';
 
-const ADDABLE = ['on_ground', 'distance', 'left_of', 'face', 'look_at', 'reach', 'contact'];
+const ADDABLE = ['on_ground', 'distance', 'left_of', 'face', 'look_at', 'reach', 'contact', 'attach'];
 const CLICKS = {on_ground: 1};
 let picking = null;   // while adding: {kind, picks: [references]}
 
@@ -51,7 +51,7 @@ function entityAt(object) {
 function pickable({kind, index}) {
   if (kind === 'figure') return Object.keys(FIGURE_POINTS);
   if (kind === 'animal') return jointIdsOfRig(ANIMALS[editor.state.animals[index].model].rig);
-  return [...Object.keys(SCENE_PROPS[editor.state.props[index].model].points ?? {}), 'top', 'centre'];
+  return [...Object.keys(propPoints(editor.state.props[index])), 'top', 'centre'];
 }
 
 /** The reference a click picks: the nearest named point of what was hit, else the floor point under the pointer. */
@@ -74,6 +74,7 @@ function constraintFrom(kind, [first, second]) {
   if (kind === 'on_ground') return {on_ground: whole(first)};
   if (kind === 'reach') return {reach: first, target: second};
   if (kind === 'contact') return {contact: [first, second]};
+  if (kind === 'attach') return {attach: first, to: second};   // B-20: a wrist, ankle or sole, then the prop's point
   if (kind === 'distance') return {distance: [whole(first), whole(second)], metres: 1};
   if (kind === 'left_of') return {left_of: [whole(first), whole(second)], from: 'camera'};
   if (kind === 'face') return {face: whole(first), toward: second};

@@ -5,7 +5,7 @@
 import {JOINTS} from '../rig.js';
 import {jointIdsOfRig} from '../animal-rig.js';
 import {ANIMALS} from '../animals.js';
-import {SCENE_PROPS} from '../scene-props.js';
+import {contactPoint, propPoints} from '../scene-props.js';
 
 export const MAX_CONSTRAINTS = 32;
 
@@ -19,6 +19,7 @@ export const KINDS = Object.freeze({
   look_at: {required: ['target'], optional: ['offset']},
   reach: {required: ['target'], optional: ['offset']},
   contact: {required: [], optional: ['at', 'offset', 'gap']},
+  attach: {required: ['to'], optional: ['gap']},
 });
 const COMMON = ['within'];
 
@@ -31,6 +32,8 @@ export const FIGURE_POINTS = Object.freeze({
   leftHand: ['wristL', [0, -0.07, 0]], rightHand: ['wristR', [0, -0.07, 0]],
   leftHip: ['hipL', [0, 0, 0]], rightHip: ['hipR', [0, 0, 0]], leftKnee: ['kneeL', [0, 0, 0.06]], rightKnee: ['kneeR', [0, 0, 0.06]],
   leftFoot: ['ankleL', [0, -0.105, 0.06]], rightFoot: ['ankleR', [0, -0.105, 0.06]],
+  leftWrist: ['wristL', [0, 0, 0]], rightWrist: ['wristR', [0, 0, 0]], leftAnkle: ['ankleL', [0, 0, 0]], rightAnkle: ['ankleR', [0, 0, 0]],
+  leftSole: ['ankleL', [0, -0.105, 0.06]], rightSole: ['ankleR', [0, -0.105, 0.06]],   // B-20: where a nail or a footrest meets the body
 });
 
 /** The limb each end point moves: root joint, hinge joint and end joint of the chain. */
@@ -39,6 +42,9 @@ export const LIMB_OF = Object.freeze({
   leftFoot: ['hipL', 'kneeL', 'ankleL'], rightFoot: ['hipR', 'kneeR', 'ankleR'],
   wristL: ['shoulderL', 'elbowL', 'wristL'], wristR: ['shoulderR', 'elbowR', 'wristR'],
   ankleL: ['hipL', 'kneeL', 'ankleL'], ankleR: ['hipR', 'kneeR', 'ankleR'],
+  leftWrist: ['shoulderL', 'elbowL', 'wristL'], rightWrist: ['shoulderR', 'elbowR', 'wristR'],
+  leftAnkle: ['hipL', 'kneeL', 'ankleL'], rightAnkle: ['hipR', 'kneeR', 'ankleR'],
+  leftSole: ['hipL', 'kneeL', 'ankleL'], rightSole: ['hipR', 'kneeR', 'ankleR'],
 });
 
 const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -73,7 +79,7 @@ export function entityOf(names, text, who) {
  * named points; every entity also offers centre and top (of its box). */
 export function pointNames(scene, {kind, index}) {
   const own = kind === 'figure' ? [...Object.keys(FIGURE_POINTS), ...JOINTS.map(([id]) => id)]
-    : kind === 'animal' ? jointIdsOfRig(ANIMALS[scene.animals[index].model].rig) : Object.keys(SCENE_PROPS[scene.props[index].model].points ?? {});
+    : kind === 'animal' ? jointIdsOfRig(ANIMALS[scene.animals[index].model].rig) : Object.keys(propPoints(scene.props[index]));
   return [...own, 'centre', 'top'];
 }
 
@@ -133,6 +139,7 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
   if (kind === 'face') return {kind, who: entity(raw.face), toward: point(raw.toward), ...extra};
   if (kind === 'look_at') return {kind, who: entity(raw.look_at), target: point(raw.target), ...extra};
   if (kind === 'reach') return {kind, end: limbEnd(point(raw.reach), who), target: point(raw.target), ...extra};
+  if (kind === 'attach') return attachOf(raw, names, point, who, extra);
   const [a, b] = pairOf(raw.contact, who).map(point);
   demand(isLimbEnd(a) || isLimbEnd(b), `${who}: contact needs a hand or foot on one side`);
   return {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra};
@@ -145,6 +152,19 @@ const isLimbEnd = ref => (ref.kind === 'figure' && Object.hasOwn(LIMB_OF, ref.po
 function limbEnd(ref, who) {
   demand(isLimbEnd(ref), `${who}: reach moves a hand or foot (leftHand, rightHand, leftFoot, rightFoot, or an animal's frontFootL...)`);
   return ref;
+}
+
+/** An attach (B-20): one figure's wrists, ankles, soles, hands or feet (one, or a list side by side) fixed to a point;
+ * the point's kind (a prop's contact point: pin, rest or grip; else pin) says how. */
+function attachOf(raw, names, point, who, extra) {
+  const list = Array.isArray(raw.attach) ? raw.attach : [raw.attach];
+  demand(list.length >= 1 && list.length <= 4, `${who}: attach names one body part or a list of up to 4`);
+  const parts = list.map(point);
+  for (const part of parts) demand(part.kind === 'figure' && Object.hasOwn(LIMB_OF, part.point ?? ''), `${who}: attach fixes a figure's wrist, ankle, sole, hand or foot (leftWrist, rightAnkle, leftSole, ...)`);
+  demand(parts.every(part => part.index === parts[0].index), `${who}: the parts of one attach belong to one figure`);
+  const to = point(raw.to), spot = to.kind === 'prop' ? contactPoint(propPoints(names.scene.props[to.index])[to.point] ?? [0, 0, 0]) : null;
+  demand(raw.gap === undefined || raw.gap <= 0.5, `${who}: gap must be 0-0.5 metres`);
+  return {kind: 'attach', parts, to, how: spot?.kind ?? 'pin', facing: spot?.facing ?? null, gap: raw.gap ?? 0.1, ...extra};
 }
 
 /** Check a scene's constraints against its figures, animals and props; returns a copy as written. */

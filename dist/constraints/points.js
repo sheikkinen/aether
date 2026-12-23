@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.js';
 import {FIGURE_POINTS} from './refs.js';
 import {characterBounds} from '../characters.js';
 import {animalBounds} from '../animals.js';
-import {SCENE_PROPS, scenePropBounds} from '../scene-props.js';
+import {contactPoint, propPoints, scenePropBounds} from '../scene-props.js';
 import {jointsOfRig} from '../animal-rig.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -15,6 +15,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const SKIN_PARTS = Object.freeze({
   leftHand: {bones: ['Hand.L'], joint: 'wristL'}, rightHand: {bones: ['Hand.R'], joint: 'wristR'},
   leftFoot: {bones: ['Foot.L', 'ball_l'], joint: 'ankleL', sole: true}, rightFoot: {bones: ['Foot.R', 'ball_r'], joint: 'ankleR', sole: true},
+  leftSole: {bones: ['Foot.L', 'ball_l'], joint: 'ankleL', sole: true}, rightSole: {bones: ['Foot.R', 'ball_r'], joint: 'ankleR', sole: true},
 });
 const SKINNED_JOINTS = new Set(['root', 'spine', 'chest', 'neck', 'head', ...['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'shoulder2', 'elbow2', 'wrist2']
   .flatMap(joint => [joint + 'L', joint + 'R'])]);
@@ -31,6 +32,8 @@ function skinOf(rig) {
 function partVertices(rig, mesh, part) {
   rig.partVertices ??= {};
   if (rig.partVertices[part]) return rig.partVertices[part];
+  const twin = part.replace('Sole', 'Foot');
+  if (twin !== part) return rig.partVertices[part] = partVertices(rig, mesh, twin);
   const wanted = new Set(SKIN_PARTS[part].bones.map(name => mesh.skeleton.bones.findIndex(bone => bone.name === name)).filter(i => i >= 0));
   const {skinIndex, skinWeight} = mesh.geometry.attributes, picked = [];
   for (let i = 0; i < skinIndex.count; i++) {
@@ -107,6 +110,9 @@ export function entityYaw(world, ref) {
   return Math.atan2(front.x, front.z);
 }
 
+/** A prop's scene entry (its own points with it), or its model alone when the world has no scene. */
+const propEntry = (world, ref) => world.state?.props?.[ref.index] ?? {model: builtOf(world, ref).id};
+
 /** A named point of an entity (null: its root) in the world, before any offset. */
 function namedPoint(world, ref) {
   if (!ref.point) return entityRoot(world, ref);
@@ -118,7 +124,15 @@ function namedPoint(world, ref) {
   if (ref.kind === 'figure') return figurePoint(built, ref.point);
   if (ref.kind === 'animal') return animalJointNode(built, ref.point).getWorldPosition(V());
   built.actor.updateMatrixWorld(true);
-  return built.actor.localToWorld(V(...SCENE_PROPS[built.id].points[ref.point]));
+  return built.actor.localToWorld(V(...contactPoint(propPoints(propEntry(world, ref))[ref.point]).at));
+}
+
+/** The way a prop's contact point faces, in the world (B-20); null for a plain point or anything but a prop point. */
+export function facingIn(world, ref) {
+  if (ref.kind !== 'prop' || !ref.point) return null;
+  const facing = contactPoint(propPoints(propEntry(world, ref))[ref.point] ?? [0, 0, 0]).facing, built = builtOf(world, ref);
+  if (!facing) return null;
+  return V(...facing).applyQuaternion(built.actor.getWorldQuaternion(new T.Quaternion())).normalize();
 }
 
 /** A reference in the world, `offset` added in the entity's facing frame (+X its left, +Y up, +Z its front); a world

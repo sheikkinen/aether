@@ -6,6 +6,7 @@ import {$, editor, status} from './context.js';
 import {bounds, draw, viewPreset} from './view.js';
 import {applyAll} from './figures.js';
 import {range} from './range.js';
+import {contactPointControls} from './contact-points.js';
 
 /** The scene's props (none: an empty list). */
 export const sceneProps = () => editor.state.props || [];
@@ -26,7 +27,9 @@ export function propControls(entry) {
   const note = document.createElement('p');
   note.className = 'note';
   note.textContent = 'A prop stands still: it has no moves.';
-  move.replaceChildren(note);
+  const points = document.createElement('div');
+  move.replaceChildren(note, points);
+  contactPointControls(points, entry, editor.prop);   // B-20
   const slider = (label, min, max, step, value, set) => range(place, label, min, max, step, value, given => {
     set(given);
     changed();

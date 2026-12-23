@@ -20,6 +20,7 @@ import {applyAll} from './editor/figures.js';
 import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, removeFromScene, setCharacter, setPreset} from './editor/panels.js';
 import {resetAnimalJoint} from './editor/animal-joints.js';
 import {setupConstraints} from './editor/constraints-panel.js';
+import {setupContactPoints} from './editor/contact-points.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
   sceneText, setPicture} from './editor/files.js';
 
@@ -37,6 +38,7 @@ async function fetchModelFile(file, kind) {
 
 setupCards();
 setupConstraints(refresh);
+setupContactPoints();
 await loadPoses(async name => {
   const answer = await fetch('poses/' + name);
   if (!answer.ok) throw Error('Missing poses/' + name);
