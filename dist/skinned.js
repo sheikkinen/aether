@@ -2,8 +2,10 @@
 // own joints. Each named bone takes its joint's turn from rest, after one fixed turn that lays the bone along Aether's
 // segment at rest (the model's arms hang at another angle than Aether's); its skin follows by the weights painted in
 // Blender, so hips, waist and shoulders bend as one surface. Bones without a joint follow their parent;
-// fingers fan out a little (FINGER_SPREAD), so a render shows five digits rather than fingers lying behind each other.
+// fingers fan out a little, so a render shows five digits rather than fingers lying behind each other, and take the
+// figure's grip (B-25, fingers.js).
 import {SECOND_SHOULDER, withSecondArms} from './second-arms.js';
+import {fingerChains, fingerTurns} from './fingers.js';
 
 /** Aether's joint for each model bone; a side's names end in .L or .R in the model and L or R in Aether. */
 const BONE_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head'};
@@ -17,37 +19,6 @@ for (const side of ['L', 'R']) {
     [`Thigh.${side}`]: 'knee' + side, [`Shin.${side}`]: 'ankle' + side});
 }
 const STRAIGHT_ON = {Hand: 'Forearm', Hand2: 'Forearm2'};   // a hand goes on straight from its forearm
-const FINGER_SPREAD = 15, THUMB_SPREAD = 22;   // degrees each finger turns per finger away from the middle one; the thumb's
-
-/** Each finger root's turn in the model's rest frame, fanning a hand's fingers about its palm's normal; others none. A
- * finger is a three-bone chain under a hand; the one whose root is nearest the wrist is the thumb. */
-function fingerSpreads(T, bones) {
-  const at = i => new T.Vector3(...bones[i].head), spreads = bones.map(() => new T.Quaternion());
-  const kids = bones.map((_, i) => bones.flatMap((b, j) => b.parent === i ? [j] : []));
-  const chainEnd = i => kids[i].length === 1 && kids[kids[i][0]].length === 1 && !kids[kids[kids[i][0]][0]].length;
-  bones.forEach((hand, h) => {
-    if (!/^Hand2?\./.test(hand.name)) return;
-    const roots = [], walk = i => kids[i].forEach(k => chainEnd(k) ? roots.push(k) : walk(k));
-    walk(h);
-    if (roots.length !== 5) return;
-    const wrist = at(h), tip = i => at(kids[kids[i][0]][0]);
-    roots.sort((a, b) => at(a).distanceTo(wrist) - at(b).distanceTo(wrist));
-    const [thumb, ...fingers] = roots, forward = new T.Vector3();
-    fingers.forEach(i => forward.add(tip(i).sub(at(i))));
-    const across = at(fingers[0]).sub(at(fingers[3])), normal = across.clone().cross(forward).normalize();
-    fingers.sort((a, b) => at(a).dot(across) - at(b).dot(across));   // little finger first, index last
-    const middle = fingers[2];
-    const away = (i, degrees) => {   // the turn about the normal that takes finger i away from the middle finger
-      const q = new T.Quaternion().setFromAxisAngle(normal, degrees * Math.PI / 180), dir = tip(i).sub(at(i)), mid = tip(middle).sub(at(middle));
-      return dir.clone().applyQuaternion(q).angleTo(mid) > dir.angleTo(mid) ? q : q.invert();
-    };
-    fingers.forEach((i, n) => { if (i !== middle) spreads[i] = away(i, FINGER_SPREAD * Math.abs(n - 2)); });
-    spreads[thumb] = away(thumb, THUMB_SPREAD);
-  });
-  return spreads;
-}
-
-
 /** A lit (Lambert) material wearing a baked skin ({width, height, data}, RGBA rows from the top) in the body's UV map, with
  * the CPU renderer's lookup of it. */
 export function bakedMaterial(T, skin) {
@@ -138,7 +109,9 @@ export function makeSkinnedBody(T, rig, model, material) {
   secondArms.bind(mesh.skeleton, mesh.bindMatrix);
   rig.secondArms = secondArms;
   rig.actor.add(body);
-  const turns = restTurns(T, info, rest), spreads = fingerSpreads(T, info);
+  const turns = restTurns(T, info, rest), chains = fingerChains(T, info);
+  let gripped = null, spreads = fingerTurns(T, info, null, chains);
+  rig.fingerHands = chains.map(chain => chain.side);   // the sides whose fingers a grip can pose (B-25)
   const head = name => new T.Vector3(...info[byName[name]].head);
   const thighs = head('Thigh.L').add(head('Thigh.R')).multiplyScalar(0.5), hips = rest.hipL.p.clone().add(rest.hipR.p).multiplyScalar(0.5);
   const pelvisFromRoot = head('Pelvis').sub(thighs).multiplyScalar(scale).add(hips).sub(rest.root.p);   // where the pelvis sits against the root joint
@@ -148,7 +121,9 @@ export function makeSkinnedBody(T, rig, model, material) {
   // OpenPose keypoints on the skin, not on Aether's joints: a joint's bone, or a face point (`offset`, in Aether's head
   // frame) from the head bone.
   rig.keypoint = (id, offset) => offset ? boneOf.head.localToWorld(new T.Vector3(...offset).divideScalar(scale)) : boneOf[id].getWorldPosition(new T.Vector3());
-  return function poseSkinnedBody() {
+  return function poseSkinnedBody(hands = null) {
+    const key = JSON.stringify(hands);
+    if (key !== gripped) { spreads = fingerTurns(T, info, hands, chains); gripped = key; }
     const now = jointFrames(T, rig), world = [];
     info.forEach((b, i) => {
       const joint = BONE_JOINT[b.name] ?? (b.name.startsWith('Clavicle.') ? 'chest' : null);   // a collarbone rides on the chest

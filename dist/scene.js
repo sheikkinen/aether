@@ -14,6 +14,7 @@ import {readConstraints} from './constraints/refs.js';
 import {MAX_ROLL, readCamera} from './camera/shots.js';
 import {withDefaults} from './scene-defaults.js';
 import {readBeats} from './beats.js';
+import {readHands} from './grips.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -38,7 +39,7 @@ export const activeFigure = scene => scene.figures[scene.active];
 /** Place a character rig where its figure stands, pose it and hang its props. */
 export function placeFigure(rig, figure, halo) {
   rig.actor.position.set(figure.position[0], 0, figure.position[2]);
-  rig.apply({rootY: figure.position[1], joints: figure.joints, halo});
+  rig.apply({rootY: figure.position[1], joints: figure.joints, halo, hands: figure.hands ?? null});
   attachProps(rig, figure.props);
 }
 
@@ -98,7 +99,7 @@ function readFigure(raw, index, fallback) {
   const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw, fallback);
   return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
-    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, who)};
+    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, who), ...readHands(raw.hands, who)};
 }
 
 /** A figure's own height in metres (B-24): only written when given. */
