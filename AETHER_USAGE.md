@@ -451,8 +451,10 @@ props:
 
 A scene naming a `local:` file that is not open still opens. The prop is built empty and listed as
 "golgotha-hill.glb (file missing)"; the figure stands as the Angel's mannequin, listed the same way and not choosable.
-**Find file…** shows while anything is missing (its tooltip names the files) and takes them, several at once.
-`node render.mjs` finds `local:` files beside the scene file first, then in `dist/models/`, and stops with the places it
+Before it asks, the studio fetches each missing file once from its own served `models/props/`, then `models/` (B-23):
+a copy placed in `dist/models/props/` opens with no prompt. **Find file…** shows while anything is still missing (its
+tooltip names the files) and takes them, several at once. `node render.mjs` finds `local:` files beside the scene file
+first, then in `dist/models/`, `dist/models/props/` and `dist/models/animals/`, and stops with the places it
 looked when one is missing. A body to open is made with `tools/aether/make_body.py` in game-engine
 (`docs/cookbook-aether-custom-figures.md`).
 

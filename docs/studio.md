@@ -146,7 +146,9 @@ pose qualities (`sag`, `twist`, `arch`, `slump`) and the readability warning are
 and no upload. A prop file becomes a prop like the built-in ones, and *Add point* gives it contact points. A rigged,
 skinned body (a MakeHuman/MPFB `game_engine`, Mixamo, Daz Genesis, SMPL, Unreal or Rigify skeleton, found by the bone
 maps) becomes a character that poses, solves and settles like the others and wears its own picture. The scene names
-them `local:<file name>`; a scene opened without the files still opens, and **Find file…** asks for them. Details:
+them `local:<file name>`; a scene opened without the files still opens. The studio first tries its own served
+`models/props/` and `models/` (a copy placed in `dist/models/props/` opens with no prompt), and **Find file…** asks
+for the rest. Details:
 [AETHER_USAGE.md](../AETHER_USAGE.md), "Props and characters from files".
 
 ## Workflow integration

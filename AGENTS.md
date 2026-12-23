@@ -116,6 +116,11 @@ Animals: horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, h
 Their clips include Idle, Walk, Gallop, Eating; an unknown clip is refused with the list. A rider:
 `{on_ground: horse}` then `{sit_on: conan, on: horse}`. Props: triceratops, cross, hill.
 
+Your own `.glb` prop or body is `model: local:<file name>`. `render.mjs` looks for the file beside the scene, then in
+`dist/models/`, `dist/models/props/` and `dist/models/animals/`. The studio first fetches its own served
+`models/props/<file>`, then `models/<file>`, so a copy in `dist/models/props/` opens with no prompt; only a file
+in neither place is asked for with **Find file…**.
+
 ## 8. Beats (shot lists for cut scenes)
 
 A scene may carry `beats:`, up to 8 pictures of the same set and cast. Each beat is `{name, shot, narration?,

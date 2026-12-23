@@ -1,6 +1,7 @@
 // Prop file…, New character… and Find file… (B-22): props and characters from the user's disk, named `local:<file
 // name>` in the scene. A scene naming such a file opens without it; Find file… shows while any is missing and takes
-// it again. The files stay in this tab; nothing is uploaded.
+// it again. The files stay in this tab; nothing is uploaded. Before it asks, the studio's own served models/props/ and
+// models/ are tried once per file (B-23).
 import {$, editor, status} from './context.js';
 import {addPropFile, missingProps} from '../local-props.js';
 import {addCharacterFile, missingCharacters} from '../local-characters.js';
@@ -8,8 +9,24 @@ import {disposeSceneProp} from '../scene-props.js';
 import {CHARACTERS} from '../characters.js';
 import {localFile, localName} from '../import/local-names.js';
 import {rebuildFigures} from './figures.js';
+import {fetchLocalFiles} from '../local-fetch.js';
 
 let menusChanged = () => {};
+const tried = new Set();   // local: ids already looked for among the served files
+
+/** Open the scene's missing files that the studio serves itself, each looked for once; redraws when one opens. */
+async function openServedFiles() {
+  const wanted = [...missingCharacters(editor.state), ...missingProps(editor.state)].filter(id => !tried.has(id));
+  if (!wanted.length) return;
+  const skip = new Set(tried);
+  wanted.forEach(id => tried.add(id));
+  const opened = await fetchLocalFiles(editor.state, fetch, skip);
+  if (!opened.length) return;
+  rebuildFigures();
+  rebuildProps();
+  menusChanged();
+  status('Opened from the studio\'s models: ' + opened.join(', '));
+}
 
 /** Wire a button to its hidden file input of the page (so a file can also be given to the input itself): the input's
  * files go to `take`, and the same file may be picked again. */
@@ -55,6 +72,7 @@ export function showMissingFiles() {
   button.hidden = !still.length;
   button.title = still.length ? 'Find on your disk: ' + still.join(', ') : '';
   button.textContent = still.length ? `Find file… (${still.length})` : 'Find file…';
+  if (still.length) openServedFiles().catch(error => status(error.message, true));
 }
 
 /** Wire the three buttons; `changed` refills the character and add menus and redraws, `addProp(id)` adds a prop. */

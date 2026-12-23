@@ -35,7 +35,7 @@ It runs locally, entirely in JavaScript: no image-generation API, account, CDN o
 
 **Studio and tools**
 - The studio edits all of it, including the Constraints, Viewpoints and Beats cards. It can draw through a running ComfyUI and open your own props and rigged characters from disk ([docs/studio.md](docs/studio.md)).
-- Errors print as one line and a hint (`--debug` for the stack). 27 fast test files (`npm test`); no downloads or GPU needed.
+- Errors print as one line and a hint (`--debug` for the stack). 28 fast test files (`npm test`); no downloads or GPU needed.
 
 ## Minimal scene
 
