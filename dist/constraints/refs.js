@@ -162,9 +162,15 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
   if (kind in ONE_LINE) return {kind, ...ONE_LINE[kind](raw, {point, entity, names, who}), ...extra};
   if (kind === 'attach') return attachOf(raw, names, point, who, extra);
   if (kind === 'hold_hands') return holdOf(raw, point, who, extra);
+  return contactOf(raw, point, who, extra);
+}
+
+/** A contact: two points, one a hand or foot, meeting at `at` (else halfway), with its hand words. */
+function contactOf(raw, point, who, extra) {
   const [a, b] = pairOf(raw.contact, who).map(point);
   demand(isLimbEnd(a) || isLimbEnd(b), `${who}: contact needs a hand or foot on one side`);
-  return withHandWords(raw, {kind, a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra}, [a, b], point, who);
+  const c = {kind: 'contact', a, b, at: raw.at === undefined ? null : point(raw.at), gap: raw.gap ?? 0.03, ...extra};
+  return withHandWords(raw, c, [a, b], point, who);
 }
 
 /** A reach or contact with its hand words (B-25), checked against the figure ends it moves: elbow, knee, palm (a word or
