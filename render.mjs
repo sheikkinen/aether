@@ -17,6 +17,7 @@ import {pngBytes} from './node/png-write.mjs';
 import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
 import {closeupViews, layCloseups} from './node/closeups.mjs';
 import {solveScene} from './dist/constraints/solve.js';
+import {applyShot} from './dist/camera/frame.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -50,7 +51,8 @@ function checkCamera(entry) {
 function useCloseupCamera(state, name) {
   const closeup = (state.closeups || []).find(c => c.name === name);
   ensure(closeup, 'No close-up named ' + name);
-  state.camera = {...state.camera, ...closeup.camera, fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};   // the scene camera's floor
+  const {shot, roll, ...camera} = state.camera;   // the close-up's own camera, its own roll or none (B-19)
+  state.camera = {...camera, ...closeup.camera, fov: Math.max(15, closeup.camera.fov), projection: 'perspective'};   // the scene camera's floor
 }
 
 /** The scene's close-ups that have pictures, laid onto shown (node/closeups.mjs): the picture and where they were used. */
@@ -82,6 +84,7 @@ async function render(input, out, closeupName) {
   const solved = state.constraints?.length ? solveScene(state, built) : null;   // B-18: constraints posed into joints
   if (solved) for (const line of solved.report) console.error(line);
   const bounds = solved ? sceneBounds(rigs, built.animals, built.props) : built.bounds;
+  if (state.camera.shot) applyShot(state, built);   // B-19: the named shot, framed on the figures as solved
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);

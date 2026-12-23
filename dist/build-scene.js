@@ -8,6 +8,7 @@ import {createAnimal, placeAnimal} from './animals.js';
 import {createSceneProp, placeSceneProp} from './scene-props.js';
 import {placeFigure, sceneBounds} from './scene.js';
 import {setLook} from './texture.js';
+import {rollCamera} from './camera/roll.js';
 
 /** Dress a figure's rig in a look (none keeps it as built; textures for the textured look) and place and pose it. */
 export function dressFigure(rig, figure, {look = figure.look, textures = null, halo = false} = {}) {
@@ -41,7 +42,7 @@ export async function buildScene(state, {texturesFor = null, halo = state.halo} 
   return {scene, rigs, animals, props, bounds: sceneBounds(rigs, animals, props)};
 }
 
-/** The camera of a scene's camera entry for a picture width by height. */
+/** The camera of a scene's camera entry for a picture width by height, rolled by its roll (B-19). */
 export function sceneCamera(entry, width, height) {
   const aspect = width / height;
   const camera = entry.projection === 'orthographic'
@@ -49,6 +50,5 @@ export function sceneCamera(entry, width, height) {
     : new T.PerspectiveCamera(entry.fov, aspect, .01, 100);
   camera.position.set(...entry.position);
   camera.lookAt(new T.Vector3(...entry.target));
-  camera.updateMatrixWorld(true);
-  return camera;
+  return rollCamera(camera, entry.roll);   // B-19: every pass sees through the rolled camera
 }

@@ -5,7 +5,7 @@ import {ANIMAL_LIST, ANIMALS, animalReady, MAX_ANIMALS} from '../animals.js';
 import {wearsArms, wearsWings} from '../props.js';
 import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH, sceneBounds} from '../scene.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
-import {draw, updateProjection, viewPreset} from './view.js';
+import {aimCamera, draw, updateProjection, viewPreset} from './view.js';
 import {applyAll, lookOf, whenTexturesLoad} from './figures.js';
 import {range} from './range.js';
 import {motionPanel} from './motion-panel.js';
@@ -112,12 +112,20 @@ export function inspector() {
   lens.replaceChildren();
   range(lens, 'FOV °', 15, 95, 1, state.camera.fov, value => {
     state.camera.fov = value;
+    delete state.camera.shot;   // changed by hand (B-19)
     updateProjection();
     draw();
   });
   range(lens, 'Ortho', .6, 12, .1, state.camera.orthoScale, value => {
     state.camera.orthoScale = value;
     updateProjection();
+    draw();
+  });
+  range(lens, 'Roll °', -45, 45, 1, state.camera.roll ?? 0, value => {   // B-19: positive turns the picture counter-clockwise
+    if (value) state.camera.roll = value;
+    else delete state.camera.roll;
+    delete state.camera.shot;
+    aimCamera();
     draw();
   });
 }

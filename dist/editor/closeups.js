@@ -13,8 +13,8 @@ export function saveViewAsCloseup() {
   if (closeups.length >= MAX_CLOSEUPS) return status(`A scene keeps at most ${MAX_CLOSEUPS} close-ups`, true);
   let name = typed || 'close-up ' + (closeups.length + 1);
   for (let n = 2; closeups.some(c => c.name === name); n++) name = (typed || 'close-up') + ' ' + n;
-  const {position, target, fov} = editor.state.camera;
-  editor.state.closeups = [...closeups, {name, camera: {position: position.slice(), target: target.slice(), fov}}];
+  const {position, target, fov, roll} = editor.state.camera;
+  editor.state.closeups = [...closeups, {name, camera: {position: position.slice(), target: target.slice(), fov, ...(roll ? {roll} : {})}}];
   $('closeupName').value = '';
   closeupControls();
   status('Close-up saved: ' + name);
@@ -24,6 +24,9 @@ export function saveViewAsCloseup() {
 function viewCloseup(closeup) {
   const camera = editor.state.camera;
   Object.assign(camera, {position: closeup.camera.position.slice(), target: closeup.camera.target.slice(), fov: Math.max(15, closeup.camera.fov), projection: 'perspective'});   // the scene camera's own floor
+  delete camera.shot;   // B-19: the close-up's own camera, its own roll or none
+  if (closeup.camera.roll) camera.roll = closeup.camera.roll;
+  else delete camera.roll;
   cameraFromState();
   draw();
   status('Viewing close-up: ' + closeup.name);

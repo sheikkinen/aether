@@ -10,6 +10,7 @@ import {checkAnimal} from '../animals.js';
 import {checkSceneProp} from '../scene-props.js';
 import {zipStore} from '../zip.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
+import {viewpointAfterLoad} from './viewpoints-panel.js';
 import {canvas, cameraFromState, draw, poseCanvas, renderPass, syncCamera} from './view.js';
 import {applyAll} from './figures.js';
 import {closeupControls} from './closeups.js';
@@ -147,6 +148,7 @@ export function applyYaml(text, chosen = []) {
   refresh();
   inspector();
   status('Imported scene YAML');
+  viewpointAfterLoad(inspector);   // B-19: a named shot is framed on the figures as loaded
   const state = editor.state;
   findSceneMotions(chosen).then(missing => {
     if (editor.state !== state) return;

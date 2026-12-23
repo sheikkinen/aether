@@ -12,6 +12,7 @@ Relevant implementation:
 
 - `dist/rig.js`: `JOINTS`, `PRESETS`, `defaultState()`, `createRig()`, `posePoints()`, `POSE_KEYS`, `POSE_EDGES`.
 - `dist/scene.js` and `dist/build-scene.js`: the scene file (`readScene`, `newScene`) and its 3D scene and camera (`buildScene`, `sceneCamera`), shared by every headless tool.
+- `dist/camera/`: viewpoints (B-19): `shots.js` the shot names and `readCamera`, `frame.js` `solveShot`/`applyShot`, `roll.js` `rollCamera` used by every camera.
 - `node/passes.mjs` and `node/png-write.mjs`: the pictures `render.mjs` writes, one function each, and the PNG writer.
 - `render.mjs`: the command: reads a scene or preset, frames a preset's camera, writes every picture.
 - `dist/software.js`: CPU rasterizer, projection, z-buffer and depth interpolation.
@@ -138,6 +139,8 @@ camera:
   fov: 42                     # vertical, 15..95 degrees
   projection: perspective     # or orthographic
   orthoScale: 3.6             # vertical span 0.6..12
+  roll: 15                    # optional: degrees about the view axis, -45..45; positive turns the picture counter-clockwise
+  shot: close-up, low angle, on kali   # optional: a named viewpoint solved into the numbers above (Viewpoints, below)
 overlay: {file: sketch.png, opacity: 0.5, shown: true}   # optional: a picture over the viewport (editor); opacity 0..1
 background: {file: room.png}  # optional: behind the figures; render.mjs writes aether-scene.png with it
 # file names are kept to 200 characters
@@ -186,7 +189,7 @@ a knee back), Y the vertical (positive turns toward the animal's left), Z its no
 tail joint shares its turn along all its bones; each hoof or paw is carried with its leg. An unknown joint id is
 refused on import.
 
-Unsupported schema additions must not be presumed functional: there is no collision solver, camera roll,
+Unsupported schema additions must not be presumed functional: there is no collision solver,
 independent dress control, or rendered sequence of frames. Extend the code deliberately if required. One builder
 (`dist/build-scene.js` `buildScene`, `sceneCamera`) turns a scene into its 3D objects and camera for every headless
 tool, so a new kind of scene content is added there once.
@@ -262,7 +265,7 @@ one way only, and a pose past a limit is clamped and reported as missed. Fingers
 the turn it had (its base pose's) except when two hands are pressed together. There is no collision: a hand can enter
 a body or a foot a prop, so aim at the named surface points and keep figures clear of props by `distance`. There is
 no lean of the body: a push reads by the arm alone. The `camera:` entry needs every field (`position`, `target`,
-`fov`, `projection`, `orthoScale`), a perspective camera too.
+`fov`, `projection`, `orthoScale`), a perspective camera too, unless it names a `shot:` (Viewpoints, below).
 
 ### Props
 
@@ -318,7 +321,41 @@ closeups:                    # optional, at most 8
 - The figures must keep the pose the close-up was drawn on: the landing place follows the 3D surface, so a moved
   figure takes its close-ups with it, and a drawing whose body differs from the model's lands only where the two agree.
 - In the studio, Pictures > Close-ups: "Add this view" keeps the current camera as a close-up; each row's View looks
-  through it again, Picture… names its file, Remove drops it. Export and Import keep them.
+  through it again, Picture… names its file, Remove drops it. Export and Import keep them. A close-up's camera may
+  carry a `roll` (one kept from a Dutch angle), which its passes honour.
+
+### Viewpoints (B-19)
+
+A scene may name its camera as a film shot instead of numbers (`dist/camera/shots.js` reads it, `dist/camera/frame.js`
+solves it). Load and render frame the shot on the subject's own landmarks (a figure's eyes, chin, crown, chest, waist,
+mid-thigh and feet; an animal's or prop's box and head) after any constraint solve, and write `position`, `target`,
+`fov` and `roll`; the numbers may be left out. Export writes both. The figures never move.
+
+```yaml
+camera:
+  shot: close-up, low angle, three-quarter left, telephoto, on kali   # one line of words, or the fields below
+  # shot: {size: close-up, subject: kali, angle: low, side: three-quarter-left, lens: telephoto}
+  projection: perspective
+  orthoScale: 3.6
+```
+
+| Field | Choices (default first where optional) |
+|---|---|
+| `size` | `extreme-close-up` (the eyes), `close-up` (chin to crown), `medium-close-up` (chest up), `medium` (waist up), `cowboy` (mid-thigh up), `full` (the whole figure with a little room), `wide` (the figure small), `extreme-wide` (the whole scene, small), `two-shot` (two subjects, both whole), `over-the-shoulder` (behind A's shoulder at B) |
+| `subject` | a figure, animal or prop name as in constraints (`kali`, `horse`, `prop:triceratops`); `[a, b]` or `on a and b` for two-shot and over the shoulder; none for extreme-wide frames the whole scene from the front |
+| `angle` | `eye-level` (the camera at the subject's eyes), `high` (30° down), `low` (30° up), `birds-eye` (straight down), `worms-eye` (from the floor, up to 75° up), `dutch` (eye level, rolled) |
+| `dutch` | with `angle: dutch`: the roll in degrees, 15 by default; positive left (counter-clockwise), negative right; words: `dutch 25 right` |
+| `side` | `front`, `three-quarter-left`, `three-quarter-right`, `profile-left`, `profile-right`, `behind`: turned from the subject's own facing toward its left or right (over the shoulder: which shoulder of A) |
+| `lens` | `normal` (fov 40), `wide` (fov 70), `telephoto` (fov 20); the distance follows from size and lens, so a telephoto close-up stands further back and flattens the face |
+
+Words: short forms are read too (`CU`, `ECU`, `MCU`, `OTS`, `bird's eye`, `wide lens`; `wide` alone is the shot size).
+A misspelt word, a missing subject or an animal or prop without a head for an (extreme) close-up is an error naming
+both. A shot frames the same span on every studio size; seen straight down or from the floor, the span is measured as
+if from the side. Other figures may stand between the camera and the subject: the shot does not avoid them (pick
+another side). In the studio, Camera > Viewpoints (folded at first) has the same menus: any change moves the camera at
+once and shows the line for the scene file; dragging the view, the FOV or Roll slider, or a named view drops the shot
+and keeps what is on screen; the shot is framed again when the picture size changes or Solve moves the figures. "Add
+this view" keeps a viewpoint as a close-up, roll included.
 
 ## 4. Coordinate system and FK
 
@@ -406,7 +443,7 @@ abs(y_cam_i) <= (1-margin) * d_i * tan(FOV/2)
 
 Use a 5–10% NDC margin unless intentional crop is specified. Project actual visible vertices for accurate coverage, not only joint points. AABB corner projection is a conservative rough bound and can overestimate necessary framing; Three.js bounding boxes can include invisible descendants, so filter visibility where required. For head-end compositions, ensure world-axis alignment and image-space alignment independently. The nose can move off-axis when the head turns; measure neck, spine and pelvis as the body axis instead.
 
-Avoid a camera direction exactly parallel to up; provide a small horizontal displacement for top views or explicitly define another up vector in code (the scene file does not expose up/roll).
+Avoid a camera direction exactly parallel to up; provide a small horizontal displacement for top views or explicitly define another up vector in code (the scene file's `roll` turns the camera about its view axis after it is aimed; it has no up vector).
 
 ## 6. Programmatic scene editing and inspection
 

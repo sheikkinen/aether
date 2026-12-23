@@ -5,6 +5,7 @@ import {OrbitControls} from '../vendor/OrbitControls.js';
 import {POSE_EDGES, posePoints} from '../rig.js';
 import {sceneBounds} from '../scene.js';
 import {$, editor, F, V} from './context.js';
+import {rollCamera} from '../camera/roll.js';
 
 export let canvas = $('render');
 export const poseCanvas = $('poseCanvas');
@@ -86,12 +87,21 @@ export function cameraFromState() {
   controls.minDistance = .3;
   controls.maxDistance = 30;
   controls.update();
+  aimCamera();
   controls.addEventListener('change', () => {
     if (editor.applying || editor.exportBusy) return;
+    aimCamera();
     syncCamera();
+    delete editor.state.camera.shot;   // moved by hand: the scene file says what is on screen (B-19)
     $('view').value = 'custom';
     draw();
   });
+}
+
+/** Aim the camera at the orbit target and roll it by the scene's roll (B-19); the orbit controls aim it unrolled. */
+export function aimCamera() {
+  camera.lookAt(controls.target);
+  rollCamera(camera, editor.state.camera.roll);
 }
 
 /** Write the camera as the user has moved it back into the scene. */
@@ -251,6 +261,8 @@ export function viewPreset(view) {
     state.camera.target = [0, .48, center.z];
   }
   state.camera.orthoScale = Math.max(size.y, size.x / aspect(), size.z) * 1.20;
+  delete state.camera.shot;   // a named view is upright and no longer the shot (B-19)
+  delete state.camera.roll;
   editor.applying = true;
   cameraFromState();
   editor.applying = false;

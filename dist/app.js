@@ -20,6 +20,7 @@ import {applyAll} from './editor/figures.js';
 import {addToScene, fillAddMenu, inspector, jointButtons, markCustom, refresh, removeFromScene, setCharacter, setPreset} from './editor/panels.js';
 import {resetAnimalJoint} from './editor/animal-joints.js';
 import {setupConstraints} from './editor/constraints-panel.js';
+import {setupViewpoints, solveViewpoint} from './editor/viewpoints-panel.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
   sceneText, setPicture} from './editor/files.js';
 
@@ -36,7 +37,8 @@ async function fetchModelFile(file, kind) {
 }
 
 setupCards();
-setupConstraints(refresh);
+setupConstraints(() => { solveViewpoint(inspector); refresh(); });   // a solve moves the figures: the shot follows (B-19)
+setupViewpoints(inspector);
 await loadPoses(async name => {
   const answer = await fetch('poses/' + name);
   if (!answer.ok) throw Error('Missing poses/' + name);
@@ -141,6 +143,7 @@ $('resolution').replaceChildren(...STUDIO_RESOLUTIONS.map(({size, label}) => new
 $('resolution').onchange = event => {
   editor.state.resolution = event.target.value.split(',').map(Number);
   updateProjection();
+  solveViewpoint(inspector);   // B-19: the shot framed again for the new picture shape
   refresh();
 };
 $('projection').onchange = event => {

@@ -5,6 +5,7 @@
 // that camera sees the same point (its own depth there agrees). Points the close-up does not see keep the render; the
 // close-up fades out toward its frame's edge, on surfaces it sees edge-on, and where its picture is transparent (a
 // cut-out's backdrop). Model pixels through masks only (D-428); nothing is drawn by code.
+import {rollCamera} from '../dist/camera/roll.js';
 import * as T from '../dist/vendor/three.module.js';
 import {SoftwareRenderer} from '../dist/software.js';
 
@@ -20,6 +21,7 @@ export function closeupCamera({camera}, w, h) {
   const cam = new T.PerspectiveCamera(camera.fov, w / h, .01, 100);
   cam.position.set(...camera.position);
   cam.lookAt(new T.Vector3(...camera.target));
+  rollCamera(cam, camera.roll);   // B-19: a close-up kept from a Dutch view keeps its roll
   cam.updateMatrixWorld(true);
   return cam;
 }

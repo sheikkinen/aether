@@ -9,6 +9,7 @@ import {jointIdsOfRig} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
 import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from './scene-props.js';
 import {readConstraints} from './constraints/refs.js';
+import {MAX_ROLL, readCamera} from './camera/shots.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -174,11 +175,7 @@ export function readScene(raw, resolutionOk) {
   for (const key of ['halo', 'floor', 'skeleton']) { demand(typeof raw[key] === 'boolean', 'Expected boolean for ' + key); scene[key] = raw[key]; }
   demand(Array.isArray(raw.resolution) && raw.resolution.length === 2 && resolutionOk(raw.resolution.map(Number)), 'Unsupported output dimensions');
   scene.resolution = raw.resolution.map(Number);
-  const camera = raw.camera;
-  demand(camera && ['perspective', 'orthographic'].includes(camera.projection) && number(camera.fov, 15, 95) && number(camera.orthoScale, .6, 12), 'Invalid camera settings');
-  for (const key of ['position', 'target']) demand(Array.isArray(camera[key]) && camera[key].length === 3 && camera[key].every(value => number(value, -30, 30)), 'Invalid camera ' + key);
-  demand(new T.Vector3(...camera.position).distanceTo(new T.Vector3(...camera.target)) >= .1, 'Camera and target overlap');
-  scene.camera = {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov, orthoScale: camera.orthoScale, projection: camera.projection};
+  scene.camera = readCamera(raw.camera, scene);   // B-19: roll and shot are optional
   if (raw.overlay !== undefined) {
     const overlay = raw.overlay;
     demand(overlay && typeof overlay.file === 'string' && number(overlay.opacity, 0, 1) && typeof overlay.shown === 'boolean', 'overlay needs file, opacity 0–1 and shown');
@@ -208,7 +205,8 @@ export function readCloseups(list) {
     demand(camera && number(camera.fov, 5, 95), `close-up ${raw.name} needs a camera with fov 5-95`);
     for (const key of ['position', 'target']) demand(Array.isArray(camera[key]) && camera[key].length === 3 && camera[key].every(value => number(value, -30, 30)), `close-up ${raw.name}: invalid camera ${key}`);
     demand(new T.Vector3(...camera.position).distanceTo(new T.Vector3(...camera.target)) >= .05, `close-up ${raw.name}: camera and target overlap`);
-    const closeup = {name: raw.name, camera: {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov}};
+    demand(camera.roll === undefined || number(camera.roll, -MAX_ROLL, MAX_ROLL), `close-up ${raw.name}: roll must be -${MAX_ROLL} to ${MAX_ROLL} degrees`);
+    const closeup = {name: raw.name, camera: {position: camera.position.slice(), target: camera.target.slice(), fov: camera.fov, ...(camera.roll ? {roll: camera.roll} : {})}};
     return raw.file === undefined ? closeup : {name: closeup.name, file: raw.file.slice(0, 200), camera: closeup.camera};
   });
 }
