@@ -182,7 +182,7 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   fingertips in height: `met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)`, or
   `MISSED by tips 3.3 cm (...)`, `MISSED by wrists 2.1 cm below the elbows (...)`. Meet them about 22 cm in front of the
   chest: nearer, a forearm passes into the chest; lower, the wrists drop under the elbows. `elbow: down` keeps the
-  elbows in. The recipe is in § 6.
+  elbows in. The recipe is in § 10.
 - **`fingers: up`, `forward` or `down`** on `contact` and `hold_hands` turns the hands' fingers that way (own-hands
   `contact` defaults to `up`); the line adds `fingers N° from forward`.
 - **Holding hands:** `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}`. Grips: `clasp` (the default),
@@ -485,7 +485,7 @@ constraints:
   - {pose: nefertiti, base: kneeling}
   - {on_ground: nefertiti}
   - {contact: [nefertiti.leftHand, nefertiti.rightHand], at: nefertiti.chest, offset: [0, -0.04, 0.22], elbow: down}
-  - {look_at: nefertiti, target: [0, 0, 1.2]}
+  - {look_at: nefertiti, target: [0, 0, 1.2]}   # the head bowed: a point on the floor in front of her
 camera: {shot: "full shot, three-quarter right, on nefertiti"}
 closeups:
   - {name: hands, shot: "close-up, three-quarter right, on nefertiti.leftHand and nefertiti.rightHand"}
