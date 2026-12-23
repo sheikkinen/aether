@@ -8,13 +8,13 @@ import {guideEnds, measure, reportLine, constraintLabel} from '../constraints/me
 import {reportScene, resolvedConstraints, solveScene, solveWorld} from '../constraints/solve.js';
 import {jointIdsOfRig} from '../animal-rig.js';
 import {ANIMALS} from '../animals.js';
-import {SCENE_PROPS} from '../scene-props.js';
+import {propPoints} from '../scene-props.js';
 import {PRESETS} from '../rig.js';
 import {$, editor, status} from './context.js';
 import {camera, canvas, scene} from './view.js';
 import {pointIn} from '../constraints/points.js';
 
-const ADDABLE = ['on_ground', 'distance', 'left_of', 'face', 'look_at', 'reach', 'contact'];
+const ADDABLE = ['on_ground', 'distance', 'left_of', 'face', 'look_at', 'reach', 'contact', 'attach'];
 const CLICKS = {on_ground: 1};
 let picking = null;   // while adding: {kind, picks: [references]}
 
@@ -51,14 +51,18 @@ function entityAt(object) {
 function pickable({kind, index}) {
   if (kind === 'figure') return Object.keys(FIGURE_POINTS);
   if (kind === 'animal') return jointIdsOfRig(ANIMALS[editor.state.animals[index].model].rig);
-  return [...Object.keys(SCENE_PROPS[editor.state.props[index].model].points ?? {}), 'top', 'centre'];
+  return [...Object.keys(propPoints(editor.state.props[index])), 'top', 'centre'];
 }
 
-/** The reference a click picks: the nearest named point of what was hit, else the floor point under the pointer. */
-function pickAt(event) {
+/** The reference a click picks: the nearest named point of what was hit (only of a `wanted` kind of entity, when
+ * given), else the floor point under the pointer. */
+function pickAt(event, wanted = null) {
   const box = canvas.getBoundingClientRect(), ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((event.clientX - box.left) / box.width * 2 - 1, -(event.clientY - box.top) / box.height * 2 + 1), camera);
-  const hit = ray.intersectObjects(scene.children, true).find(each => each.object.visible && entityAt(each.object));
+  for (const rig of editor.rigs) rig.actor.traverse(node => {   // a skin's bounds are kept from its first pose: raised arms fell outside them
+    if (node.isSkinnedMesh) { node.computeBoundingSphere(); node.boundingBox && node.computeBoundingBox(); }
+  });
+  const hit = ray.intersectObjects(scene.children, true).find(each => each.object.visible && entityAt(each.object) && (!wanted || entityAt(each.object).kind === wanted));
   if (!hit) {
     const floor = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
     return floor ? floor.toArray().map(n => Math.round(n * 100) / 100) : null;
@@ -74,6 +78,7 @@ function constraintFrom(kind, [first, second]) {
   if (kind === 'on_ground') return {on_ground: whole(first)};
   if (kind === 'reach') return {reach: first, target: second};
   if (kind === 'contact') return {contact: [first, second]};
+  if (kind === 'attach') return {attach: first, to: second};   // B-20: a wrist, ankle or sole, then the prop's point
   if (kind === 'distance') return {distance: [whole(first), whole(second)], metres: 1};
   if (kind === 'left_of') return {left_of: [whole(first), whole(second)], from: 'camera'};
   if (kind === 'face') return {face: whole(first), toward: second};
@@ -82,8 +87,9 @@ function constraintFrom(kind, [first, second]) {
 
 /** Take one click while adding; the last click adds the constraint when the scene accepts it. */
 function takePick(event) {
-  const ref = pickAt(event);
-  if (!picking || ref === null) return;
+  if (!picking) return;
+  const ref = pickAt(event, picking.kind === 'attach' ? (picking.picks.length ? 'prop' : 'figure') : null);   // B-20: a body part, then the prop's point
+  if (ref === null) return;
   picking.picks.push(ref);
   if (picking.picks.length < (CLICKS[picking.kind] ?? 2)) return status(`${picking.kind}: picked ${ref}; click the second point`);
   const made = constraintFrom(picking.kind, picking.picks), list = [...(editor.state.constraints ?? []), made];

@@ -10,16 +10,55 @@ import {readGltf} from './import/gltf.js';
 import {addSceneRoots, buildMeshes, buildNodes} from './import/gltf-three.js';
 
 export const MAX_SCENE_PROPS = 8;
+export const CONTACT_KINDS = Object.freeze(['pin', 'rest', 'grip']);
+
+/** The cross's points (B-20), measured off its mesh (models/props/cross.glb, built from beams): the figure hung on it
+ * faces +Z, so its left wrist is nailed at +X. */
+const CROSS_POINTS = {
+  leftNail: {at: [0.66, 2.13, 0.02], kind: 'pin', facing: [0, 0, 1]},     // the crossbeam's front is at z -0.02; a wrist's middle 4 cm before it
+  rightNail: {at: [-0.66, 2.13, 0.02], kind: 'pin', facing: [0, 0, 1]},
+  feetNail: {at: [0, 0.7, 0.07], kind: 'pin', facing: [0, 0, 1]},       // the ankles, heels against the upright, over the footrest
+  footrest: {at: [0, 0.58, 0.18], kind: 'rest', facing: [0, 1, 0]},       // the footrest's top, 0.34 wide, from the upright to z 0.2
+  top: [0, 3.0, -0.11],
+};
 
 /** Each prop: id, menu name, file beside index.html, the words a drawing prompt uses for it, and its named points for
- * constraints (B-18): metres in the prop's own frame as it stands centred on the floor at size 1, read off its mesh. */
+ * constraints (B-18): metres in the prop's own frame as it stands centred on the floor at size 1, read off its mesh.
+ * A point is [x, y, z] (a plain place), or a contact point (B-20) {at: [x, y, z], kind: pin | rest | grip, facing:
+ * [x, y, z]}: a body part nailed there, resting on its surface, or a hand closed on it, the surface facing that way. */
 export const SCENE_PROP_LIST = [
   ['triceratops', 'Triceratops skeleton (fallen)', 'a fallen triceratops skeleton lying on its side', {
     skull: [-0.8, 0.42, 2.3],          // the upturned side of the skull near its edge, knee high
     hornTip: [-0.19, 0.76, 2.95], lowerHornTip: [-1.23, 0.11, 2.25], frill: [-0.04, 1.66, 1.44],
     ribcage: [0.25, 1.26, 0.43], pelvis: [0.82, 1.46, -1.0], tail: [-0.2, 0.15, -2.8]}],
+  ['cross', 'Wooden cross', 'a rough wooden Latin cross with a small footrest', CROSS_POINTS],
 ].map(([id, name, prompt, points]) => Object.freeze({id, name, file: `models/props/${id}.glb`, prompt, points: Object.freeze(points)}));
 export const SCENE_PROPS = Object.freeze(Object.fromEntries(SCENE_PROP_LIST.map(prop => [prop.id, prop])));
+
+/** A point as a contact point: {at, kind, facing}; a plain [x, y, z] has no kind or facing (null). */
+export const contactPoint = point => Array.isArray(point) ? {at: point, kind: null, facing: null} : point;
+
+/** A prop entry's points: its model's, with the scene's own `points:` added or moved over them (B-20). */
+export const propPoints = entry => ({...(SCENE_PROPS[entry.model]?.points ?? {}), ...(entry.points ?? {})});
+
+const isTriple = (value, limit) => Array.isArray(value) && value.length === 3 && value.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= limit);
+
+/** Check a scene prop's own `points:` (name to [x, y, z] or {at, kind, facing}); returns a copy, or null when absent. */
+export function readPropPoints(raw, who) {
+  if (raw === undefined || raw === null) return null;
+  const fail = message => { throw Error(`${who}: ${message}`); };
+  if (typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length > 16) fail('points must map at most 16 names to points');
+  return Object.fromEntries(Object.entries(raw).map(([name, point]) => {
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(name)) fail(`point name ${name} must be a word`);
+    if (isTriple(point, 30)) return [name, point.slice()];
+    const {at, kind, facing, ...rest} = point ?? {};
+    if (!isTriple(at, 30)) fail(`point ${name} needs at: [x, y, z] metres`);
+    if (!CONTACT_KINDS.includes(kind)) fail(`point ${name}: kind must be ${CONTACT_KINDS.join(', ')}`);
+    if (!isTriple(facing, 1e3) || Math.hypot(...facing) < 1e-6) fail(`point ${name}: facing must be a direction [x, y, z]`);
+    if (Object.keys(rest).length) fail(`point ${name} takes no ${Object.keys(rest)[0]}`);
+    return [name, {at: at.slice(), kind, facing: facing.slice()}];
+  }));
+}
 
 const LOADED = {};   // each loaded prop: its read glTF file and its decoded base-colour picture (null without one)
 

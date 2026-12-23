@@ -13,8 +13,14 @@ import {defaultState, JOINTS, PRESETS} from '../rig.js';
 import {placeFigure} from '../scene.js';
 import {placeAnimal} from '../animals.js';
 import {placeSceneProp} from '../scene-props.js';
+import {attachParts, restParts} from './attach.js';
+import {fitBodies} from './settle.js';
+import {collisionLines} from './collide.js';
 
-const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['reach', 'contact'], ['look_at'], ['on_ground']];
+const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['fit'], ['reach', 'contact', 'attach'], ['rest'], ['look_at'], ['on_ground']];
+
+/** The phase a constraint is met in: a rest attach after the limbs (B-20), every other by its kind. */
+const phaseOf = c => c.kind === 'attach' && c.how === 'rest' ? 'rest' : c.kind;
 
 /** The world a solve works in: the scene state, its built rigs, animals and props, and how to re-pose one entity. */
 export function solveWorld(state, {rigs, animals = [], props = []}, halo = false) {
@@ -85,6 +91,7 @@ function attemptsFor(world, c) {
     distance: [() => placeAtDistance(world, c, 0), () => placeAtDistance(world, c, 1)],
     left_of: [() => placeLeftOf(world, c, 0), () => placeLeftOf(world, c, 1)], face: [() => placeFacing(world, c)],
     reach: [() => reachTo(world, c.end, pointIn(world, c.target, c.offset))], contact: [() => meet(world, c)], look_at: [() => lookTo(world, c)],
+    attach: [() => (c.how === 'rest' ? restParts : attachParts)(world, c)],
   };
   return ways[c.kind];
 }
@@ -124,8 +131,9 @@ function meetOne(world, c, kept) {
 export function solveScene(state, built, {halo = false} = {}) {
   const world = solveWorld(state, built, halo), list = resolvedConstraints(state), kept = [];
   for (const phase of PHASES) {
+    if (phase[0] === 'fit') fitBodies(world, list);   // B-20: held bodies placed and settled before their limbs
     list.forEach((c, i) => {
-      if (!phase.includes(c.kind)) return;
+      if (!phase.includes(phaseOf(c))) return;
       meetOne(world, c, kept.filter(other => other !== c));
       if (measure(world, c).met && !kept.includes(c)) kept.push(c);
     });
@@ -136,6 +144,6 @@ export function solveScene(state, built, {halo = false} = {}) {
 /** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */
 export function reportScene(state, built, {halo = false, world = solveWorld(state, built, halo)} = {}) {
   const results = resolvedConstraints(state).map(c => measure(world, c));
-  state.constraint_report = results.map((result, i) => reportLine(i + 1, state.constraints[i], result));
+  state.constraint_report = [...results.map((result, i) => reportLine(i + 1, state.constraints[i], result)), ...collisionLines(world, resolvedConstraints(state))];
   return {report: state.constraint_report, missed: results.filter(result => !result.met).length};
 }

@@ -267,6 +267,59 @@ a body or a foot a prop, so aim at the named surface points and keep figures cle
 no lean of the body: a push reads by the arm alone. The `camera:` entry needs every field (`position`, `target`,
 `fov`, `projection`, `orthoScale`), a perspective camera too, unless it names a `shot:` (Viewpoints, below).
 
+### Contact points and attach (B-20)
+
+A prop's named point may be a **contact point**: where a body part is fixed, with a kind and the way its surface faces.
+
+| Kind | Meaning |
+|---|---|
+| `pin` | the part is fixed at the point (a nail through the wrist); a pinned hand's palm turns out along the facing, the back of the hand on the wood |
+| `rest` | the part sits on the surface and may not pass below it (a footrest under the soles); a sole lies flat on it |
+| `grip` | the hand is brought there and closes on it as it is (fingers are never changed) |
+
+Points come from the prop's registry entry (`dist/scene-props.js`); a scene's prop entry may add points or move them
+for that scene under `points:` (at most 16), as `[x, y, z]` (a plain point) or `{at: [x, y, z], kind: pin, facing:
+[0, 0, 1]}`, metres in the prop's own frame at size 1 (it turns and grows with the prop). The studio's prop panel
+lists them under **Contact points**; **Add point** takes one click on the prop (the facing is the surface normal
+there), and a model point whose kind is changed is copied into the scene's `points:`.
+
+**The cross** (`prop:cross`, size 1, turn 0): a rough wooden Latin cross 3.0 m high, facing +Z, its upright 0.22 m
+wide, the crossbeam 1.7 m long at 2.02-2.24 m, a footrest (suppedaneum) with its top at 0.58 m and a title board
+above. Its points: `leftNail` [0.66, 2.13, 0.02] and `rightNail` [-0.66, 2.13, 0.02] (pins facing +Z; a figure hung on
+it faces +Z, so its own left wrist goes to `leftNail` at +X), `feetNail` [0, 0.7, 0.07] (a pin before the upright,
+over the footrest), `footrest` [0, 0.58, 0.18] (a rest facing up) and `top`. The points suit Conan's body at size 1.
+
+**New figure points**: `leftWrist`, `rightWrist`, `leftAnkle`, `rightAnkle` (the joints, where a nail goes) and
+`leftSole`, `rightSole` (the foot's lowest point, where a footrest takes it).
+
+**attach** fixes one figure's wrist, ankle, sole, hand or foot to a point; the point's kind says how (a world point or
+a plain point is a pin). A list of up to four parts of one figure goes side by side across the point, `gap` apart
+(default 0.1 m), each left part on the figure's own left:
+
+```yaml
+props:
+  - {model: cross, position: [0, 0, 0], turn: 0, size: 1}
+constraints:
+  - {attach: conan.leftWrist, to: prop:cross.leftNail}                    # a pin: the wrist nailed there
+  - {attach: [conan.leftSole, conan.rightSole], to: prop:cross.footrest}  # a rest: both soles side by side on it
+  - {attach: conan.rightHand, to: [0.3, 1.8, 0.5]}                        # a world point is a pin
+```
+
+**Body fit and settle (gravity without physics).** Before the limbs, a figure pinned at two or more parts is turned
+to face out along its pins' facing and centred between them, its back clear of the surface; then it **settles**: its
+root drops to the lowest height at which every pinned, gripped and resting part can still be reached with no limb
+past 97 % of its length. That is the rest state gravity gives a body hung from its wrists (the arms in a shallow Y,
+the knees bent by what is left). It is worked out in closed form, the same on every machine; there is no simulation.
+`settle: false` on a figure keeps the height it was given (moved only into the reachable band): a figure standing
+tied to a post. Where the figure starts does not matter; give it a free spot near the prop.
+
+**Order with attach**: start poses, placement, then body fit and settle, then limbs (`reach`, `contact`, pin and grip
+attaches), then rests, then heads, then `on_ground` again (leave `on_ground` out for a hanging figure). An attach is
+met when each part is within 2 cm of its spot (a rest: within 2 cm of the surface and on it). After the constraint
+lines the report gives one **collision** line per figure and prop it is attached to: `clear`, `touches the prop near
+<joint>` (up to 2 cm) or `the body is N cm inside the prop near <joint>`, measured against the boxes of the prop's
+meshes, away from the nails (a fixed hand or foot may lie on the wood). It is reported, never solved.
+
 ### Props
 
 A figure may carry props on its joints, so they follow its pose (`dist/props.js`):

@@ -9,11 +9,11 @@ import {LIMB_OF} from './refs.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const DEG = 180 / Math.PI;
-const worldTurn = node => node.getWorldQuaternion(new T.Quaternion());
-const toDegrees = q => new T.Euler().setFromQuaternion(q, 'XYZ').toArray().slice(0, 3).map(angle => angle * DEG);
+export const worldTurn = node => node.getWorldQuaternion(new T.Quaternion());
+export const toDegrees = q => new T.Euler().setFromQuaternion(q, 'XYZ').toArray().slice(0, 3).map(angle => angle * DEG);
 
 /** Write a joint's angles, clamped to the human limits. */
-function setJoint(figure, joint, angles) {
+export function setJoint(figure, joint, angles) {
   figure.joints[joint] = clampJoint(HUMAN_LIMITS, joint, angles).angles.map(angle => Math.round(angle * 1000) / 1000);
 }
 

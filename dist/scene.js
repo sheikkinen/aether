@@ -7,7 +7,7 @@ import {CHARACTERS, characterBounds, characterFor, skinsOf} from './characters.j
 import {animalBounds, ANIMALS, MAX_ANIMALS} from './animals.js';
 import {jointIdsOfRig} from './animal-rig.js';
 import {attachProps, readProps} from './props.js';
-import {MAX_SCENE_PROPS, SCENE_PROPS, scenePropBounds} from './scene-props.js';
+import {MAX_SCENE_PROPS, readPropPoints, SCENE_PROPS, scenePropBounds} from './scene-props.js';
 import {readConstraints} from './constraints/refs.js';
 import {MAX_ROLL, readCamera} from './camera/shots.js';
 
@@ -93,7 +93,13 @@ function readFigure(raw, index) {
   const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw);
   return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
-    ...(props ? {props} : {}), ...(motion ? {motion} : {})};
+    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who)};
+}
+
+/** Whether a figure held by pins or resting settles under its weight (B-20): only `settle: false` is written. */
+function readSettle(settle, who) {
+  demand(settle === undefined || typeof settle === 'boolean', `${who}: settle must be true or false`);
+  return settle === false ? {settle: false} : {};
 }
 
 /** A figure's motion: the file its joints were read from, the move in it (optional) and the moment in seconds. */
@@ -145,7 +151,8 @@ function readSceneProp(raw, index) {
     && number(position[2], -REACH, REACH), `${who}: position must be [x, y, z] like a figure's`);
   demand(number(raw.turn, -360, 360), `${who}: turn must be -360–360 degrees`);
   demand(number(raw.size, .25, 4), `${who}: size must be 0.25–4`);
-  return {model: raw.model, position: position.slice(), turn: raw.turn, size: raw.size};
+  const points = readPropPoints(raw.points, who);
+  return {model: raw.model, position: position.slice(), turn: raw.turn, size: raw.size, ...(points ? {points} : {})};
 }
 
 /** The figures of a version 1 or 2 scene object, unchecked shape aside. */
