@@ -23,6 +23,7 @@ import {closeupViews, layCloseups} from './node/closeups.mjs';
 import {reportError} from './node/hints.mjs';
 import {beatScene} from './dist/beats.js';
 import {stageScene} from './dist/stage.js';
+import {STRICT_DEPTH} from './dist/constraints/overlap.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -119,8 +120,9 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
 
 /** Solve a built scene's constraints and set its camera: the shot, a preset's framing or a close-up's; prints the report. */
 function solveAndFrame(state, built, {input, preset, closeupName}) {
-  const {solved, bounds, lines} = stageScene(state, built);
+  const {solved, bounds, lines, overlap} = stageScene(state, built);
   for (const line of lines) console.error(line);
+  if (strict && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
@@ -162,11 +164,12 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
 }
 
 const OPTIONS = ['--strict', '--debug', '--beats'];
+let overlapFailed = null;   // B-25: --strict fails on an overlap deeper than 3 cm
 const strict = process.argv.includes('--strict'), debug = process.argv.includes('--debug'), beatsWanted = process.argv.includes('--beats');
 const argv = process.argv.slice(2).filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--debug: the stack with an error]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--debug: the stack with an error]');
 else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
@@ -174,6 +177,10 @@ else {
     const solved = await render(args[0], args[1] || 'output', closeupName);
     if (strict && solved?.missed) {
       console.error(`${solved.missed} constraint(s) missed`);
+      process.exitCode = 1;
+    }
+    if (overlapFailed) {
+      console.error(overlapFailed);
       process.exitCode = 1;
     }
   } catch (error) {

@@ -80,7 +80,7 @@ await test('A grip on a body without fingers is accepted and reported as not sho
   const scene = newScene('standing');
   scene.figures = [{...poseFigure('standing', 'angel', [0, 0]), name: 'Olgerd', hands: {left: 'fist', right: 'point'}}, {...poseFigure('standing', 'angel', [0.8, 0]), name: 'Plain'}];
   scene.camera = {position: [0, 1.2, 5], target: [0, 1, 0], fov: 40, projection: 'perspective', orthoScale: 3.6};
-  const state = readScene(scene, () => true), {lines} = stageScene(state, await buildScene(state));
+  const state = readScene(scene, () => true), lines = stageScene(state, await buildScene(state)).lines.filter(line => line.startsWith('hands:'));
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^hands: Olgerd: fist and point not shown \(the \w+ body has no finger bones in its hands\)$/);
   assert.deepEqual(gripLines([{name: 'A', character: 'conan', hands: 'fist'}], [{fingerHands: ['L', 'R']}]), []);
