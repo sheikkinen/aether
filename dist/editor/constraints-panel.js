@@ -13,9 +13,11 @@ import {PRESETS} from '../rig.js';
 import {$, editor, status} from './context.js';
 import {camera, canvas, scene} from './view.js';
 import {pointIn} from '../constraints/points.js';
+import {readabilityLines} from '../constraints/readable.js';
+import {solveViewpoint} from './viewpoints-panel.js';
 
-const ADDABLE = ['on_ground', 'distance', 'left_of', 'face', 'look_at', 'reach', 'contact', 'attach'];
-const CLICKS = {on_ground: 1};
+const ADDABLE = ['on_ground', 'distance', 'left_of', 'face', 'look_at', 'reach', 'contact', 'attach', 'sag', 'twist', 'arch', 'slump'];
+const CLICKS = {on_ground: 1, sag: 1, twist: 1, arch: 1, slump: 1};   // B-21: a pose quality is one click on its figure
 let picking = null;   // while adding: {kind, picks: [references]}
 
 editor.guides = new T.Group();
@@ -76,6 +78,8 @@ function pickAt(event, wanted = null) {
 function constraintFrom(kind, [first, second]) {
   const whole = ref => typeof ref === 'string' ? ref.split('.')[0] : ref;
   if (kind === 'on_ground') return {on_ground: whole(first)};
+  if (kind === 'twist') return {twist: whole(first), side: 'left', strength: 0.5};   // B-21: strength and side are edited in the YAML
+  if (['sag', 'arch', 'slump'].includes(kind)) return {[kind]: whole(first), strength: 0.5};
   if (kind === 'reach') return {reach: first, target: second};
   if (kind === 'contact') return {contact: [first, second]};
   if (kind === 'attach') return {attach: first, to: second};   // B-20: a wrist, ankle or sole, then the prop's point
@@ -154,9 +158,10 @@ let lastMissed = null;   // the count shown last, so the status line follows a s
 function solve(refresh) {
   if (!editor.state.constraints?.length) return status('No constraints to solve', true);
   try {
-    const {missed} = solveScene(editor.state, built(), {halo: editor.state.halo});
+    const {missed, moves} = solveScene(editor.state, built(), {halo: editor.state.halo});
     refresh();
-    status(missed ? `${missed} constraint(s) missed: see the red lines` : 'Every constraint met');
+    const unseen = solveViewpoint() ? readabilityLines(editor.state, moves) : [];   // B-21: framed by the shot, too small to see?
+    status([missed ? `${missed} constraint(s) missed: see the red lines` : 'Every constraint met', ...unseen].join(' · '), unseen.length > 0);
   } catch (error) {
     status(error.message, true);
   }

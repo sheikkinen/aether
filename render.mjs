@@ -17,6 +17,7 @@ import {pngBytes} from './node/png-write.mjs';
 import {backgroundPass, colourPass, depthPass, flatPass, inkPass, keypoints, maskPass, posePass, softwareView} from './node/passes.mjs';
 import {closeupViews, layCloseups} from './node/closeups.mjs';
 import {solveScene} from './dist/constraints/solve.js';
+import {readabilityLines} from './dist/constraints/readable.js';
 import {applyShot} from './dist/camera/frame.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -85,6 +86,11 @@ async function render(input, out, closeupName) {
   if (solved) for (const line of solved.report) console.error(line);
   const bounds = solved ? sceneBounds(rigs, built.animals, built.props) : built.bounds;
   if (state.camera.shot) applyShot(state, built);   // B-19: the named shot, framed on the figures as solved
+  if (solved) for (const line of readabilityLines(state, solved.moves)) {   // B-21: a look or quality too small to see at this shot
+    console.error(line);
+    solved.report.push(line);
+    state.constraint_report.push(line);
+  }
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);

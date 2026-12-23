@@ -17,6 +17,7 @@ import {attachParts, restParts} from './attach.js';
 import {fitBodies} from './settle.js';
 import {collisionLines} from './collide.js';
 import {applyQuality, QUALITIES} from './qualities.js';
+import {landmarks, watched} from './readable.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['fit'], ['reach', 'contact', 'attach'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
 const SHARES = [1, 0.75, 0.5, 0.25];   // a pose quality that would break a met constraint is tried this much weaker (B-21)
@@ -132,18 +133,21 @@ function meetOne(world, c, kept) {
   restore(world, best?.state ?? start);
 }
 
-/** Solve a scene's constraints in place on its built entities; returns the report lines and how many were missed. */
+/** Solve a scene's constraints in place on its built entities; returns the report lines, how many were missed, and
+ * the landmarks each look_at and pose quality moved (`moves`, for readable.js once a shot frames the scene). */
 export function solveScene(state, built, {halo = false} = {}) {
-  const world = solveWorld(state, built, halo), list = world.list, kept = [];
+  const world = solveWorld(state, built, halo), list = world.list, kept = [], moves = [];
   for (const phase of PHASES) {
     if (phase[0] === 'fit') fitBodies(world, list);   // B-20: held bodies placed and settled before their limbs
     list.forEach((c, i) => {
       if (!phase.includes(phaseOf(c))) return;
+      const before = watched(c) ? landmarks(world, c) : null;
       meetOne(world, c, kept.filter(other => other !== c));
+      if (before) moves.push({n: i + 1, c, before, after: landmarks(world, c)});
       if (measure(world, c).met && !kept.includes(c)) kept.push(c);
     });
   }
-  return reportScene(state, built, {halo, world});
+  return {...reportScene(state, built, {halo, world}), moves};
 }
 
 /** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */

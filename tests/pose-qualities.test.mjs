@@ -12,6 +12,8 @@ import {setScenePropFile} from '../dist/scene-props.js';
 import {solveScene} from '../dist/constraints/solve.js';
 import {figurePoint, jointPoint} from '../dist/constraints/points.js';
 import {boxesGltf} from './prop-fixtures.mjs';
+import {readabilityLines} from '../dist/constraints/readable.js';
+import {applyShot} from '../dist/camera/frame.js';
 
 await loadPosesFromDisk();
 
@@ -131,4 +133,25 @@ await test('sag with a side: the knees fall to that side, readable from the fron
     assert.ok(sign * knees > 0.1, `${side}: knees at x ${knees.toFixed(3)}`);
     assert.ok(Math.abs(hips) < 0.02 && Math.abs(shoulders) < 0.02, `${side}: the body stays centred on the upright (${hips}, ${shoulders})`);
   }
+});
+
+await test('Readable at this shot: a move under 1.5 % of the frame height warns, naming the figure, the size in px and the shot', () => {
+  const state = {resolution: [1536, 1024], figures: [{name: 'gestas'}],
+    camera: {position: [0, 1.5, 12], target: [0, 1.5, 0], fov: 40, projection: 'perspective', shot: {size: 'wide'}}};
+  const look = {kind: 'look_at', who: {kind: 'figure', index: 0}}, twist = {kind: 'twist', who: {kind: 'figure', index: 0}};
+  const small = [V(0, 1.7, 0)], moved = (dx, c) => ({c, before: small, after: [V(dx, 1.7, 0)]});
+  const lines = readabilityLines(state, [moved(0.05, look), moved(0.6, twist)]);
+  assert.equal(lines.length, 1, lines.join('\n'));
+  assert.match(lines[0], /^readable: gestas look_at: turn reads as \d px at wide shot \(under 15 px\); use a closer shot or a stronger turn$/);
+  assert.deepEqual(readabilityLines({...state, camera: {...state.camera, position: [0, 1.5, 1.5]}}, [moved(0.05, look)]), [], 'close in, the same turn shows');
+  assert.deepEqual(readabilityLines({...state, camera: {...state.camera, shot: undefined}}, [moved(0.05, look)]), [], 'no shot, no warning');
+});
+
+await test('A solve keeps what each look and quality moved; a wide shot of a small turn warns in the report', async () => {
+  const scene = crossScene([...HUNG, {look_at: 'christ', target: [0.4, 2.6, 3]}, {sag: 'christ', strength: 1, side: 'left'}], {extra: {camera: {shot: 'extreme wide, on christ'}}});
+  const built = await buildScene(scene), {moves} = solveScene(scene, built);
+  assert.deepEqual(moves.map(m => m.c.kind), ['sag', 'look_at'], 'qualities are met before the looks');
+  applyShot(scene, built);
+  const lines = readabilityLines(scene, moves);
+  assert.ok(lines.some(line => /^readable: Christ look_at: turn reads as \d+ px at extreme wide shot/.test(line)), lines.join('\n'));
 });
