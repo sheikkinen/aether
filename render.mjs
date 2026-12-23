@@ -115,7 +115,7 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
   const {solved, bounds, lines} = solveAndFrame(state, built, {input, preset, closeupName});
   const files = solveOnly ? await writeSolved(state, built, lines, out) : await writePasses(state, built, bounds, {input, preset, out, closeupName});
   if (!quiet) console.log(JSON.stringify({output: path.resolve(out), resolution: state.resolution, passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu',
-    ...(solved ? {constraints: {missed: solved.missed, report: solved.report}} : {}), ...(solveOnly ? {passes: [], files} : {})}, null, 2));
+    ...(solved ? {constraints: {missed: solved.missed}} : {}), ...(solveOnly ? {passes: [], files} : {})}, null, 2));   // B-27: the report prints once, above
   return {solved, files};
 }
 

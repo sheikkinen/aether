@@ -125,14 +125,14 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 
 | Kind | Form | What moves |
 |---|---|---|
-| `pose` | `{pose: who, base: kneeling}` | every joint, from a preset: standing, reclining, flight, carrying, fetus, kneeling, on-fours, jack-o, or `rest` |
+| `pose` | `{pose: who, base: kneeling}` | every joint, from a preset: standing, reclining, flight, carrying, fetus, kneeling, on-fours, jack-o, or `rest`; `kneeling` is upright on both knees, thighs and trunk straight up (lean it with `slump` or `arch`) |
 | `on_ground` | `{on_ground: who}`, `feet: both` | the height (also on the hill); with `feet: both` a raised leg too |
 | `distance` | `{distance: [a, b], metres: 1.2}` | the second along the line between them, else the first; props never move |
 | `left_of` | `{left_of: [a, b]}`, `gap: 0.25` | a on the picture's left of b, as the camera sees it |
 | `face` | `{face: who, toward: point}` | the whole figure or animal turns about the vertical |
 | `reach` | `{reach: who.rightHand, target: point}` | that arm or leg; a target out of reach is missed by the distance |
 | `contact` | `{contact: [p, q], at: point}` | both hands/feet named move to meet at `at`, else halfway; a figure's own two hands are pressed palm to palm, fingers up (praying, see Hands) |
-| `look_at` | `{look_at: who, target: point}` | neck and head only |
+| `look_at` | `{look_at: who, target: point}` | neck and head only; to bow the head, aim at the floor in front of the figure (below) |
 | `attach` | `{attach: who.leftWrist, to: prop:cross.leftNail}`; both ankles: `{attach: [who.leftAnkle, who.rightAnkle], to: prop:cross.feetNail}` | the body fitted to fixed points; `to` is one point, so each nail gets its own line |
 | `sit_on` | `{sit_on: who, on: horse}` or `on: prop:<model>.<point>` | seated astride an animal's back, or on a prop's rest point; faces its front |
 | `sag`, `arch`, `slump` | `{slump: who, strength: 0.6}` | the trunk, by a strength 0-1; `sag` may take `side` |
@@ -141,6 +141,13 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 
 The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left_of`, `face`), `sit_on`, limbs, qualities,
 `look_at`, `on_ground` again. A step that would break a met constraint is undone and reported missed.
+
+- **A figure's height:** `position: [x, y, z]` puts the pelvis y metres up. With `on_ground` the y is only a start:
+  the solve lifts or lowers the figure until its lowest point is on the floor, so write 0.99 whatever the pose (a
+  kneeling figure ends with its pelvis near 0.52).
+- **Bowing a head:** `look_at` the floor in front of the figure, from its own pelvis so it holds wherever it stands and
+  faces: `{look_at: who, target: who.pelvis, offset: [0, -1, 1.2]}` standing, `offset: [0, -0.5, 0.9]` kneeling. There
+  is no `bow` word: this line is it.
 
 - Every `to`, `target`, `toward` and `at` is **one** point; two hands on two points are two constraints.
 - An arm reaches about 0.6 m from the shoulder: for a hand on another body, stand the two 0.4 to 0.7 m apart
@@ -197,7 +204,8 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   `close-up` or `extreme-close-up`), in `camera:`, in a beat, or as a named close-up:
   `closeups: [{name: hands, shot: "close-up, front, on seraph.rightHand and devil.leftHand"}]`, rendered with
   `node render.mjs scene.yaml out/ --closeup hands` (or on the render page, after the main pictures). A hand
-  close-up holds the whole hand, wrist to fingertips, with a margin.
+  close-up holds the whole hand, wrist to fingertips, with a margin; on a figure's own two hands pressed together
+  (praying) both hands fill the frame, the chest only round them.
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s: use it to
   try placements before a render.
 
