@@ -1,7 +1,7 @@
 // The fingers of a skinned body (B-25): found by their shape, never their names (Conan's are index_01_l.., the women's
 // finger1-1.L.. behind metacarpals), and turned to a grip (grips.js). A finger is a chain of three bones under a hand;
-// the one whose root is nearest the wrist is the thumb; the others run across the hand from the little finger to the
-// index; the palm is the side the thumb's tip lies on. Only the three chain bones turn: a metacarpal keeps its turn.
+// the one whose root is nearest the wrist is the thumb; the others run across the hand from the little finger (root
+// farthest from the thumb's) to the index; the palm is the side the thumb's tip lies on. Only the three chain bones turn: a metacarpal keeps its turn.
 import {FINGER_NAMES, GRIPS, gripOf} from './grips.js';
 
 const FINGER_SPREAD = 15, THUMB_SPREAD = 22;   // degrees each finger turns per finger away from the middle one; the thumb's
@@ -23,8 +23,9 @@ export function fingerChains(T, bones, roots) {
     roots.sort((a, b) => at(a).distanceTo(wrist) - at(b).distanceTo(wrist));
     const [thumb, ...fingers] = roots, forward = new T.Vector3();
     fingers.forEach(i => forward.add(tip(i).sub(at(i))));
-    const across = at(fingers[0]).sub(at(fingers[3])), normal = across.clone().cross(forward).normalize();
-    fingers.sort((a, b) => at(a).dot(across) - at(b).dot(across));   // little finger first, index last
+    const fromThumb = i => at(i).distanceTo(at(thumb));
+    fingers.sort((a, b) => fromThumb(b) - fromThumb(a));   // little finger first, index (the root beside the thumb's) last
+    const across = at(fingers[3]).sub(at(fingers[0])), normal = across.clone().cross(forward).normalize();
     const middle = fingers.reduce((sum, i) => sum.add(at(i)), new T.Vector3()).divideScalar(4);
     const palm = normal.clone().multiplyScalar(Math.sign(tip(thumb).sub(middle).dot(normal)) || 1);
     return [{hand: h, side, thumb, fingers, chains: Object.fromEntries([[thumb, chainOf(thumb)], ...fingers.map(i => [i, chainOf(i)])]), palm, normal, across}];

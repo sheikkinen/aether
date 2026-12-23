@@ -51,6 +51,17 @@ for (const [body, bones] of Object.entries(BODIES)) {
   });
 }
 
+const INDEX = {conan: /^index_01_[lr]$/, human: /^finger2-1\.[LR]$/, 'human-full': /^finger2-1\.[LR]$/};
+const LITTLE = {conan: /^pinky_01_[lr]$/, human: /^finger5-1\.[LR]$/, 'human-full': /^finger5-1\.[LR]$/};
+await test('The fingers run little first, index last on every body: the index is the one beside the thumb (names checked here only)', () => {
+  for (const [body, bones] of Object.entries(BODIES)) {
+    for (const chain of fingerChains(T, bones, handRoots(bones))) {
+      assert.match(bones[chain.fingers[3]].name, INDEX[body], `${body} ${chain.side}: the index`);
+      assert.match(bones[chain.fingers[0]].name, LITTLE[body], `${body} ${chain.side}: the little finger`);
+    }
+  }
+});
+
 await test('Only the three chain bones turn: a metacarpal keeps its turn, and every grip leaves other bones alone', () => {
   const bones = BODIES.human, chains = fingerChains(T, bones, handRoots(bones)), inChain = new Set(chains.flatMap(chain => Object.values(chain.chains).flat()));
   for (const grip of GRIP_WORDS) {
