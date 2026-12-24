@@ -22,12 +22,15 @@ import {sitOn} from './seat.js';
 import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
+import {PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
 
-const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands'], ['rest'], QUALITIES, ['look_at'], ['on_ground']];
+const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face', 'pair_place'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands', 'pair_limbs'],
+  ['rest'], QUALITIES, ['look_at', 'pair_heads'], ['on_ground']];   // B-32: the pair words' stages (pairs.js)
 const SHARES = [1, 0.75, 0.5, 0.25];   // a pose quality that would break a met constraint is tried this much weaker (B-21)
 
-/** The phase a constraint is met in: a rest attach after the limbs (B-20), every other by its kind. */
-const phaseOf = c => c.kind === 'attach' && c.how === 'rest' ? 'rest' : c.kind;
+/** The phases a constraint is met in: a rest attach after the limbs (B-20), a pair word in each of its stages (B-32),
+ * every other by its kind. */
+const phasesOf = c => c.kind === 'attach' && c.how === 'rest' ? ['rest'] : PAIR_KINDS.includes(c.kind) ? pairPhases(c) : [c.kind];
 
 /** The world a solve works in: the scene state, its built rigs, animals and props, and how to re-pose one entity. */
 export function solveWorld(state, {rigs, animals = [], props = []}, halo = false) {
@@ -112,8 +115,9 @@ function lookTo(world, c) {
   else lookAnimal(built, entry, target, refresh);
 }
 
-/** The ways to meet a constraint, tried in order until one keeps every constraint already met. */
-function attemptsFor(world, c) {
+/** The ways to meet a constraint (in a phase, `token`), tried in order until one keeps every constraint already met. */
+function attemptsFor(world, c, token) {
+  if (PAIR_KINDS.includes(c.kind)) return [pairStage(world, c, token)];   // B-32
   const ways = {
     pose: [() => startPose(world, c)], on_ground: [() => placeOnGround(world, c)],
     distance: [() => placeAtDistance(world, c, 0), () => placeAtDistance(world, c, 1)],
@@ -143,10 +147,10 @@ function restore(world, saved) {
 
 /** Try a constraint's ways in order: keep the first that meets it and leaves every constraint in `kept` met; when
  * none meets it, the one that comes closest without breaking any (or none at all). */
-function meetOne(world, c, kept) {
+function meetOne(world, c, kept, token) {
   const start = snapshot(world.state);
   let best = null;
-  for (const attempt of attemptsFor(world, c)) {
+  for (const attempt of attemptsFor(world, c, token)) {
     restore(world, start);
     attempt();
     if (!kept.every(other => measure(world, other).met)) continue;
@@ -166,9 +170,10 @@ export function solveScene(state, built, {halo = false} = {}) {
   for (const phase of PHASES) {
     if (phase[0] === 'fit') fitBodies(world, list);   // B-20: held bodies placed and settled before their limbs
     list.forEach((c, i) => {
-      if (!phase.includes(phaseOf(c))) return;
+      const token = phase.find(each => phasesOf(c).includes(each));
+      if (!token) return;
       const before = watched(c) ? landmarks(world, c) : null;
-      meetOne(world, c, kept.filter(other => other !== c));
+      meetOne(world, c, kept.filter(other => other !== c), token);
       if (before) moves.push({n: i + 1, c, before, after: landmarks(world, c)});
       if (measure(world, c).met && !kept.includes(c)) kept.push(c);
     });

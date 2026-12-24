@@ -1,0 +1,65 @@
+// embrace (B-32): `{embrace: [a, b]}` is two figures holding each other. Front (the default): they face, step together
+// until their trunks touch, and the first's hands go round the second's waist onto its back while the second's go round
+// the first's upper back (or its neck, when the back is out of reach). `how: from_behind`: the first stands at the
+// second's back, both facing the same way, and its arms go round the second's waist onto its belly; the second's hands
+// lie on the first's forearms. `arms: one`: each figure wraps its right arm only. Met when every hand lies on the
+// partner within 3 cm and the trunks are within a touch (2 cm); the line names each hand's gap and the trunks'.
+import {closePair, easePair, handGap, ownWay, pointOf, shapeOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
+import {TRUNK} from './overlap.js';
+import {HAND_GAP, layHand} from './lay-hand.js';
+
+const TRUNKS_GAP = 2;   // cm: trunks this far apart, or closer, touch
+const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behind: on the belly, then further to the side
+const UPPER_SIDE = 1.2;  // and on the upper back
+const NECK = new Set(['head']);   // the neck's capsule runs neck to head (overlap.js)
+const BACK_SIDES = [1.8, 1.2, 3];   // how far round to the side a hand on a back lies (the ray's sideways share), in turn
+
+/** One hand's job: whose hand, on whom, and the ways to try (each a ray from a trunk axis point, and its segments). */
+function handJobs(world, c) {
+  const {a, b} = c, sides = c.arms === 'one' ? [['right', 1]] : [['right', 1], ['left', -1]];
+  if (c.how === 'from_behind') {
+    return sides.flatMap(([word, s]) => {
+      const side = s > 0 ? 'R' : 'L', onHand = () => pointOf(world, a, word + 'Wrist').lerp(pointOf(world, a, word + 'Hand'), 0.6);
+      return [
+        {hand: {...a, point: word + 'Hand'}, on: b, ways: [0.3, 0.1, 0.5].flatMap(share => FRONT_SIDES.map(side => ({from: () => trunkAxis(world, b, 'spine', 'chest', share), way: () => ownWay(world, b, -s * side, 1), segments: TRUNK})))},
+        {hand: {...b, point: word + 'Hand'}, on: a, ways: [{from: onHand, way: () => onHand().sub(trunkAxis(world, b, 'spine', 'chest', 0.3)), segments: new Set(['hand' + side, 'forearm' + side])}]},
+      ];
+    });
+  }
+  return sides.flatMap(([word, s]) => [
+    {hand: {...a, point: word + 'Hand'}, on: b, ways: [0.35, 0.15, 0.6].flatMap(share => BACK_SIDES.map(side => ({from: () => trunkAxis(world, b, 'spine', 'chest', share), way: () => ownWay(world, b, s * side, -1), segments: TRUNK})))},
+    {hand: {...b, point: word + 'Hand'}, on: a, ways: [
+      ...[0.45, 0.2].map(share => ({from: () => trunkAxis(world, a, 'chest', 'neck', share), way: () => ownWay(world, a, s * UPPER_SIDE, -1), segments: TRUNK})),
+      {from: () => trunkAxis(world, a, 'neck', 'head', 0.3), way: () => ownWay(world, a, s * 0.8, -1), segments: NECK}]},
+  ]);
+}
+
+/** Place the pair: turned to each other (or one behind the other) and brought together until the trunks touch. */
+export function placeEmbrace(world, c) {
+  turnPair(world, c.a, c.b, c.how === 'from_behind');
+  closePair(world, c.a, c.b);
+  easePair(world, c.a, c.b);
+}
+
+/** Wrap the arms: each hand laid on its partner in turn. */
+export function wrapArms(world, c) {
+  const jobs = handJobs(world, c);
+  for (const job of [...jobs.filter(each => each.hand.index === c.a.index), ...jobs.filter(each => each.hand.index !== c.a.index)]) layHand(world, job);
+}
+
+const SPOKEN = {rightHand: 'right hand', leftHand: 'left hand'};
+
+/** How far an embrace is from met: the worst hand's gap off its partner's skin (cm), each hand's and the trunks' gap as
+ * the line's parts. A hand lies on the trunk, the neck or (from behind) the forearm, whichever it is nearest. */
+export function embraceMiss(world, c) {
+  const jobs = handJobs(world, c), names = [c.a, c.b].map(ref => world.state.figures[ref.index].name);
+  const shapes = [c.a, c.b].map(ref => shapeOf(world, ref)), shapeFor = ref => shapes[ref.index === c.a.index ? 0 : 1];
+  const gaps = jobs.map(job => {
+    const hand = pointOf(world, job.hand, job.hand.point), segments = new Set(job.ways.flatMap(way => [...way.segments]));
+    return Math.min(...[...segments].map(segment => handGap(shapeFor(job.on), hand, new Set([segment])))) * 100;
+  });
+  const trunks = Math.max(0, -trunkDepth(world, c.a, c.b) * 100), worst = Math.max(...gaps);
+  const parts = jobs.map((job, i) => ({text: `${names[job.hand.index === c.a.index ? 0 : 1]}'s ${SPOKEN[job.hand.point]} ${gaps[i].toFixed(1)} cm`, over: gaps[i] > (c.within ?? HAND_GAP)}));
+  parts.push({text: `trunks ${trunks.toFixed(1)} cm apart`, over: trunks > TRUNKS_GAP});
+  return {miss: Number.isFinite(worst) ? worst : 999, unit: 'cm', tolerance: HAND_GAP, parts};
+}

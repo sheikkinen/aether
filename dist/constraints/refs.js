@@ -30,6 +30,9 @@ export const KINDS = Object.freeze({
   slump: {required: ['strength'], optional: []},
   sit_on: {required: ['on'], optional: []},                 // B-23: astride an animal, or on a prop's (rest) point
   hold_hands: {required: [], optional: ['grip', 'at', 'offset', 'elbow', 'fingers']},   // B-25: two hands holding, or a hand round a wrist
+  embrace: {required: [], optional: ['how', 'arms']},       // B-32: two figures, words only (pairs.js)
+  kiss: {required: [], optional: ['tilt']},
+  carry: {required: [], optional: ['how']},
 });
 const QUALITY = new Set(['sag', 'twist', 'arch', 'slump']);
 const COMMON = ['within'];
@@ -139,6 +142,7 @@ export function resolveConstraint(raw, names, poseKeys, who = 'Constraint') {
   if (kind in ONE_LINE) return {kind, ...ONE_LINE[kind](raw, {point, entity, names, who}), ...extra};
   if (kind === 'attach') return attachOf(raw, names, point, who, extra);
   if (kind === 'hold_hands') return holdOf(raw, point, who, extra);
+  if (Object.hasOwn(PAIR_WORDS, kind)) return pairWordOf(raw, kind, entity, who, extra);
   return contactOf(raw, point, who, extra);
 }
 
@@ -157,6 +161,24 @@ function withHandWords(raw, c, ends, point, who) {
   checkFingerWord(raw, ends, who);
   const palm = raw.palm?.toward !== undefined ? {toward: point(raw.palm.toward)} : raw.palm;
   return {...c, elbow: raw.elbow ?? null, knee: raw.knee ?? null, palm: palm ?? null, fingers: raw.fingers ?? null};
+}
+
+/** The words each pair kind takes (B-32), the first the default. */
+export const PAIR_WORDS = Object.freeze({
+  embrace: {how: ['front', 'from_behind'], arms: ['both', 'one']},
+  kiss: {tilt: ['right', 'left']},
+  carry: {how: ['cradle', 'over_shoulder']},
+});
+
+/** A pair word (B-32): two different figures, and its words checked against PAIR_WORDS. */
+function pairWordOf(raw, kind, entity, who, extra) {
+  const [a, b] = pairOf(raw[kind], who).map(name => figureOnly(entity(name), who, kind));
+  demand(a.index !== b.index, `${who}: ${kind} needs two different figures`);
+  const words = Object.fromEntries(Object.entries(PAIR_WORDS[kind]).map(([key, allowed]) => {
+    demand(raw[key] === undefined || allowed.includes(raw[key]), `${who}: ${key} is one of ${allowed.join(', ')}`);
+    return [key, raw[key] ?? allowed[0]];
+  }));
+  return {kind, a, b, ...words, ...extra};
 }
 
 /** A hold_hands (B-25): two figure hands (or wrists), each on its own arm; the grip one of clasp, interlaced, wrist. */
