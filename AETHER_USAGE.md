@@ -455,7 +455,8 @@ the shaft bends above them. It follows the pelvis's bone, is sized by the figure
 times `scale:`, and moved by `offset:` (metres in the pelvis's frame); it takes no turn. It wears the body's own skin:
 one colour, the middle tone of the skin round its root, so it changes with `look` and `skin`. On a body whose model
 marks its own genitals (`hyborian-man`) it lays them flat while it is on. The model is the Hyborian man's own, cut by
-`node tools/cut-genitals.mjs` (CC0 MakeHuman proxy; `dist/models/genitals.json` and `.bin`, never in git); without it
+`node tools/cut-genitals.mjs` (CC0 MakeHuman proxy; `dist/models/genitals.json` and `.bin`, never in git; also in the
+`characters-cc0` release, fetched with the bodies by `node tools/fetch-characters.mjs`); without it
 the prop is skipped with one warning. `node tools/genital-fit.mjs <scene.yaml>` says per figure whether any prop point
 lies inside the body and how far its seam stands off it.
 

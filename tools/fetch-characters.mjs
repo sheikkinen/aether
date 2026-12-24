@@ -1,4 +1,5 @@
-// Fetch the released characters (B-23): Conan, Nefertiti (`human`) and Nefertiti full figure (`human-full`) from the
+// Fetch the released characters (B-23): Conan, Nefertiti (`human`), Nefertiti full figure (`human-full`) and the Hyborian
+// woman and man (B-29) from the
 // characters-cc0 release of this repository, CC0 (see its LICENSE.txt). Bodies and skins go into dist/models/, Conan's
 // references into dist/references/, the hand prop's model (B-26) and the horns' and tail's (B-30). They are not part of the repository. Usage: node tools/fetch-characters.mjs [--force]
 import {mkdir, stat, writeFile} from 'node:fs/promises';
@@ -14,6 +15,12 @@ export const CHARACTER_FILES = [
   ...['conan.json', 'conan.bin', 'conan-skin.png', 'conan-skin-realistic.png', 'conan-base.png',
     'human.json', 'human.bin', 'human-skin.png', 'human-base.png',
     'human-full.json', 'human-full.bin', 'human-full-skin.png', 'human-full-base.png', 'LICENSE.txt'].map(file => ({file, folder: 'models'})),
+  // B-29: Nefertiti full figure's Conan-book skins, the Hyborian woman and man (and the man's plain twin) with their
+  // realistic and drawn skins, and the genital prop's model.
+  ...['human-full-skin-conan-ivory.png', 'human-full-skin-conan-bronze.png',
+    ...['hyborian-woman', 'hyborian-man', 'hyborian-man-plain'].flatMap(body =>
+      [`${body}.json`, `${body}.bin`, `${body}-skin-realistic.png`, `${body}-skin-drawn.png`]),
+    'genitals.json', 'genitals.bin'].map(file => ({file, folder: 'models'})),
   ...['conan.png', ...VIEWS.map(view => `conan-${view}.png`)].map(file => ({file, folder: 'references'})),
   // The hand prop's model (B-26), cut from human.bin: until the release holds it, `node tools/cut-hand.mjs` makes it.
   ...['hand.json', 'hand.bin'].map(file => ({file, folder: 'models', optional: true, make: 'node tools/cut-hand.mjs'})),

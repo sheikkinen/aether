@@ -193,7 +193,8 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   `node tools/cut-hand.mjs` from `human.bin`); without it the prop is skipped with a warning.
 - **Genitals** (B-29): `props: [{prop: genitals, pose: rise}]` puts a penis and scrotum on a figure's pelvis
   (`hyborian-man-plain` is built for it). `pose:` is a word: `hang` (default), `lift`, `rise`, `curve-left`,
-  `curve-right`. It wears the body's skin and lays a body's own genitals flat. Model: `node tools/cut-genitals.mjs`;
+  `curve-right`. It wears the body's skin and lays a body's own genitals flat. Model: comes with the bodies
+  (`node tools/fetch-characters.mjs`), or `node tools/cut-genitals.mjs`;
   check: `node tools/genital-fit.mjs scene.yaml`.
 - **Praying hands** (B-27): `{contact: [who.leftHand, who.rightHand], at: who.chest, offset: [0, -0.04, 0.22]}`, a
   figure's own two hands. They take `flat` (an explicit `hands:` wins) and are pressed flat together along their length,
