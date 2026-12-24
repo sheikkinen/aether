@@ -12,8 +12,10 @@ function makeHyborianBody(THREE, rig, model) {
   return makeSkinnedBody(THREE, rig, model, new THREE.MeshStandardMaterial({color: 0xc4a084, roughness: 0.8}));
 }
 
-/** The skins of a Hyborian body: its own baked MakeHuman skin first. */
-const skinsFor = id => [{id: 'realistic', name: 'Realistic', file: `models/${id}-skin-realistic.png`}];
+/** The skins of a Hyborian body: its own baked MakeHuman skin first, then drawn in the Conan books' house style (line
+ * and skin colour only; game-engine tools/aether/drawn_skin). */
+const skinsFor = id => [{id: 'realistic', name: 'Realistic', file: `models/${id}-skin-realistic.png`},
+  {id: 'drawn', name: 'Drawn, Conan books', file: `models/${id}-skin-drawn.png`}];
 
 /** The Hyborian woman: 26, lithe and strong, 1.67 m, dark hair in a ponytail. */
 export const WOMAN = {

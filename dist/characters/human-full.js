@@ -15,7 +15,8 @@ export const CHARACTER = {
   // The skins (B-17): her accepted skin first; the Conan books' drawn skins in their house style (B-29: bold ink line
   // and oil-painted skin colour, no shadows; game-engine docs/research/aether-b29/).
   skins: [{id: 'realistic', name: 'Realistic', file: 'models/human-full-skin.png'},
-    {id: 'conan-ivory', name: 'Conan books, ivory', file: 'models/human-full-skin-conan-ivory.png'}],
+    {id: 'conan-ivory', name: 'Conan books, ivory', file: 'models/human-full-skin-conan-ivory.png'},
+  {id: 'conan-bronze', name: 'Conan books, sun-bronzed', file: 'models/human-full-skin-conan-bronze.png'}],
   prompt: 'A young woman with a full figure.',
   build: makeHumanBody,
 };

@@ -69,11 +69,16 @@ the floor, facing +z (the camera's usual side). No `camera` at all frames the wh
 | (none) or `mannequin` | plain wooden mannequin | no wings, no halo |
 | `conan` | huge muscled man | rigged MakeHuman body, nude; without the fetch, his hand-built hero mannequin |
 | `human` | Nefertiti, slender woman | rigged body, nude; without the fetch, the mannequin and a one-line warning |
-| `human-full` | Nefertiti, fuller figure | as `human` |
+| `human-full` | Nefertiti, fuller figure | as `human`; skins `realistic`, `conan-ivory`, `conan-bronze` |
+| `hyborian-woman` | lithe strong woman, 1.67 m, dark ponytail | rigged MakeHuman body (B-29), nude; skins `realistic`, `drawn` |
+| `hyborian-man` | heavily muscled man, 1.88 m, short dark hair | as `hyborian-woman` |
+| `hyborian-man-plain` | the Hyborian man without genitals | for the genital prop: `props: [{prop: genitals, pose: hang}]` |
 | `angel` | armoured angel | wings and a broken halo |
 | `yasmina` | Yasmine | hand-built |
 
-`look: textured` puts a body's baked skin on (`skin: realistic` for Conan's second skin); the default look is plain grey
+`look: textured` puts a body's baked skin on (`skin: realistic` for Conan's second skin; `skin: conan-ivory` or
+`conan-bronze` for Nefertiti drawn as in the Conan books: `{character: human-full, look: textured, skin: conan-bronze}`;
+`skin: drawn` for a Hyborian in the same house style); the default look is plain grey
 or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard) is a `mannequin` with that `name`.
 
 **Heights.** At rest: mannequin 1.95 m, Angel 1.95 m to the crown (wings higher), Conan 1.81 m, Nefertiti 1.78 m,
@@ -186,6 +191,10 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   prop on that wrist: `props: [{prop: hand, joint: wristR}, {prop: hand, joint: wristL}]` (B-26), a hand with fingers
   that replaces its own. The hand model comes with the bodies (`node tools/fetch-characters.mjs`, or
   `node tools/cut-hand.mjs` from `human.bin`); without it the prop is skipped with a warning.
+- **Genitals** (B-29): `props: [{prop: genitals, pose: rise}]` puts a penis and scrotum on a figure's pelvis
+  (`hyborian-man-plain` is built for it). `pose:` is a word: `hang` (default), `lift`, `rise`, `curve-left`,
+  `curve-right`. It wears the body's skin and lays a body's own genitals flat. Model: `node tools/cut-genitals.mjs`;
+  check: `node tools/genital-fit.mjs scene.yaml`.
 - **Praying hands** (B-27): `{contact: [who.leftHand, who.rightHand], at: who.chest, offset: [0, -0.04, 0.22]}`, a
   figure's own two hands. They take `flat` (an explicit `hands:` wins) and are pressed flat together along their length,
   heels and fingertips touching, fingers up. It is met only when the palms are pressed (within 1 cm), the palms face

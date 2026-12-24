@@ -126,7 +126,10 @@ dimensions"). `render.mjs` draws any size from 64 to 4096 but warns about one th
 version: 2
 active: 0                     # the figure the editor edits
 figures:                      # 1 to 4
-  - character: conan          # mannequin (default), angel, conan, yasmina, human (Nefertiti) or human-full (CHARACTER_LIST)
+  - character: conan          # mannequin (default), angel, conan, yasmina, human (Nefertiti), human-full, hyborian-woman,
+                              # hyborian-man or hyborian-man-plain (CHARACTER_LIST)
+    skin: conan-ivory         # optional: one of the character's skins (default its first): human-full realistic,
+                              # conan-ivory, conan-bronze; the Hyborians realistic, drawn
     preset: standing          # the pose it started from, or custom
     name: Guardian
     description: ...          # optional: the pose in prose, added to Draw's prompt
@@ -399,7 +402,7 @@ A figure may carry props on its joints, so they follow its pose (`dist/props.js`
 
 ```yaml
 props:
-  - prop: halo                # halo, sword, wings, arms, hand, horns or tail
+  - prop: halo                # halo, sword, wings, arms, hand, horns, tail or genitals
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame (each -2..2), at the Angel's size
@@ -443,6 +446,18 @@ take `scale:`. The overlap lines check the tail against its own body (past where
 that frames the crown frames the horns too. The models are built in Blender (`blender -b --python
 tools/make-devil-props.py` writes `dist/models/horns.json/.bin` and `tail.json/.bin`); like the hand they are kept with
 the bodies, never in git, and without them the prop is skipped with one warning.
+
+`genitals` (B-29, `dist/genital-prop.js`) puts a penis and scrotum on the pelvis (`joint: root` only), for instance on
+`hyborian-man-plain`, the Hyborian man built without his own: `props: [{prop: genitals, pose: rise}]`. It has five
+bones of its own: a fixed base on the body, the shaft's root, middle and tip, and the scrotum. `pose:` is a word, not
+angles: `hang` (the default), `lift`, `rise`, `curve-left`, `curve-right`; the base and the scrotum keep their place,
+the shaft bends above them. It follows the pelvis's bone, is sized by the figure's leg against the Hyborian man's,
+times `scale:`, and moved by `offset:` (metres in the pelvis's frame); it takes no turn. It wears the body's own skin:
+one colour, the middle tone of the skin round its root, so it changes with `look` and `skin`. On a body whose model
+marks its own genitals (`hyborian-man`) it lays them flat while it is on. The model is the Hyborian man's own, cut by
+`node tools/cut-genitals.mjs` (CC0 MakeHuman proxy; `dist/models/genitals.json` and `.bin`, never in git); without it
+the prop is skipped with one warning. `node tools/genital-fit.mjs <scene.yaml>` says per figure whether any prop point
+lies inside the body and how far its seam stands off it.
 
 At most 8 per figure. A prop grows with its character's scale. On a skinned body (Conan, the Human) the prop stands on
 the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour
