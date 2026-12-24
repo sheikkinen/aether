@@ -3,7 +3,7 @@ import {createRig} from './rig.js';
 import {CHARACTER_LIST} from './characters/index.js';
 import {readModel} from './skinned.js';
 import {loadHandModel} from './hand-prop.js';
-import {loadDevilModels} from './devil-props.js';
+import {loadDevilModels} from './devil-models.js';
 import {isLocalName, localFile} from './import/local-names.js';
 
 /** Every character by id, from its own file in characters/, and those opened from files (`local:<file name>`, B-22). */

@@ -4,7 +4,7 @@ import {CHARACTERS, skinsOf} from './characters.js';
 import {ANIMALS} from './animals.js';
 import {SCENE_PROPS} from './scene-props.js';
 import {HAND_FILES, HAND_SKIN} from './hand-prop.js';
-import {DEVIL_FILES} from './devil-props.js';
+import {DEVIL_FILES} from './devil-models.js';
 
 /** What a raw (unchecked) scene and its beats name: {characters, textured, animals, props} as sets of ids, and
  * `hands`, whether a figure wears the hand prop; `devil`, the horns and tail props worn (B-30). */

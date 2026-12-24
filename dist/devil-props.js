@@ -5,34 +5,13 @@
 // skull's width; the tail where the back meets the pelvis, sized by the legs. The tail is a chain of bones a word shapes
 // (hang, curl, raise, wrap); the scene never gives an angle.
 import * as T from './vendor/three.module.js';
-import {readModel} from './skinned.js';
 import {bodyShape} from './constraints/overlap.js';
+import {DEVIL_FILES, DEVIL_RED, HORN_SHAPES, MODELS, TAIL_SHAPES, TAIL_TIPS} from './devil-models.js';
 
-export const DEVIL_FILES = {horns: ['models/horns.json', 'models/horns.bin'], tail: ['models/tail.json', 'models/tail.bin']};
-export const HORN_SHAPES = ['curved', 'ram', 'straight'];
-export const TAIL_SHAPES = ['hang', 'curl', 'raise', 'wrap'];
-export const TAIL_TIPS = ['spade', 'plain'];
-export const DEVIL_RED = '#6b1512';
-const MODELS = {horns: null, tail: null};
+export {DEVIL_FILES, hasDevilModel, loadDevilModels, setDevilModel} from './devil-models.js';
+
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const TEMPLE = V(0.6, 0.5, 0.75);   // from the skull's middle to the left temple above the hairline, in the head's frame
-
-/** Load the horns and tail models by `read(path, kind)` (characters.js loadModels); a missing one leaves its prop unbuilt. */
-export async function loadDevilModels(read) {
-  for (const [kind, [json, bin]] of Object.entries(DEVIL_FILES)) {
-    if (MODELS[kind]) continue;
-    const [text, bytes] = await Promise.all([read(json, 'text'), read(bin, 'binary')]);
-    if (text && bytes) setDevilModel(kind, {...JSON.parse(text), ...readModel(text, bytes)});
-  }
-}
-
-/** Use a model already read (tests): its JSON fields with `bones` and `arrays`; null forgets it. */
-export function setDevilModel(kind, model) {
-  MODELS[kind] = model;
-}
-
-/** Whether the model of a devil prop (`horns`, `tail`) is loaded. */
-export const hasDevilModel = kind => Boolean(MODELS[kind]);
 
 const word = (value, words) => typeof value === 'string' && words.includes(value);
 
