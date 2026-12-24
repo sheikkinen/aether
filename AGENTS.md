@@ -230,7 +230,8 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 - `{kiss: [a, b]}`: lips together, noses clear, each head tilted its own right (`tilt: left` for left), so the heads
   go opposite ways as seen. With an embrace or a carry of the same two it only turns the heads (a carried figure may
   raise itself too). Met within 1.5 cm at the lips, the noses at least 1.5 cm apart, each head 8° over. A close-up on the lips is a
-  named close-up (`closeups: [{name: lips, shot: "close-up, profile-left, on conan.lips and nefertiti.lips"}]`; a profile side, as from the front one head hides the lips), drawn only
+  named close-up (`closeups: [{name: lips, shot: "close-up, three-quarter-left, on conan.lips and nefertiti.lips"}]`; the side is
+  measured from the first figure, so from its `front` the other head hides the lips; `tilt: left` wants `three-quarter-right`), drawn only
   by a second run with `--closeup lips`.
 - `{carry: [a, b]}`: a stands and carries b in both arms, b's back on a's left forearm, knees over the right, b's
   right arm round a's neck (`how: cradle`, the default). `how: over_shoulder`: b's belly on a's right shoulder, legs

@@ -6,4 +6,4 @@ figures:
 constraints:
   - {on_ground: conan}
   - {carry: [conan, nefertiti]}
-camera: {shot: "full, three-quarter-left, on conan"}
+camera: {shot: "wide, three-quarter-left, on conan"}

@@ -8,3 +8,5 @@ constraints:
   - {on_ground: nefertiti}
   - {kiss: [conan, nefertiti]}
 camera: {shot: "medium two-shot, on conan and nefertiti"}
+closeups:
+  - {name: lips, shot: "close-up, three-quarter-left, on conan.lips and nefertiti.lips"}

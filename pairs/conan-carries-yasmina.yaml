@@ -8,3 +8,5 @@ constraints:
   - {carry: [conan, yasmine]}
   - {kiss: [conan, yasmine]}
 camera: {shot: "full, high, three-quarter-left, on conan"}
+closeups:
+  - {name: lips, shot: "close-up, three-quarter-left, on conan.lips and yasmine.lips"}
