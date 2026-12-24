@@ -399,7 +399,7 @@ A figure may carry props on its joints, so they follow its pose (`dist/props.js`
 
 ```yaml
 props:
-  - prop: halo                # halo, sword, wings, arms or hand
+  - prop: halo                # halo, sword, wings, arms, hand, horns or tail
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame (each -2..2), at the Angel's size
@@ -431,6 +431,18 @@ The finger finder (`fingerChains` with the prop's root) gives its fingers the fi
 words, `hold_hands` and the overlap lines work on it as on a rigged body. It is drawn in the hidden hand's material, or
 with `look: textured` in Nefertiti's skin. A scene with the prop loads the model only then; without the file the prop
 is skipped with one warning and the grip is reported not shown.
+
+`horns` and `tail` (B-30, `dist/devil-props.js`) make any figure a devil:
+`props: [{prop: horns, shape: ram}, {prop: tail, shape: curl}]`. Both are placed by measuring the figure's own surface,
+so they take no offset or turn: the horns (on `head`) stand on the skull at the temples above the hairline, sized by the
+skull's width, and follow the head; `shape:` is `curved` (the default), `ram` or `straight`. The tail (on `root`) grows
+from the middle of the back a third of the way from the hips to the spine, is 0.85 of the leg long, and has ten bones a
+word bends: `shape:` `hang` (the default), `curl`, `raise` or `wrap` (round the left hip; a hanging left hand is in its
+way and the overlap line says so); `tip: plain` drops the spade. Both are a flat dark red unless `color: '#rrggbb'`, and
+take `scale:`. The overlap lines check the tail against its own body (past where it grows) and the other figures. A shot
+that frames the crown frames the horns too. The models are built in Blender (`blender -b --python
+tools/make-devil-props.py` writes `dist/models/horns.json/.bin` and `tail.json/.bin`); like the hand they are kept with
+the bodies, never in git, and without them the prop is skipped with one warning.
 
 At most 8 per figure. A prop grows with its character's scale. On a skinned body (Conan, the Human) the prop stands on
 the body's own bone, turned as the joint is, since the bones sit apart from the rig's joints. Props show in the colour

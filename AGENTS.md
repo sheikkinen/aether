@@ -80,7 +80,7 @@ or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard)
 Yasmine 1.68 m. `height: 1.62` (1.4 to 2.1 metres) scales a figure about the floor, so "his head above hers" is
 `height: 1.95` on him and `height: 1.62` on her. Constraints, `on_ground` and `sit_on` use the scaled body.
 
-**Figure props: wings, halo, sword, second arms, hands.** Any figure wears them under its own `props:`, and they follow its
+**Figure props: wings, halo, sword, second arms, hands, horns, tail.** Any figure wears them under its own `props:`, and they follow its
 pose. An angel is Nefertiti or Conan with `wings` (and a `halo`), never a second figure standing behind:
 
 ```yaml
@@ -91,6 +91,9 @@ figures:
   - name: Conan
     character: conan
     props: [{prop: sword}]                    # in the right hand, blade down; joint: wristL for the left
+  - name: Devil
+    character: conan
+    props: [{prop: horns}, {prop: tail, shape: raise}]   # a devil: horns at the temples, a tail from the spine's base
 ```
 
 | Prop | Sits on | Notes |
@@ -100,6 +103,8 @@ figures:
 | `sword` | `wristR` | `joint: wristL` for the other hand; `turn: [90, 0, 0]` points it forward |
 | `arms` | below the shoulders | a second pair of arms on a rigged body (Conan, Nefertiti), joints `shoulder2L`.. |
 | `hand` | `wristR` | a hand with fingers in place of the figure's own: `joint: wristL` for the left, one prop per hand; `scale:` only. Grips (`hands:`) show on it, on any figure |
+| `horns` | the head | a pair at the temples, sized to the skull; `shape: curved` (default), `ram` or `straight`; `color: '#rrggbb'`, `scale:`; no offset or turn |
+| `tail` | the base of the spine | a tail with bones, bent by a word: `shape: hang` (default), `curl`, `raise` or `wrap`; `tip: plain` drops the spade; in the overlap lines |
 
 At most 8 props a figure. Props show in the colour and depth pictures, not the pose picture. Details: AETHER_USAGE.md,
 Props.
