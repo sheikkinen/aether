@@ -9,6 +9,7 @@ import {animalBounds} from '../animals.js';
 import {contactPoint, propPoints, scenePropBounds} from '../scene-props.js';
 import {jointsOfRig} from '../animal-rig.js';
 import {HAND_POINTS, handAxes, handPoints} from '../hand-points.js';
+import {partnerPoint} from './partner-points.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -77,7 +78,7 @@ export function figurePoint(rig, point) {
   const [side, field] = HAND_POINTS[point] ?? [];
   const measured = side && handPoints(rig, side)?.[field];   // B-27: a hand with finger bones, by structure
   if (measured) return measured;
-  const onSkin = skinPoint(rig, point);
+  const onSkin = skinPoint(rig, point) ?? partnerPoint(rig, point);   // B-32: partner points on the skin too
   if (onSkin) return onSkin;
   const [joint, offset, frame = joint] = FIGURE_POINTS[point] ?? GRIP_POINTS[point] ?? [point, [0, 0, 0]];
   const turn = rig.joints[frame].getWorldQuaternion(new T.Quaternion());

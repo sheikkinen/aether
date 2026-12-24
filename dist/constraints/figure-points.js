@@ -15,6 +15,11 @@ export const FIGURE_POINTS = Object.freeze({
   leftFoot: ['ankleL', [0, -0.105, 0.06]], rightFoot: ['ankleR', [0, -0.105, 0.06]],
   leftWrist: ['wristL', [0, 0, 0]], rightWrist: ['wristR', [0, 0, 0]], leftAnkle: ['ankleL', [0, 0, 0]], rightAnkle: ['ankleR', [0, 0, 0]],
   leftSole: ['ankleL', [0, -0.105, 0.06]], rightSole: ['ankleR', [0, -0.105, 0.06]],   // B-20: where a nail or a footrest meets the body
+  // B-32 partner points: measured on a skinned body's skin (partner-points.js); these on a body without skin
+  lips: ['head', [0, 0.03, 0.12]], nose: ['head', [0, 0.085, 0.14]], leftCheek: ['head', [0.06, 0.06, 0.08]], rightCheek: ['head', [-0.06, 0.06, 0.08]],
+  nape: ['neck', [0, 0.05, -0.07]], leftWaist: ['spine', [0.165, 0.05, 0]], rightWaist: ['spine', [-0.165, 0.05, 0]],
+  lowerBack: ['spine', [0, 0.05, -0.11]], buttocks: ['root', [0, -0.06, -0.125]],
+  leftThigh: ['hipL', [0, -0.2, 0.09]], rightThigh: ['hipR', [0, -0.2, 0.09]],
 });
 
 /** The limb each end point moves: root joint, hinge joint and end joint of the chain. */
