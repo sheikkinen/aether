@@ -14,7 +14,7 @@ assert.throws(()=>characterFor({character:'zeus'}),/Unknown character/);
 assert.throws(()=>characterFor({character:7}),/Unknown character/);
 for(const [id,character] of Object.entries(CHARACTERS)){assert.equal(character.id,id);assert.ok(character.name&&character.prompt&&character.scale>0,id+' is fully defined');assert.ok(character.reference===null||/^references\/[a-z]+\.png$/.test(character.reference),id+' names its reference under references/');}
 console.log('Each character file defines name, size, reference and prompt PASS');
-assert.deepEqual(Object.keys(CHARACTERS),['mannequin','angel','conan','yasmina','human','human-full','hyborian-woman','hyborian-man']);
+assert.deepEqual(Object.keys(CHARACTERS),['mannequin','angel','conan','yasmina','human','human-full','hyborian-woman','hyborian-man','hyborian-man-plain']);
 assert.equal(characterReady('human'),false,'the human body needs its model, not part of the repository');
 assert.equal(characterReady('human-full'),false,'so does the fuller one');
 {const warn=console.warn,said=[];console.warn=line=>said.push(line);   // B-23: a missing model falls back to the mannequin, warned once

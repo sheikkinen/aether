@@ -9,6 +9,7 @@ import {JOINTS} from './rig.js';
 import {addWingFeathers, bodyWingRoot} from './wings.js';
 import {buildHand, handMaterial, hideOwnHand, poseHand} from './hand-prop.js';
 import {devilPiece, poseDevilPiece, readDevilFields} from './devil-props.js';
+import {GENITAL_POSE_WORDS, buildGenitals, poseGenitals, removeGenitals} from './genital-prop.js';
 
 const shade = (color, metalness = 0, roughness = 0.6) => new T.MeshStandardMaterial({color, metalness, roughness});
 const GOLD = shade(0xcab17c, 0.55, 0.42), STEEL = shade(0xb7c2cc, 0.8, 0.25), BRONZE = shade(0x9a7440, 0.6, 0.4),
@@ -72,6 +73,10 @@ export const PROPS = {
   // and a scale, no offset or turn.
   horns: {name: 'Horns', joint: 'head', scale: 1, devil: true},
   tail: {name: 'Tail', joint: 'root', scale: 1, devil: true},
+  // A penis and scrotum with bones of their own on the pelvis (B-29, genital-prop.js): a model; it hides the body's own
+  // genitals when its model marks them, wears the body's skin, and its shaft takes a word (`pose`). It takes the root
+  // joint, an offset, a scale and a pose.
+  genitals: {name: 'Genitals', joint: 'root', offset: [0, 0, 0], turn: [0, 0, 0], scale: 1, genitals: true},
 };
 
 /** Whether a figure wears a second pair of arms (the arms prop) and so has their joints to pose. */
@@ -93,6 +98,9 @@ function checkKindFields(raw, what) {
   if (own.hand && (raw.offset !== undefined || raw.turn !== undefined || (raw.joint !== undefined && !/^wrist2?[LR]$/.test(raw.joint)))) {
     throw Error(`${what}: a hand takes a wrist joint (wristL, wristR, wrist2L, wrist2R) and a scale only`);
   }
+  if (own.genitals && (raw.turn !== undefined || (raw.joint !== undefined && raw.joint !== 'root'))) throw Error(`${what}: genitals take the root joint, an offset, a scale and a pose only`);
+  if (raw.pose !== undefined && !own.genitals) throw Error(`${what}: only genitals take a pose`);
+  if (raw.pose !== undefined && !GENITAL_POSE_WORDS.includes(raw.pose)) throw Error(`${what}: pose must be one of ${GENITAL_POSE_WORDS.join(', ')}`);
 }
 
 /** Check a figure's prop list (absent stays absent) and return it with only the fields it gave. */
@@ -110,6 +118,7 @@ export function readProps(props, who) {
     if (raw.offset !== undefined) { if (!triple(raw.offset, 2)) throw Error(`${what}: offset must be [x, y, z] within 2 m`); prop.offset = raw.offset.slice(); }
     if (raw.turn !== undefined) { if (!triple(raw.turn, 180)) throw Error(`${what}: turn must be [x, y, z] degrees within 180`); prop.turn = raw.turn.slice(); }
     if (raw.scale !== undefined) { if (!number(raw.scale, 0.1, 5)) throw Error(`${what}: scale must be 0.1 to 5`); prop.scale = raw.scale; }
+    if (raw.pose !== undefined) prop.pose = raw.pose;
     return prop;
   });
 }
@@ -118,15 +127,17 @@ export function readProps(props, who) {
 function buildProps(rig, props) {
   const key = JSON.stringify(props);
   if (rig.propsKey === key) return;
-  for (const {node, hand, joint} of rig.propNodes ?? []) {
-    node.removeFromParent();
-    node.traverse(child => child.geometry?.dispose());
-    if (hand) hideOwnHand(rig, joint, false);
+  for (const piece of rig.propNodes ?? []) {
+    piece.node.removeFromParent();
+    piece.node.traverse(child => child.geometry?.dispose());
+    if (piece.hand) hideOwnHand(rig, piece.joint, false);
+    if (piece.genitals) removeGenitals(rig, piece);
   }
   if (rig.secondArms) rig.secondArms.visible = props.some(given => PROPS[given.prop].limb);
   rig.propNodes = props.filter(given => !PROPS[given.prop].limb).flatMap(given => {
     if (PROPS[given.prop].hand) return handPiece(rig, given);
     if (PROPS[given.prop].devil) return devilPiece(rig, given);
+    if (PROPS[given.prop].genitals) return genitalPiece(rig, given);
     const own = PROPS[given.prop], offset = new T.Vector3(...(given.offset ?? own.offset)), scale = given.scale ?? own.scale;
     const turn = new T.Quaternion().setFromEuler(new T.Euler(...(given.turn ?? own.turn).map(T.MathUtils.degToRad), 'XYZ'));
     return (own.pieces ?? [{joint: given.joint ?? own.joint}]).map(({joint, side}) => {
@@ -141,6 +152,21 @@ function buildProps(rig, props) {
   rig.fingerHands = [...new Set([...rig.bodyFingerHands, ...rig.propNodes.flatMap(piece => piece.hand?.chain ? [piece.side] : [])])];
   rig.overlapSamples = null;   // the hands changed the surface (constraints/overlap.js)
   rig.propsKey = key;
+}
+
+let warnedGenitals = false;
+/** A genital prop's piece on the pelvis; none, with one warning, when the model is not loaded. */
+function genitalPiece(rig, given) {
+  const built = buildGenitals(rig);
+  if (!built) {
+    if (!warnedGenitals) console.warn('warning: the genital prop needs models/genitals.json and genitals.bin (node tools/cut-genitals.mjs); it is skipped');
+    warnedGenitals = true;
+    return [];
+  }
+  built.node.name = PROPS.genitals.name;
+  built.node.matrixAutoUpdate = false;
+  rig.actor.add(built.node);
+  return [{...built, genitals: {scale: given.scale ?? 1, offset: given.offset ?? [0, 0, 0], pose: given.pose ?? 'hang'}}];
 }
 
 let warnedHand = false;
@@ -179,6 +205,7 @@ export function attachProps(rig, props = [], hands = null) {
     const {node, joint, side, offset, turn, scale} = piece;
     if (piece.hand) { poseHand(rig, piece, hands, scale, toActor); continue; }
     if (piece.devil) { poseDevilPiece(rig, piece, toActor); continue; }
+    if (piece.genitals) { poseGenitals(rig, piece, piece.genitals, toActor); continue; }
     const bone = rig.joints[joint], size = bone.getWorldScale(new T.Vector3()).x, facing = bone.getWorldQuaternion(new T.Quaternion());
     const frame = side ? rig.joints.chest.getWorldQuaternion(new T.Quaternion()) : facing;   // a wing's offset is in the chest's frame
     const at = propAnchor(rig, joint, side).add(offset.clone().multiplyScalar(size).applyQuaternion(frame));

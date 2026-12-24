@@ -1,7 +1,7 @@
 // A Hyborian woman and man (B-29): rigged MakeHuman bodies (CC0 base mesh, skins and hair) built by game-engine
 // tools/aether/make_body.py and turned into models by tools/glb-to-character.mjs. Their bones are the MPFB game_engine
 // rig's, with the driven ones named as Conan's, so they pose, grip (the finger finder) and settle as he does. The
-// models are not part of the repository: put hyborian-woman.json/.bin and hyborian-man.json/.bin, with their skins, in
+// models are not part of the repository: put hyborian-woman, hyborian-man and hyborian-man-plain (.json/.bin), with their skins, in
 // dist/models/; until then they cannot be chosen. Each skin is one baked picture; the first is the default, a figure's
 // `skin` chooses another.
 import {bakedMaterial, makeSkinnedBody} from '../skinned.js';
@@ -39,4 +39,14 @@ export const MAN = {
   skins: skinsFor('hyborian-man'),
   prompt: 'A tall, muscular man with short dark hair.',
   build: makeHyborianBody,
+};
+
+/** The Hyborian man built without genitals (make_body.py --no-genitals), for the genital prop (props: [{prop: genitals}]). */
+export const MAN_PLAIN = {
+  ...MAN,
+  id: 'hyborian-man-plain',
+  name: 'Hyborian man, no genitals',
+  description: 'Skinned human body, a muscular man, built without genitals for the genital prop',
+  model: 'models/hyborian-man-plain',
+  skins: skinsFor('hyborian-man-plain'),
 };

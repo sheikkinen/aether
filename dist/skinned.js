@@ -49,7 +49,20 @@ export function readModel(json, bytes) {
     skinWeight: take(Float32Array, n * 4), index: take(Uint32Array, info.triangles * 3)};
   if (info.uv) arrays.uv = take(Float32Array, n * 2);
   if (at !== bytes.byteLength) throw Error(`The model's arrays (${at} bytes) do not match its .bin (${bytes.byteLength} bytes)`);
-  return {bones: info.bones, arrays};
+  return {bones: info.bones, arrays, ...(info.genitals ? {genitals: info.genitals} : {})};
+}
+
+/** Let a genital prop hide the body's own genitals (B-29): the model marks their points and where each lies on the body
+ * without them (tools/cut-genitals.mjs); hiding moves the points there, in this body's own copy of the points. */
+export function hideableGenitals(rig, mesh, {points, flat}) {
+  const attribute = mesh.geometry.attributes.position, own = attribute.array.slice();
+  attribute.array = own;
+  const kept = Float32Array.from(points.flatMap(p => [own[p * 3], own[p * 3 + 1], own[p * 3 + 2]]));
+  mesh.userData.genitalPoints = points;
+  rig.hideGenitals = hidden => {
+    points.forEach((p, k) => own.set((hidden ? flat : kept).slice(k * 3, k * 3 + 3), p * 3));
+    attribute.needsUpdate = true;
+  };
 }
 
 /** Each joint's turn and place in the actor's own frame. */
@@ -126,6 +139,7 @@ export function makeSkinnedBody(T, rig, model, material) {
   // OpenPose keypoints on the skin, not on Aether's joints: a joint's bone, or a face point (`offset`, in Aether's head
   // frame) from the head bone.
   rig.hideHand = (joint, size) => boneOf[joint].scale.setScalar(size);   // a hand prop replaces this hand (B-26, hand-prop.js)
+  if (model.genitals) hideableGenitals(rig, mesh, model.genitals);   // a genital prop replaces them (B-29, genital-prop.js)
   rig.keypoint = (id, offset) => offset ? boneOf.head.localToWorld(new T.Vector3(...offset).divideScalar(scale)) : boneOf[id].getWorldPosition(new T.Vector3());
   return function poseSkinnedBody(hands = null) {
     const key = JSON.stringify(hands);
