@@ -27,8 +27,10 @@ const SEGMENTS = [
       [`foot${side}`, 'ankle' + side, word + 'Foot', ['ankle' + side], `${word} foot`]];
   }),
 ].map(([id, from, to, carries, name]) => ({id, from, to, carries, name}));
+export const SEGMENT_IDS = Object.freeze(SEGMENTS.map(segment => segment.id));
 const BY_JOINT = Object.fromEntries(SEGMENTS.flatMap(segment => segment.carries.map(joint => [joint, segment.id])));
-const TRUNK = new Set(['pelvis', 'belly', 'chest']), OWN_REACH = new Set(['forearmL', 'forearmR', 'handL', 'handR']);
+export const TRUNK = new Set(['pelvis', 'belly', 'chest']);
+const OWN_REACH = new Set(['forearmL', 'forearmR', 'handL', 'handR']);
 const SKIN_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head', UpperArm: 'shoulder', Forearm: 'elbow', Hand: 'wrist',
   Thigh: 'hip', Shin: 'knee', Foot: 'ankle', Clavicle: 'chest'};
 
@@ -45,8 +47,9 @@ function boneJoint(bone) {
 
 /** Which segment each sampled surface point of a body belongs to, read once per rig: by its heaviest bone on a skin, by
  * the joint its shape hangs on otherwise. Props, wings, the halo and the second arms are not the body. */
-function bodySamples(rig) {
-  if (rig.overlapSamples) return rig.overlapSamples;
+function bodySamples(rig, count = SAMPLES) {
+  rig.overlapSamples ??= {};
+  if (rig.overlapSamples[count]) return rig.overlapSamples[count];
   const joints = new Map(Object.entries(rig.joints).map(([id, node]) => [node, id])), meshes = [];
   rig.actor.traverseVisible(node => {   // a rigged body hides the mannequin's shapes it stands on
     if (!node.isMesh || !node.geometry?.attributes?.position || node.name === 'Second arms') return;
@@ -57,7 +60,7 @@ function bodySamples(rig) {
     const segment = BY_JOINT[joints.get(at)];
     if (segment) meshes.push({mesh: node, segment});
   });
-  const total = meshes.reduce((sum, {mesh}) => sum + mesh.geometry.attributes.position.count, 0), step = Math.max(1, Math.ceil(total / SAMPLES)), out = [];
+  const total = meshes.reduce((sum, {mesh}) => sum + mesh.geometry.attributes.position.count, 0), step = Math.max(1, Math.ceil(total / count)), out = [];
   for (const {mesh, segment} of meshes) {
     const {skinIndex, skinWeight} = mesh.geometry.attributes, count = mesh.geometry.attributes.position.count;
     for (let i = 0; i < count; i += step) {
@@ -68,13 +71,13 @@ function bodySamples(rig) {
       if (own) out.push({mesh, i, segment: own});
     }
   }
-  return rig.overlapSamples = out;
+  return rig.overlapSamples[count] = out;
 }
 
 /** A body as posed: its surface points with their segments, and its capsules {segment, a, b, radius}. */
-export function bodyShape(rig) {
+export function bodyShape(rig, count = SAMPLES) {
   rig.actor.updateMatrixWorld(true);
-  const points = bodySamples(rig).map(({mesh, i, segment}) => ({segment,
+  const points = bodySamples(rig, count).map(({mesh, i, segment}) => ({segment,
     at: (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld)}));
   const end = name => rig.joints[name] ? jointPoint(rig, name) : figurePoint(rig, name), line = new T.Line3();
   const trunk = SEGMENTS.filter(segment => TRUNK.has(segment.id)).map(segment => ({id: segment.id, axis: new T.Line3(jointPoint(rig, segment.from), end(segment.to))}));
@@ -82,7 +85,7 @@ export function bodyShape(rig) {
     const gap = each.axis.closestPointToPoint(at, true, V()).distanceTo(at);
     return gap < best.gap ? {id: each.id, gap} : best;
   }, {id: null, gap: Infinity}).id;
-  bodySamples(rig).forEach(({mesh, segment}, k) => {   // a body of shapes may hang its whole trunk on one joint (Yasmine's
+  bodySamples(rig, count).forEach(({mesh, segment}, k) => {   // a body of shapes may hang its whole trunk on one joint (Yasmine's
     if (!mesh.isSkinnedMesh && TRUNK.has(segment)) points[k].segment = nearestTrunk(points[k].at);   // shell): split it by height
   });
   const capsules = SEGMENTS.map(segment => {
@@ -94,11 +97,11 @@ export function bodyShape(rig) {
 }
 
 /** How deep a point is inside a capsule, metres (negative: outside). */
-const depthIn = (capsule, p) => capsule.radius - new T.Line3(capsule.a, capsule.b).closestPointToPoint(p, true, V()).distanceTo(p);
+export const depthIn = (capsule, p) => capsule.radius - new T.Line3(capsule.a, capsule.b).closestPointToPoint(p, true, V()).distanceTo(p);
 
 /** The deepest point of `points` inside any of `capsules`: {depth, part (the point's segment), into (the capsule)};
  * `apart(part, capsule)` says a pair not to count (two hands held on purpose). */
-function deepest(points, capsules, apart = () => false) {
+export function deepest(points, capsules, apart = () => false) {
   let worst = {depth: -Infinity, part: null, into: null};
   for (const p of points) for (const capsule of capsules) {
     if (apart(p.segment, capsule.id)) continue;
@@ -110,10 +113,14 @@ function deepest(points, capsules, apart = () => false) {
 
 const nameOf = id => SEGMENTS.find(segment => segment.id === id).name;
 
-/** One pair's line: clear, a touch, or the deeper way in. */
-function pairLine(nameA, nameB, shapeA, shapeB, held = new Set()) {
-  const ab = deepest(shapeA.points, shapeB.capsules, (own, other) => held.has(`${own}|${other}`));
-  const ba = deepest(shapeB.points, shapeA.capsules, (own, other) => held.has(`${other}|${own}`));
+/** A segment's name in a report line: `left forearm`, `waist`. */
+export const segmentName = nameOf;
+
+/** One pair's line: clear, a touch, or the deeper way in; `held` and `asked` name segment pairs not counted here. */
+function pairLine(nameA, nameB, shapeA, shapeB, held = new Set(), asked = new Set()) {
+  const apart = pair => held.has(pair) || asked.has(pair);
+  const ab = deepest(shapeA.points, shapeB.capsules, (own, other) => apart(`${own}|${other}`));
+  const ba = deepest(shapeB.points, shapeA.capsules, (own, other) => apart(`${other}|${own}`));
   const [worst, who, whom] = ab.depth >= ba.depth ? [ab, nameA, nameB] : [ba, nameB, nameA], cm = (Math.max(0, worst.depth) * 100).toFixed(1);
   if (worst.depth < CLEAR) return {line: `overlap: ${nameA} and ${nameB}: ${held.size ? 'hands held, otherwise clear' : 'clear'}`, depth: 0};
   if (worst.depth <= TOUCH) return {line: `overlap: ${nameA} and ${nameB}: touch near ${whom}'s ${worst.into.name} (${cm} cm)`, depth: worst.depth * 100};
@@ -146,11 +153,23 @@ export function heldHands(list) {
   return held;
 }
 
+/** A pair's line with its asked contact (B-32, asked.js `askedLine`): a contact pressed past the skin's give, or a fault
+ * elsewhere, whichever is deeper; else the asked contact when nothing else is deeper than a touch. */
+function withAsked(plain, contact) {
+  if (!contact) return plain;
+  if (contact.depth > 0 || plain.depth > TOUCH * 100) return contact.depth > plain.depth ? contact : plain;
+  return {line: contact.line, depth: plain.depth};
+}
+
 /** The overlap lines of a scene's figures (`rigs` built and posed): each pair, then each figure's own; with the deepest
- * overlap in cm, for --strict. `held` (heldHands) names the hands held on purpose. */
-export function overlapLines(figures, rigs, held = new Map()) {
-  const shapes = rigs.map(bodyShape), found = [];
-  figures.forEach((a, i) => figures.slice(i + 1).forEach((b, k) => found.push(pairLine(a.name, b.name, shapes[i], shapes[i + 1 + k], held.get(`${i}:${i + 1 + k}`)))));
+ * overlap in cm, for --strict. `held` (heldHands) names the hands held on purpose; `asked` (B-32, asked.js
+ * askedContacts) the segment pairs a pair word asks to touch, judged by `askedLine` against the skin. */
+export function overlapLines(figures, rigs, held = new Map(), asked = new Map(), askedLine = null) {
+  const shapes = rigs.map(rig => bodyShape(rig)), found = [];
+  figures.forEach((a, i) => figures.slice(i + 1).forEach((b, k) => {
+    const j = i + 1 + k, key = `${i}:${j}`, plain = pairLine(a.name, b.name, shapes[i], shapes[j], held.get(key), asked.get(key));
+    found.push(asked.has(key) && askedLine ? withAsked(plain, askedLine([a.name, b.name], [rigs[i], rigs[j]], [shapes[i], shapes[j]], asked.get(key))) : plain);
+  }));
   figures.forEach((figure, i) => { const own = selfLine(figure.name, shapes[i]); if (own) found.push(own); });
   if (figures.length === 1 && !found.length) found.push({line: `overlap: ${figures[0].name}: clear`, depth: 0});   // B-27: a lone figure says so too
   return {lines: found.map(entry => entry.line), deepest: Math.max(0, ...found.map(entry => entry.depth))};
