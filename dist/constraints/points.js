@@ -3,7 +3,7 @@
 // On a skinned body the hands and feet are found on the skin itself (the palm's middle, the sole), since its bones sit
 // apart from the rig's joints; elsewhere a point is its joint plus an offset turned with the joint.
 import * as T from '../vendor/three.module.js';
-import {FIGURE_POINTS} from './refs.js';
+import {FIGURE_POINTS} from './figure-points.js';
 import {characterBounds} from '../characters.js';
 import {animalBounds} from '../animals.js';
 import {contactPoint, propPoints, scenePropBounds} from '../scene-props.js';

@@ -7,7 +7,7 @@ import * as T from '../vendor/three.module.js';
 import {builtOf, facingIn, figurePoint, jointPoint, pointIn} from './points.js';
 import {reachWith, setJoint, toDegrees, turnPalm, worldTurn} from './limbs.js';
 import {entryOf} from './placement.js';
-import {LIMB_OF} from './refs.js';
+import {LIMB_OF} from './figure-points.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const CM = 100;

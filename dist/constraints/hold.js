@@ -11,7 +11,6 @@ import {bothHands} from './praying.js';
 
 const DEG = 180 / Math.PI;
 const PASSES = 5;
-export const HOLD_WORDS = Object.freeze(Object.keys(HOLD_GRIPS));
 const TOUCH = {clasp: 0.04, interlaced: 0.035, wrist: 0.045};   // metres between the hands' middles (or hand and wrist) when they hold
 
 const sideOf = point => /^left|L$/.test(point) ? 'L' : 'R';

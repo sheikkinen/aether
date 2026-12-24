@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.js';
 import {aimTurn, hingeAngle, limbEnd} from './two-bone.js';
 import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 import {figurePoint, jointPoint, palmAxes} from './points.js';
-import {LIMB_OF} from './refs.js';
+import {LIMB_OF} from './figure-points.js';
 import {pressAxes} from '../hand-points.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

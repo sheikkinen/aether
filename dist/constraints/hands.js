@@ -4,17 +4,13 @@
 import * as T from '../vendor/three.module.js';
 import {builtOf, figurePoint, jointPoint, palmAxes, pointIn, entityYaw} from './points.js';
 import {poleFor, reachWith, turnPalm, worldTurn} from './limbs.js';
-import {LIMB_OF} from './refs.js';
+import {LIMB_OF} from './figure-points.js';
+import {WAYS, BEND_WORDS, PALM_TOLERANCE, isArmEnd} from './hand-words.js';
+
+export {BEND_WORDS, FINGER_WORDS, PALM_TOLERANCE, PALM_WORDS, checkFingerWord, checkHandWords} from './hand-words.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const DEG = 180 / Math.PI;
-
-/** A direction word as [x, y, z] in a figure's own frame: +X its left, +Y up, +Z its front; out and in by the side. */
-const WAYS = Object.freeze({out: [1, 0, 0], in: [-1, 0, 0], up: [0, 1, 0], down: [0, -1, 0], forward: [0, 0, 1], back: [0, 0, -1]});
-export const BEND_WORDS = Object.freeze(Object.keys(WAYS));
-export const PALM_WORDS = BEND_WORDS;
-export const PALM_TOLERANCE = 20;   // degrees: a palm within this of the way asked for is met
-export const FINGER_WORDS = Object.freeze(['up', 'forward', 'down']);   // B-27: where a hand's fingers point (praying.js)
 
 /** The way a finger word points in the world for a figure (`ref`): up and down the world's, forward its own front. */
 export function fingersWay(world, ref, word) {
@@ -23,7 +19,6 @@ export function fingersWay(world, ref, word) {
   return V(0, 0, 1).applyAxisAngle(V(0, 1, 0), entityYaw(world, ref));
 }
 
-const isArmEnd = point => LIMB_OF[point]?.[0].startsWith('shoulder');
 const sideOf = point => LIMB_OF[point][0].endsWith('L') ? 'L' : 'R';
 
 /** The hinge lean a bend word asks for, in the root joint's parent frame (the chest for an arm, the pelvis for a leg). */
@@ -35,28 +30,6 @@ export function bendPole(rootJoint, word) {
 /** The bend word a constraint gives the limb ending at `point`: its elbow word for an arm, its knee word for a leg. */
 export function bendWordFor(c, point) {
   return isArmEnd(point) ? c.elbow ?? null : c.knee ?? null;
-}
-
-/** Check a constraint's hand words against the limb ends it moves; `ends` are its resolved figure ends. */
-export function checkHandWords(raw, ends, who) {
-  const demand = (ok, message) => { if (!ok) throw Error(message); };
-  for (const key of ['elbow', 'knee']) {
-    if (raw[key] === undefined) continue;
-    demand(BEND_WORDS.includes(raw[key]), `${who}: ${key} is one of ${BEND_WORDS.join(', ')}`);
-    const wanted = key === 'elbow' ? isArmEnd : point => LIMB_OF[point] && !isArmEnd(point);
-    demand(ends.some(end => wanted(end.point)), `${who}: ${key} needs ${key === 'elbow' ? 'a hand or wrist' : 'a foot or ankle'} to move`);
-  }
-  if (raw.palm === undefined) return;
-  const toward = raw.palm && typeof raw.palm === 'object' && !Array.isArray(raw.palm) && Object.keys(raw.palm).join() === 'toward';
-  demand(PALM_WORDS.includes(raw.palm) || toward, `${who}: palm is one of ${PALM_WORDS.join(', ')}, or {toward: <point>}`);
-  demand(ends.some(end => isArmEnd(end.point)), `${who}: palm needs a hand or wrist to move`);
-}
-
-/** Check a contact's or hold's finger word (B-27): one of FINGER_WORDS, on a hand. */
-export function checkFingerWord(raw, ends, who) {
-  if (raw.fingers === undefined) return;
-  if (!FINGER_WORDS.includes(raw.fingers)) throw Error(`${who}: fingers is one of ${FINGER_WORDS.join(', ')}`);
-  if (!ends.some(end => end.kind === 'figure' && isArmEnd(end.point))) throw Error(`${who}: fingers needs a hand to turn`);
 }
 
 /** A hand's palm normal in the world; a hold's grip `point` keeps the frame it had before B-27 (points.js palmAxes). */
