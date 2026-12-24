@@ -3,11 +3,12 @@
 // prop's own. Offsets are metres and turns degrees in the joint's frame, at the Angel's size: a bigger character's
 // props grow with it. A skinned body's bones sit apart from the rig's joints (they copy only the turns), so a prop
 // stands on the body's own bone (`rig.keypoint`), turned as the joint is. Each prop is built from three.js shapes,
-// like the Angel; none comes from a model file.
+// like the Angel; the hand (hand-prop.js) and the horns and tail (devil-props.js) are models.
 import * as T from './vendor/three.module.js';
 import {JOINTS} from './rig.js';
 import {addWingFeathers, bodyWingRoot} from './wings.js';
 import {buildHand, handMaterial, hideOwnHand, poseHand} from './hand-prop.js';
+import {devilPiece, poseDevilPiece, readDevilFields} from './devil-props.js';
 
 const shade = (color, metalness = 0, roughness = 0.6) => new T.MeshStandardMaterial({color, metalness, roughness});
 const GOLD = shade(0xcab17c, 0.55, 0.42), STEEL = shade(0xb7c2cc, 0.8, 0.25), BRONZE = shade(0x9a7440, 0.6, 0.4),
@@ -67,6 +68,10 @@ export const PROPS = {
   // A hand with fingers on a wrist (B-26, hand-prop.js): a model, not shapes; it replaces the figure's own hand and
   // takes its grip. It takes a wrist joint and a scale only.
   hand: {name: 'Hand', joint: 'wristR', offset: [0, 0, 0], turn: [0, 0, 0], scale: 1, hand: true},
+  // Devil props (B-30, devil-props.js): models placed on the body's own surface; a shape word, a tail's tip, a colour
+  // and a scale, no offset or turn.
+  horns: {name: 'Horns', joint: 'head', scale: 1, devil: true},
+  tail: {name: 'Tail', joint: 'root', scale: 1, devil: true},
 };
 
 /** Whether a figure wears a second pair of arms (the arms prop) and so has their joints to pose. */
@@ -99,6 +104,8 @@ export function readProps(props, who) {
     if (!raw || !Object.hasOwn(PROPS, raw.prop)) throw Error(`${what}: prop must be one of ${Object.keys(PROPS).join(', ')}`);
     const prop = {prop: raw.prop};
     checkKindFields(raw, what);
+    if (PROPS[raw.prop].devil) readDevilFields(raw, prop, what);
+    else if (['shape', 'tip', 'color'].some(key => raw[key] !== undefined)) throw Error(`${what}: shape, tip and color are the horns' and tail's`);
     if (raw.joint !== undefined) { if (!JOINT_IDS.has(raw.joint)) throw Error(`${what}: unknown joint ${raw.joint}`); prop.joint = raw.joint; }
     if (raw.offset !== undefined) { if (!triple(raw.offset, 2)) throw Error(`${what}: offset must be [x, y, z] within 2 m`); prop.offset = raw.offset.slice(); }
     if (raw.turn !== undefined) { if (!triple(raw.turn, 180)) throw Error(`${what}: turn must be [x, y, z] degrees within 180`); prop.turn = raw.turn.slice(); }
@@ -119,6 +126,7 @@ function buildProps(rig, props) {
   if (rig.secondArms) rig.secondArms.visible = props.some(given => PROPS[given.prop].limb);
   rig.propNodes = props.filter(given => !PROPS[given.prop].limb).flatMap(given => {
     if (PROPS[given.prop].hand) return handPiece(rig, given);
+    if (PROPS[given.prop].devil) return devilPiece(rig, given);
     const own = PROPS[given.prop], offset = new T.Vector3(...(given.offset ?? own.offset)), scale = given.scale ?? own.scale;
     const turn = new T.Quaternion().setFromEuler(new T.Euler(...(given.turn ?? own.turn).map(T.MathUtils.degToRad), 'XYZ'));
     return (own.pieces ?? [{joint: given.joint ?? own.joint}]).map(({joint, side}) => {
@@ -170,6 +178,7 @@ export function attachProps(rig, props = [], hands = null) {
   for (const piece of rig.propNodes) {
     const {node, joint, side, offset, turn, scale} = piece;
     if (piece.hand) { poseHand(rig, piece, hands, scale, toActor); continue; }
+    if (piece.devil) { poseDevilPiece(rig, piece, toActor); continue; }
     const bone = rig.joints[joint], size = bone.getWorldScale(new T.Vector3()).x, facing = bone.getWorldQuaternion(new T.Quaternion());
     const frame = side ? rig.joints.chest.getWorldQuaternion(new T.Quaternion()) : facing;   // a wing's offset is in the chest's frame
     const at = propAnchor(rig, joint, side).add(offset.clone().multiplyScalar(size).applyQuaternion(frame));
