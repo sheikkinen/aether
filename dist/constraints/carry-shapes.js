@@ -51,8 +51,9 @@ export const CARRIED = Object.freeze({
     rests: [{name: 'back on left forearm', parts: ['chest', 'belly'], on: ['forearmL', 'handL']},
       {name: 'knees on right forearm', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR', 'handR']}],
     holds: [
-      {hand: 'leftHand', ways: [0.1, 0.3].map(share => ({segments: TRUNK, radius: 0.04, from: (world, b) => trunkAxis(world, b, 'chest', 'neck', share),
-        way: (world, b) => { const own = carriedAxes(world, b); return own.left.addScaledVector(own.front, -0.6); }}))},   // round the far ribs
+      {hand: 'leftHand', ways: [['spine', 0.5], ['spine', 0.8], ['chest', 0.1]].map(([from, share]) => ({segments: TRUNK, radius: 0.04,
+        from: (world, b) => trunkAxis(world, b, from, from === 'spine' ? 'chest' : 'neck', share),
+        way: (world, b) => { const own = carriedAxes(world, b); return own.left.addScaledVector(own.front, -0.6); }}))},   // round the far side of the waist, the forearm under the back
       {hand: 'rightHand', ways: [0.75, 0.6].map(share => ({segments: new Set(['thighL']), from: (world, b) => limbAxis(world, b, 'hipL', 'kneeL', share),
         way: (world, b) => carriedAxes(world, b).left.addScaledVector(V(0, -1, 0), 0.8)}))},                           // over the far thigh
     ],

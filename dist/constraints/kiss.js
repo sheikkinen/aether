@@ -5,8 +5,8 @@
 // 1.5 cm, the noses at least 1.5 cm apart and each head tilted at least 8° its way; the line says each.
 import * as T from '../vendor/three.module.js';
 import {setJoint, worldTurn} from './limbs.js';
-import {closePair, pointOf, turnPair} from './pair-place.js';
-import {builtOf} from './points.js';
+import {closePair, pointOf, shapeOf, surfaceAlong, turnPair} from './pair-place.js';
+import {builtOf, jointPoint} from './points.js';
 import {hugCarrier} from './carry.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -22,6 +22,21 @@ const STEPS = [8, 4, 2, 1, 0.5, 0.25];   // degrees each joint is tried either w
 
 /** Whether a scene's list holds an embrace or a carry on the same two figures (which places them for the kiss). */
 const embraced = (list, c) => list.some(other => (other.kind === 'embrace' || other.kind === 'carry') && new Set([other.a.index, other.b.index, c.a.index, c.b.index]).size === 2);
+
+const FACE = new Set(['head']);
+const sunk = new WeakMap();   // rig -> point name -> how far its point lies under the face (metres), read once
+
+/** A lips or nose point on the face's surface: a body with no skin to read it from (a hand-built head) gives a point
+ * under its face, so it is moved out from the head joint by the depth read once on its surface. */
+function facePoint(world, ref, name) {
+  const rig = builtOf(world, ref), point = pointOf(world, ref, name), head = jointPoint(rig, 'head'), out = point.clone().sub(head);
+  const depths = sunk.get(rig) ?? sunk.set(rig, {}).get(rig);
+  if (depths[name] === undefined) {
+    const surface = surfaceAlong(shapeOf(world, ref), FACE, head, out, 0.04);
+    depths[name] = surface ? Math.max(0, surface.distanceTo(head) - out.length()) : 0;
+  }
+  return point.addScaledVector(out.normalize(), depths[name]);
+}
 
 /** Place the pair for the kiss: face to face, trunks touching; nothing when an embrace places them. */
 export function placeKiss(world, c, list = []) {
@@ -40,7 +55,7 @@ export function headTilt(world, ref) {
 
 /** The kiss as it stands: lips apart (cm), noses apart (cm), and each head's tilt to its own right (degrees). */
 function kissState(world, c) {
-  const [la, lb, na, nb] = [[c.a, 'lips'], [c.b, 'lips'], [c.a, 'nose'], [c.b, 'nose']].map(([ref, point]) => pointOf(world, ref, point));
+  const [la, lb, na, nb] = [[c.a, 'lips'], [c.b, 'lips'], [c.a, 'nose'], [c.b, 'nose']].map(([ref, point]) => facePoint(world, ref, point));
   return {lips: la.distanceTo(lb) * 100, noses: na.distanceTo(nb) * 100, tilts: [headTilt(world, c.a), headTilt(world, c.b)]};
 }
 
