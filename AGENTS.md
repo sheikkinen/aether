@@ -114,6 +114,9 @@ Props.
   Left and right are the figure's own. On a hand with fingers (B-27): `leftHand` is the middle of the palm,
   `leftFingertips` the middle fingertip, `leftHeel` the heel of the palm, `leftThumb` the thumb tip (and `right...`);
   each works in `reach`, `contact`, `look_at` and a close-up.
+- Partner points (B-32), where another body is touched, read off the skin on a rigged body: `lips`, `nose`,
+  `leftCheek`, `rightCheek`, `nape`, `leftWaist`, `rightWaist`, `lowerBack`, `buttocks`, `leftThigh`, `rightThigh`.
+  They work in `reach`, `contact`, `look_at` and a close-up (`"close-up, front, on conan.lips and nefertiti.lips"`).
 - Animal points are its joints: `head`, `neck`, `spine`, `tail`, `frontFootL`, `hindFootR`, ...
 - Prop points: the cross has `leftNail`, `rightNail`, `feetNail` and `footrest`; the fallen Triceratops `skull`,
   `hornTip` and `ribcage`; the hill `crest`.
@@ -138,9 +141,12 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 | `sag`, `arch`, `slump` | `{slump: who, strength: 0.6}` | the trunk, by a strength 0-1; `sag` may take `side` |
 | `twist` | `{twist: who, side: left, strength: 0.5}` | the trunk turns |
 | `hold_hands` | `{hold_hands: [a.rightHand, b.leftHand], grip: interlaced}` | both arms (one, for `grip: wrist`); see Hands below |
+| `embrace` | `{embrace: [a, b]}`, `how: from_behind`, `arms: one` | both: placed together, arms round each other; see Two figures |
+| `kiss` | `{kiss: [a, b]}`, `tilt: left` | both: placed face to face (unless embraced or carried), necks and heads |
+| `carry` | `{carry: [a, b]}`, `how: over_shoulder` | both: a stands and holds, b is lifted and laid on a's arms or shoulder |
 
-The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left_of`, `face`), `sit_on`, limbs, qualities,
-`look_at`, `on_ground` again. A step that would break a met constraint is undone and reported missed.
+The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left_of`, `face`, and the pair words
+placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_at`, a kiss's heads, `on_ground` again. A step that would break a met constraint is undone and reported missed.
 
 - **A figure's height:** `position: [x, y, z]` puts the pelvis y metres up. With `on_ground` the y is only a start:
   the solve lifts or lowers the figure until its lowest point is on the floor, so write 0.99 whatever the pose (a
@@ -206,8 +212,34 @@ The solve runs in a fixed order: pose, placement (`on_ground`, `distance`, `left
   `node render.mjs scene.yaml out/ --closeup hands` (or on the render page, after the main pictures). A hand
   close-up holds the whole hand, wrist to fingertips, with a margin; on a figure's own two hands pressed together
   (praying) both hands fill the frame, the chest only round them.
+- **A contact a word asks for** (an embrace's arms and trunks, a kiss's heads, a carried body on its carrier) is
+  reported as `overlap: Conan and Nefertiti: contact (asked), 2.8 cm into the skin at most near Conan's chest`, up to
+  3 cm under the real skin; past that it reads `... is 4.1 cm under Conan's chest's skin (past an asked contact)` and
+  `--strict` fails as for any overlap.
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s: use it to
   try placements before a render.
+
+### Two figures (B-32)
+
+One line places two bodies together; nothing else is needed but `on_ground` for whoever stands. Write the figures
+0.6 m apart where they will meet; the word moves them.
+
+- `{embrace: [a, b]}`: face to face, trunks touching, a's hands round b's waist onto the back, b's round a's upper back
+  (or neck). `how: from_behind`: a at b's back, arms round b's belly, b's hands on a's forearms. `arms: one`: right arms
+  only. Met when every hand lies on the partner within 3 cm and the trunks touch.
+- `{kiss: [a, b]}`: lips together, noses clear, each head tilted its own right (`tilt: left` for left), so the heads
+  go opposite ways as seen. With an embrace or a carry of the same two it only turns the heads (a carried figure may
+  raise itself too). Met within 1.5 cm at the lips, the noses at least 1.5 cm apart, each head 8° over. A close-up on the lips is a
+  named close-up (`closeups: [{name: lips, shot: "close-up, profile-left, on conan.lips and nefertiti.lips"}]`; a profile side, as from the front one head hides the lips), drawn only
+  by a second run with `--closeup lips`.
+- `{carry: [a, b]}`: a stands and carries b in both arms, b's back on a's left forearm, knees over the right, b's
+  right arm round a's neck (`how: cradle`, the default). `how: over_shoulder`: b's belly on a's right shoulder, legs
+  down a's front, a's right arm round b's thighs. Met when each support rests within 3 cm and b is off the floor.
+- **The library** in `pairs/` (CC0), each clean with `--strict`, Conan and Nefertiti (`human-full`) unless named:
+  `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`, `carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss` and
+  `conan-carries-yasmina` (Yasmine). Copy one and change the names and characters.
+- A pair of very different heights (the 1.95 m mannequin with Nefertiti) may miss a kiss inside an embrace: bring the
+  heights nearer with `height:`.
 
 ## 6. Shots
 
@@ -307,6 +339,9 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 | `MISSED by palm 27° off (3.3 cm)` | drop the palm word, or give the elbow a word that lets the hand turn |
 | `hands: X: fist not shown` | that body has no finger bones: give it the hand prop on that wrist, or use `conan`, `human` |
 | `overlap: X's forearm is 6 cm inside Y` | stand the two further apart, or aim the hand further out from the body |
+| `kiss needs two different figures` | name two figures: `{kiss: [conan, nefertiti]}` |
+| `how is one of cradle, over_shoulder` | use one of the words listed (the first is the default) |
+| `... (past an asked contact)` | the pair word placed the bodies too deep: start them 0.6 m apart, or try the other `how` |
 | `warning: resolution ... will not open in the studio` | use one of 1280x720, 1024x1024, 1536x1024, 1024x1536, 1920x1080 |
 
 Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); nothing stops a hand inside a body, but the `overlap:` lines say so. A scene file name and every
@@ -463,25 +498,31 @@ closeups:
 
 A mannequin's wrist turns less than a body's: point with `palm: in` (thumb up), not `palm: down`, with the arm forward.
 
-**An embrace** (arms round each other's backs). It renders with nothing missed, but `--strict` exits 1 on its overlap
-line (her forearm about 4 cm inside his chest, out of sight behind him): render it without `--strict`.
+**An embrace** (arms round each other's backs), clean with `--strict` (`pairs/embrace.yaml`):
 
 ```yaml
 figures:
-  - {name: Conan, character: conan, position: [-0.2, 0.99, 0]}
-  - {name: Nefertiti, character: human, position: [0.2, 0.99, 0]}
+  - {name: Conan, character: conan, position: [-0.3, 0.99, 0]}
+  - {name: Nefertiti, character: human-full, position: [0.3, 0.99, 0]}
 constraints:
   - {on_ground: conan}
   - {on_ground: nefertiti}
-  - {face: conan, toward: nefertiti}
-  - {face: nefertiti, toward: conan}
-  - {distance: [conan, nefertiti], metres: 0.3}
-  - {reach: conan.rightHand, target: nefertiti.back, offset: [0.13, -0.1, -0.06], elbow: out, palm: {toward: nefertiti.chest}, within: 4}
-  - {reach: conan.leftHand, target: nefertiti.back, offset: [-0.13, -0.1, -0.06], elbow: out, palm: {toward: nefertiti.chest}, within: 4}
-  - {reach: nefertiti.rightHand, target: conan.back, offset: [0.15, 0, -0.06], elbow: down, within: 4}
-  - {reach: nefertiti.leftHand, target: conan.back, offset: [-0.15, 0, -0.06], elbow: down, within: 4}
-  - {look_at: nefertiti, target: conan.neck}
-camera: {shot: "medium two-shot, three-quarter right, on conan and nefertiti"}
+  - {embrace: [conan, nefertiti]}
+  - {kiss: [conan, nefertiti]}          # leave out for an embrace without the kiss
+camera: {shot: "cowboy two-shot, three-quarter-left, on conan and nefertiti"}
+```
+
+**A carry** (in his arms; `how: over_shoulder` for over his shoulder), clean with `--strict` (`pairs/carry-cradle.yaml`).
+Only the carrier stands on the floor:
+
+```yaml
+figures:
+  - {name: Conan, character: conan, position: [0, 0.99, 0]}
+  - {name: Nefertiti, character: human-full, position: [0.5, 0.99, 0.4]}
+constraints:
+  - {on_ground: conan}
+  - {carry: [conan, nefertiti]}
+camera: {shot: "full, three-quarter-left, on conan"}
 ```
 
 **Praying hands, kneeling** (a figure's own hands pressed flat, fingers up, at the chest; a close-up on the hands):

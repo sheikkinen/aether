@@ -31,7 +31,7 @@ Test the terminal once: `curl -sI https://github.com/sheikkinen/aether/archive/r
 
 ## 3. Prepare the scene
 
-Read the agent instructions and use the schema from the repository. Preserve an existing scene unless changes are needed. Start characters near their intended positions; prefer declarative constraints to manual joint angles. Specify the camera shot and clearly name all figures. Use constraints such as pose, distance, face, reach, contact and look_at, as appropriate. Keep the quotes around a shot: inside `{…}` a bare comma ends the value.
+Read the agent instructions and use the schema from the repository. Preserve an existing scene unless changes are needed. Start characters near their intended positions; prefer declarative constraints to manual joint angles. Specify the camera shot and clearly name all figures. Use constraints such as pose, distance, face, reach, contact and look_at, as appropriate. For two people touching (an embrace, a kiss, a carry), use the pair words `embrace`, `kiss` and `carry`, or start from a scene in `pairs/` ([AGENTS.md](https://github.com/sheikkinen/aether/blob/main/AGENTS.md) section 5, Two figures). Keep the quotes around a shot: inside `{…}` a bare comma ends the value.
 
 Wings, a halo, a sword or a second pair of arms go on a figure as its own props, so they follow its pose: an angel is
 `{name: Seraph, character: human, props: [{prop: wings}, {prop: halo}]}`, never a second figure placed behind. The
@@ -193,6 +193,7 @@ Keep a bounded iteration loop. After three unsuccessful composition corrections,
       (a fingerless figure shows a grip only with the `hand` prop on that wrist and the hand model fetched).
 - [ ] Praying or other own-hands `contact`: the line reads `met (… cm, palms N°, fingers N° from up, N° apart, tips N cm, thumbs in)`;
       a `MISSED by tips`, `fingers` or `palms` part is a pose that does not read, so move the meeting point (AGENTS.md § 5 Hands).
+- [ ] A pair word's line reads `met`, and its `overlap:` line says `contact (asked)`; look at a close-up on the touching parts (`on a.lips and b.lips` for a kiss).
 - [ ] Each named close-up looked at (the render page draws them after the main pictures; `#closeup=<name>&` alone).
 
 Report: execution route, final status, visual description, constraints, files, remaining limitations. A successful command alone is not visual acceptance.

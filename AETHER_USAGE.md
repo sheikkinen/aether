@@ -569,6 +569,40 @@ closeups:
 - `node render.mjs scene.yaml out/ --solve-only` writes `scene.yaml`, `keypoints.json` and `report.txt` without
   pictures, in under 2 s.
 
+### Two figures (B-32)
+
+Three pair words place two figures together and pose what touches; each is `{<word>: [a, b]}` with a figure on each
+side (two different figures), and its own words, the first listed the default:
+
+- `embrace` (`how: front | from_behind`, `arms: both | one`) runs in the placement phase (turn the pair, close the
+  roots until the trunks press 1 cm, then step back until they press no more than 1.5 cm under the skin) and in the
+  limbs phase (each hand laid on the partner: a ray from a trunk axis point out to the skin, the hand put on the skin
+  by `reachFigure` with each elbow word, the one whose hand lies within 3 cm with its arm least under the partner's
+  skin kept; a's hands first). Met when every hand is within 3 cm of the partner's skin and the trunks within 2 cm.
+- `kiss` (`tilt: right | left`): placement as above unless an embrace or a carry of the same pair places them; after
+  `look_at`, a coordinate search over both necks and heads (and a carried figure's spine and chest) lowers the lips'
+  gap, noses closer than 2.5 cm, a tilt short of 16° its way, a tilt past 35° and the degrees turned. Met within
+  1.5 cm at the lips, noses 1.5 cm apart, each head 8° its way.
+- `carry` (`how: cradle | over_shoulder`): in the placement phase a stands on the floor and takes the word's arms;
+  b takes the word's pose, is turned so its two supports run along a's arms (or its trunk hangs 50° back from
+  straight down over a's shoulder), slid where it presses least into a's trunk and upper arms, held, settled onto the
+  arms until its supports touch, turned about the touching support until the other touches, and held again where a
+  hand presses. The shapes are in `dist/constraints/carry-shapes.js`. Met when each support rests within 3 cm and a's
+  feet are on the floor.
+
+Partner points (`dist/constraints/partner-points.js`): `lips`, `nose`, `leftCheek`, `rightCheek` from the nose tip in
+the head's frame; `nape`, `leftWaist`, `rightWaist`, `lowerBack`, `buttocks`, `leftThigh`, `rightThigh` as the skin
+along a ray from a joint, 8 skin vertices kept per point and followed as the body moves; on a body with no skin, the
+joint plus an offset (`figure-points.js`).
+
+Asked contact (`dist/constraints/asked.js`): the segment pairs a word asks to touch (embrace: arms, trunk, head and
+thighs; kiss: heads; carry: all) are judged against the real skin, read along the line from the segment's axis
+through the point (15000 surface points): within 3 cm one line `overlap: A and B: contact (asked), n cm into the skin
+at most near ...`; past it `... is n cm under B's <part>'s skin (past an asked contact)`, which `--strict` fails.
+
+The library in `pairs/` (CC0, made with these words): `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`,
+`carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss`, `conan-carries-yasmina`; each clean with `--strict`.
+
 ### Viewpoints (B-19)
 
 A scene may name its camera as a film shot instead of numbers (`dist/camera/shots.js` reads it, `dist/camera/frame.js`
