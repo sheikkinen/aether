@@ -1,0 +1,10 @@
+# Conan carrying Yasmine in his arms, their faces together (brief 925's carry, rebuilt with the pair words).
+# Aether pair library (B-32). CC0: made by hand with the pair words, no outside pose data.
+figures:
+  - {name: Conan, character: conan, position: [0, 0.99, 0]}
+  - {name: Yasmine, character: yasmina, position: [0.5, 0.99, 0.4]}
+constraints:
+  - {on_ground: conan}
+  - {carry: [conan, yasmine]}
+  - {kiss: [conan, yasmine]}
+camera: {shot: "full, high, three-quarter-left, on conan"}

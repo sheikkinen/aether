@@ -1,0 +1,11 @@
+# Conan and Yasmine kissing in an embrace, in profile (brief 925's kiss, rebuilt with the pair words).
+# Aether pair library (B-32). CC0: made by hand with the pair words, no outside pose data.
+figures:
+  - {name: Conan, character: conan, position: [-0.3, 0.99, 0]}
+  - {name: Yasmine, character: yasmina, position: [0.3, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: yasmine}
+  - {embrace: [conan, yasmine]}
+  - {kiss: [conan, yasmine]}
+camera: {shot: "medium two-shot, profile-left, on conan and yasmine"}

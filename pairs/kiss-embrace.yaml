@@ -1,0 +1,11 @@
+# A kiss in an embrace: the embrace places the pair, the kiss turns the heads.
+# Aether pair library (B-32). CC0: made by hand with the pair words, no outside pose data.
+figures:
+  - {name: Conan, character: conan, position: [-0.3, 0.99, 0]}
+  - {name: Nefertiti, character: human-full, position: [0.3, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: nefertiti}
+  - {embrace: [conan, nefertiti]}
+  - {kiss: [conan, nefertiti]}
+camera: {shot: "close two-shot, on conan and nefertiti"}

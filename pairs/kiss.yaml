@@ -1,0 +1,10 @@
+# A kiss standing face to face, heads tilted, hands free. Swap the characters for any two figures.
+# Aether pair library (B-32). CC0: made by hand with the pair words, no outside pose data.
+figures:
+  - {name: Conan, character: conan, position: [-0.3, 0.99, 0]}
+  - {name: Nefertiti, character: human-full, position: [0.3, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: nefertiti}
+  - {kiss: [conan, nefertiti]}
+camera: {shot: "medium two-shot, on conan and nefertiti"}
