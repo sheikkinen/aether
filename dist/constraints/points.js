@@ -9,6 +9,7 @@ import {animalBounds} from '../animals.js';
 import {contactPoint, propPoints, scenePropBounds} from '../scene-props.js';
 import {jointsOfRig} from '../animal-rig.js';
 import {HAND_POINTS, handAxes, handPoints} from '../hand-points.js';
+import {anchorPoint, anchorsOf} from './anchors.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -131,6 +132,7 @@ function namedPoint(world, ref) {
     return ref.point === 'top' ? middle.setY(box.max.y) : middle;
   }
   const built = builtOf(world, ref);
+  if (ref.anchor) return anchorIn(world, ref).at;
   if (ref.kind === 'figure') return figurePoint(built, ref.point);
   if (ref.kind === 'animal') return animalJointNode(built, ref.point).getWorldPosition(V());
   built.actor.updateMatrixWorld(true);
@@ -145,10 +147,21 @@ export function facingIn(world, ref) {
   return V(...facing).applyQuaternion(built.actor.getWorldQuaternion(new T.Quaternion())).normalize();
 }
 
+/** A figure's anchor (brief 954) as posed now: {at, normal}, from the scene the world was built from. */
+export function anchorIn(world, ref) {
+  const anchor = anchorsOf(world.state, ref.index)[ref.point];
+  if (!anchor) throw Error(`${world.state?.figures?.[ref.index]?.name ?? 'figure'}.${ref.point}: no such anchor in the scene`);
+  return anchorPoint(builtOf(world, ref), anchor, `${world.state.figures[ref.index].name}.${ref.point}`);
+}
+
 /** A reference in the world, `offset` added in the entity's facing frame (+X its left, +Y up, +Z its front); a world
- * point takes its offset as it is. */
+ * point takes its offset as it is; an anchor a reach rests on (`rest`) is moved that far off its surface. */
 export function pointIn(world, ref, offset = [0, 0, 0]) {
   if (ref.kind === 'world') return V(...ref.at).add(V(...offset));
+  if (ref.anchor && ref.rest) {
+    const {at, normal} = anchorIn(world, ref);
+    return at.add(normal ? normal.multiplyScalar(ref.rest) : V()).add(V(...offset).applyAxisAngle(V(0, 1, 0), entityYaw(world, ref)));
+  }
   return namedPoint(world, ref).add(V(...offset).applyAxisAngle(V(0, 1, 0), entityYaw(world, ref)));
 }
 

@@ -11,6 +11,7 @@ import {hasContactPoints, MAX_SCENE_PROPS, readPropPoints, SCENE_PROP_LIST, SCEN
 import {isLocalName} from './import/local-names.js';
 import {expectLocalProp} from './local-props.js';
 import {readConstraints} from './constraints/refs.js';
+import {readAnchors} from './constraints/anchors.js';
 import {LENSES, MAX_ROLL, readCamera, readShot} from './camera/shots.js';
 import {withDefaults} from './scene-defaults.js';
 import {readBeats} from './beats.js';
@@ -212,6 +213,7 @@ function readOptional(raw, scene, resolutionOk) {
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
   if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups, scene);
+  if (raw.anchors !== undefined) scene.anchors = readAnchors(raw.anchors, scene);   // brief 954: before constraints, which may name them
   if (raw.constraints !== undefined) scene.constraints = readConstraints(raw.constraints, scene, Object.keys(PRESETS));   // B-18
   if (raw.beats !== undefined) scene.beats = readBeats(raw.beats, scene, shown => readScene(shown, resolutionOk));   // B-23: each beat's scene is read as a scene
   if (raw.constraint_report !== undefined) {
