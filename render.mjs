@@ -25,6 +25,8 @@ import {reportError} from './node/hints.mjs';
 import {beatScene} from './dist/beats.js';
 import {stageScene} from './dist/stage.js';
 import {STRICT_DEPTH} from './dist/constraints/overlap.js';
+import {pickWords, runPick} from './node/pick-cli.mjs';
+import {revisionOf} from './dist/pick.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -113,6 +115,7 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
   checkStudioSize(state.resolution);
   const built = await buildScene(state, {texturesFor});
   const {solved, bounds, lines} = solveAndFrame(state, built, {input, preset, closeupName});
+  if (picking.pick || picking.inspect) return {solved, files: await writePick(state, built, out)};   // brief 954
   const files = solveOnly ? await writeSolved(state, built, lines, out) : await writePasses(state, built, bounds, {input, preset, out, closeupName});
   if (!quiet) console.log(JSON.stringify({output: path.resolve(out), resolution: state.resolution, passes: ['rgb', 'depth', 'ink', 'pose'], renderer: 'cpu',
     ...(solved ? {constraints: {missed: solved.missed}} : {}), ...(solveOnly ? {passes: [], files} : {})}, null, 2));   // B-27: the report prints once, above
@@ -128,6 +131,16 @@ function solveAndFrame(state, built, {input, preset, closeupName}) {
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
   return {solved, bounds, lines};
+}
+
+/** Answer --pick or --inspect on a solved, framed scene (brief 954): pick.json and pick-crop.png, or inspect.json. */
+async function writePick(state, built, out) {
+  const [w, h] = state.resolution, camera = sceneCamera(state.camera, w, h);
+  await mkdir(out, {recursive: true});
+  const answer = await runPick(picking, {state, rigs: built.rigs, camera, size: [w, h], sceneText: dump(sceneForFile(state)), out,
+    colourOf: () => colourPass(softwareView(w, h), built.scene, camera)});
+  console.log(JSON.stringify(answer, null, 2));
+  return picking.pick ? ['pick.json', 'pick-crop.png'] : ['inspect.json'];
 }
 
 /** Write a solved, framed scene with no pictures (--solve-only, B-25): scene.yaml, keypoints.json and report.txt. */
@@ -169,8 +182,10 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
   }
   await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
-  await writeFile(path.join(out, 'scene.yaml'), dump(sceneForFile(state)));
-  files.push('keypoints.json', 'scene.yaml');
+  const text = dump(sceneForFile(state));
+  await writeFile(path.join(out, 'scene.yaml'), text);
+  await writeFile(path.join(out, 'revision.txt'), revisionOf(text, camera, [w, h], rigs) + '\n');   // brief 954: --pick --revision checks it
+  files.push('keypoints.json', 'scene.yaml', 'revision.txt');
   return files;
 }
 
@@ -178,10 +193,12 @@ const OPTIONS = ['--strict', '--debug', '--beats', '--solve-only'];
 let overlapFailed = null;   // B-25: --strict fails on an overlap deeper than 3 cm
 const solveOnly = process.argv.includes('--solve-only');   // B-25: the solved scene, keypoints and report, no pictures
 const strict = process.argv.includes('--strict'), debug = process.argv.includes('--debug'), beatsWanted = process.argv.includes('--beats');
-const argv = process.argv.slice(2).filter(arg => !OPTIONS.includes(arg));
+let picking = {pick: null, inspect: null, rest: process.argv.slice(2)};   // brief 954: --pick, --only, --inspect, --revision
+try { picking = pickWords(process.argv.slice(2)); } catch (error) { reportError(error, false); process.exit(1); }
+const argv = picking.rest.filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--debug: the stack with an error]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
 else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
