@@ -536,6 +536,14 @@ closeups:
   Finger chains are found by structure (five three-bone chains under each hand; the thumb nearest the wrist), never by
   bone names; a grip turns only the three chain bones (`dist/fingers.js`). A body where they are not found reports
   `hands: <Name>: <grip> not shown (...)`, unless the figure wears the `hand` prop on that wrist (Props).
+- `mouth:` a mouth shape (`dist/mouth.js`), the letters lip sync uses: `A` closed (M, B, P), `B` teeth nearly together
+  (K, S, T, EE), `C` open (EH, AE), `D` wide open (AA), `E` rounded (AO, ER), `F` puckered (OO, W), `G` lower lip under
+  the teeth (F, V), `H` tongue up (L), `X` at rest. Shown on a skinned body with a mouth file beside its model
+  (`<model>.mouth.json`: the shapes as sparse point moves made from the body's own face keys, so no seam; optionally
+  `lining`, the skin's triangles inside the mouth drawn in their own colour, and `parts`, teeth and tongue held by the
+  head bone with their own moves per shape). A body without one reports `mouth: <Name> has no mouth shapes, so mouth D
+  is not shown`, never refused. The Nefertiti bodies' files are made outside Aether (game-engine `tools/nefertiti/mouth_morphs.py`).
+  `{name: Nefertiti, character: human-full, look: textured, mouth: D}`.
 - `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
   `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
   figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).
