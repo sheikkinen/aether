@@ -551,6 +551,7 @@ Models, skins and props never go into git: they ship as assets of a GitHub relea
    what every source allows goes under CC0; a part under another licence is left out with one line on why, never
    relabelled. Keep the release's licence text in git as `docs/releases/<release>-LICENSE.txt`, and list the files in
    `tools/fetch-characters.mjs` (`optional: true` until the release holds them).
-2. **Make a draft release** with the files (`gh release create <tag> --draft ...`), or, to add files to a release that
-   is already published, ask the operator first: uploads to a published release are public at once.
+2. **Make a draft release** with the files (`gh release create <tag> --draft ...`). New files go in a new release beside
+   the published one (`characters-cc0-2` beside `characters-cc0`), with a `release:` on their fetch entries; never
+   upload to a published release without the operator's yes, because uploads there are public at once.
 3. **The operator publishes**: he reviews the draft and the pull request and presses Publish and Merge on GitHub.

@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const RELEASE = 'https://github.com/sheikkinen/aether/releases/download/characters-cc0/';
+const RELEASES = 'https://github.com/sheikkinen/aether/releases/download/';
 const VIEWS = ['front', 'frontLeft', 'left', 'backLeft', 'back', 'backRight', 'right', 'frontRight'];
 
 /** Every released file and the folder under dist/ it belongs in. */
@@ -18,24 +18,25 @@ export const CHARACTER_FILES = [
   // The hand prop's model (B-26), cut from human.bin: until the release holds it, `node tools/cut-hand.mjs` makes it.
   ...['hand.json', 'hand.bin'].map(file => ({file, folder: 'models', optional: true, make: 'node tools/cut-hand.mjs'})),
   // The devil props' models (B-30), built in Blender: until the release holds them, tools/make-devil-props.py makes them.
-  ...['horns.json', 'horns.bin', 'tail.json', 'tail.bin'].map(file => ({file, folder: 'models', optional: true, make: 'blender -b --python tools/make-devil-props.py'})),
-  // Added 2026-12-27 (docs/releases/characters-cc0-LICENSE.txt): the mouth shapes (mouth.js), and MPFB bodies opened
+  ...['horns.json', 'horns.bin', 'tail.json', 'tail.bin'].map(file => ({file, folder: 'models', optional: true, release: 'props-cc0-2', make: 'blender -b --python tools/make-devil-props.py'})),
+  // Added 2026-12-27, from the characters-cc0-2 and props-cc0-2 releases (docs/releases/): the mouth shapes (mouth.js), and MPFB bodies opened
   // as local characters (`character: "local:dismas.glb"`) with the breast add-on they can be built with.
-  ...['human.mouth.json', 'human-full.mouth.json', 'conan.mouth.json'].map(file => ({file, folder: 'models', optional: true, make: 'game-engine tools/nefertiti/mouth_morphs.py, tools/aether/conan_mouth.py'})),
-  ...['dismas.glb', 'dismas-skin.png', 'gestas.glb', 'gestas-skin.png', 'lyra.glb', 'lyra-skin.png', 'lyra-big.glb', 'lyra-big-skin.png',
-    'breast-addon-cup1.npz'].map(file => ({file, folder: 'models', optional: true, make: 'game-engine tools/aether/make_body.py'})),
+  ...['human.mouth.json', 'human-full.mouth.json', 'conan.mouth.json'].map(file => ({file, folder: 'models', optional: true, release: 'characters-cc0-2', make: 'game-engine tools/nefertiti/mouth_morphs.py, tools/aether/conan_mouth.py'})),
+  ...['dismas.glb', 'dismas-skin.png', 'gestas.glb', 'gestas-skin.png', 'lyra.glb', 'lyra-skin.png', 'lyra-big.glb', 'lyra-big-skin.png']
+    .map(file => ({file, folder: 'models', optional: true, release: 'characters-cc0-2', make: 'game-engine tools/aether/make_body.py'})),
+  {file: 'breast-addon-cup1.npz', folder: 'models', optional: true, release: 'props-cc0-2', make: 'game-engine explorations/aether-breast-prop/breast_prop.py'},
 ];
 
 const present = file => stat(file).then(found => found.size > 0, () => false);
 
 /** Download every released file not yet present (all of them with force). */
 async function fetchCharacters(force) {
-  for (const {file, folder, optional, make} of CHARACTER_FILES) {
+  for (const {file, folder, optional, make, release = 'characters-cc0'} of CHARACTER_FILES) {
     const target = path.join(DIST, folder, file);
     if (!force && await present(target)) { console.log(`${folder}/${file}: present`); continue; }
-    const answer = await fetch(RELEASE + file);
+    const answer = await fetch(`${RELEASES}${release}/${file}`);
     if (!answer.ok && optional) { console.warn(`warning: ${file}: ${answer.status} from the release; make it with ${make}`); continue; }
-    if (!answer.ok) throw Error(`${file}: ${answer.status} from the characters-cc0 release`);
+    if (!answer.ok) throw Error(`${file}: ${answer.status} from the ${release} release`);
     await mkdir(path.dirname(target), {recursive: true});
     const bytes = new Uint8Array(await answer.arrayBuffer());
     await writeFile(target, bytes);
