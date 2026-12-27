@@ -80,7 +80,7 @@ or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard)
 Yasmine 1.68 m. `height: 1.62` (1.4 to 2.1 metres) scales a figure about the floor, so "his head above hers" is
 `height: 1.95` on him and `height: 1.62` on her. Constraints, `on_ground` and `sit_on` use the scaled body.
 
-**Figure props: wings, halo, sword, second arms, hands, horns, tail.** Any figure wears them under its own `props:`, and they follow its
+**Figure props: wings, halo, sword, knife, second arms, hands, horns, tail.** Any figure wears them under its own `props:`, and they follow its
 pose. An angel is Nefertiti or Conan with `wings` (and a `halo`), never a second figure standing behind:
 
 ```yaml

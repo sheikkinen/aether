@@ -399,7 +399,7 @@ A figure may carry props on its joints, so they follow its pose (`dist/props.js`
 
 ```yaml
 props:
-  - prop: halo                # halo, sword, wings, arms, hand, horns or tail
+  - prop: halo                # halo, sword, knife (a long plain knife: grip and blade, no guard), wings, arms, hand, horns or tail
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame (each -2..2), at the Angel's size
