@@ -402,7 +402,7 @@ A figure may carry props on its joints, so they follow its pose (`dist/props.js`
 
 ```yaml
 props:
-  - prop: halo                # halo, sword, wings, arms, hand, horns, tail or genitals
+  - prop: halo                # halo, sword, knife (a long plain knife: grip and blade, no guard), wings, arms, hand, horns, tail or genitals
   - prop: sword
     joint: wristR             # optional: the prop's own joint is the default (halo: head, sword: wristR)
     offset: [0, -0.07, 0.01]  # optional: metres in the joint's frame (each -2..2), at the Angel's size
@@ -456,7 +456,7 @@ times `scale:`, and moved by `offset:` (metres in the pelvis's frame); it takes 
 one colour, the middle tone of the skin round its root, so it changes with `look` and `skin`. On a body whose model
 marks its own genitals (`hyborian-man`) it lays them flat while it is on. The model is the Hyborian man's own, cut by
 `node tools/cut-genitals.mjs` (CC0 MakeHuman proxy; `dist/models/genitals.json` and `.bin`, never in git; also in the
-`characters-cc0` release, fetched with the bodies by `node tools/fetch-characters.mjs`); without it
+`props-cc0-2` release, fetched with the bodies by `node tools/fetch-characters.mjs`); without it
 the prop is skipped with one warning. `node tools/genital-fit.mjs <scene.yaml>` says per figure whether any prop point
 lies inside the body and how far its seam stands off it.
 
@@ -552,6 +552,14 @@ closeups:
   Finger chains are found by structure (five three-bone chains under each hand; the thumb nearest the wrist), never by
   bone names; a grip turns only the three chain bones (`dist/fingers.js`). A body where they are not found reports
   `hands: <Name>: <grip> not shown (...)`, unless the figure wears the `hand` prop on that wrist (Props).
+- `mouth:` a mouth shape (`dist/mouth.js`), the letters lip sync uses: `A` closed (M, B, P), `B` teeth nearly together
+  (K, S, T, EE), `C` open (EH, AE), `D` wide open (AA), `E` rounded (AO, ER), `F` puckered (OO, W), `G` lower lip under
+  the teeth (F, V), `H` tongue up (L), `X` at rest. Shown on a skinned body with a mouth file beside its model
+  (`<model>.mouth.json`: the shapes as sparse point moves made from the body's own face keys, so no seam; optionally
+  `lining`, the skin's triangles inside the mouth drawn in their own colour, and `parts`, teeth and tongue held by the
+  head bone with their own moves per shape). A body without one reports `mouth: <Name> has no mouth shapes, so mouth D
+  is not shown`, never refused. The Nefertiti bodies' files are made outside Aether (game-engine `tools/nefertiti/mouth_morphs.py`).
+  `{name: Nefertiti, character: human-full, look: textured, mouth: D}`.
 - `hold_hands: [a.<hand>, b.<hand or wrist>]`, `grip:` `clasp` (default, `grasp` on both hands), `interlaced`, or
   `wrist` (the first hand closes round the second figure's wrist; only the first arm moves). It sets the grips unless a
   figure names its own, is met within 2 cm past touching and 20°, and runs in the limbs phase (`dist/constraints/hold.js`).

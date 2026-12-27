@@ -30,7 +30,7 @@ export function neededFiles({characters, textured, animals, props, hands, genita
   for (const id of characters) {
     const character = CHARACTERS[id];
     if (!character?.model) continue;
-    files.add(character.model + '.json').add(character.model + '.bin');
+    files.add(character.model + '.json').add(character.model + '.bin').add(character.model + '.mouth.json');   // the mouth shapes, when there (mouth.js)
     if (textured.has(id)) skinsOf(character).forEach(entry => files.add(entry.file));
   }
   for (const id of animals) if (ANIMALS[id]) files.add(ANIMALS[id].file);

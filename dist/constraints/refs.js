@@ -8,6 +8,7 @@ import {ANIMALS} from '../animals.js';
 import {contactPoint, propPoints} from '../scene-props.js';
 import {FIGURE_POINTS, LIMB_OF} from './figure-points.js';
 import {checkFingerWord, checkHandWords, BEND_WORDS, HAND_WORDS, HOLD_WORDS} from './hand-words.js';
+import {anchorsOf, REACH_REST} from './anchors.js';
 
 export {FIGURE_POINTS, LIMB_OF};
 
@@ -62,10 +63,10 @@ export function entityOf(names, text, who) {
   return entity;
 }
 
-/** The point names an entity offers: a figure its named points and joint ids, an animal its joint ids, a prop its
- * named points; every entity also offers centre and top (of its box). */
+/** The point names an entity offers: a figure its named points, joint ids and the scene's anchors on it (brief 954), an
+ * animal its joint ids, a prop its named points; every entity also offers centre and top (of its box). */
 export function pointNames(scene, {kind, index}) {
-  const own = kind === 'figure' ? [...Object.keys(FIGURE_POINTS), ...JOINTS.map(([id]) => id)]
+  const own = kind === 'figure' ? [...Object.keys(FIGURE_POINTS), ...JOINTS.map(([id]) => id), ...Object.keys(anchorsOf(scene, index))]
     : kind === 'animal' ? jointIdsOfRig(ANIMALS[scene.animals[index].model].rig) : Object.keys(propPoints(scene.props[index]));
   return [...own, 'centre', 'top'];
 }
@@ -79,7 +80,7 @@ export function pointOf(names, value, who) {
   if (whole || dot < 0) return {...entityOf(names, value, who), point: null};
   const entity = entityOf(names, value.slice(0, dot), who), point = value.slice(dot + 1), known = pointNames(names.scene, entity);
   demand(known.includes(point), `${who}: ${value.slice(0, dot)} has no point ${point}; its points are ${known.join(', ')}`);
-  return {...entity, point};
+  return entity.kind === 'figure' && Object.hasOwn(anchorsOf(names.scene, entity.index), point) ? {...entity, point, anchor: true} : {...entity, point};
 }
 
 /** The kind of a raw constraint: its one key naming a kind. */
@@ -113,7 +114,7 @@ function checkFields(raw, kind, who) {
 const ONE_LINE = {
   face: (raw, {point, entity}) => ({who: entity(raw.face), toward: point(raw.toward)}),
   look_at: (raw, {point, entity}) => ({who: entity(raw.look_at), target: point(raw.target)}),
-  reach: (raw, {point, who}) => ({end: limbEnd(point(raw.reach), who), target: point(raw.target)}),
+  reach: (raw, {point, who}) => ({end: limbEnd(point(raw.reach), who), target: restOn(point(raw.target))}),
   sit_on: (raw, {point, entity, names, who}) => ({who: figureOnly(entity(raw.sit_on), who, 'sit_on'), on: seatRef(point(raw.on), names.scene, who)}),
 };
 
@@ -181,6 +182,8 @@ function seatRef(ref, scene, who) {
   return {...ref, point: rest};
 }
 
+/** A reach's target: on an anchor, the hand rests a hand's thickness off the surface along its normal (brief 954). */
+const restOn = ref => ref.anchor ? {...ref, rest: REACH_REST} : ref;
 const figureOnly = (entity, who, what = 'a pose') => { demand(entity.kind === 'figure', `${who}: only a figure takes ${what}`); return entity; };
 const isLimbEnd = ref => (ref.kind === 'figure' && Object.hasOwn(LIMB_OF, ref.point)) || (ref.kind === 'animal' && /Foot[LR]$/.test(ref.point ?? ''));
 

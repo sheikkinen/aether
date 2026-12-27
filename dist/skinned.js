@@ -6,6 +6,7 @@
 // figure's grip (B-25, fingers.js).
 import {SECOND_SHOULDER, withSecondArms} from './second-arms.js';
 import {fingerChains, fingerTurns} from './fingers.js';
+import {addMouth} from './mouth.js';
 
 /** Aether's joint for each model bone; a side's names end in .L or .R in the model and L or R in Aether. */
 const BONE_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head'};
@@ -125,6 +126,8 @@ export function makeSkinnedBody(T, rig, model, material) {
   body.add(secondArms);
   secondArms.bind(mesh.skeleton, mesh.bindMatrix);
   rig.secondArms = secondArms;
+  const showMouth = model.mouth ? addMouth(T, {mesh, shared: [secondArms], head: byName.Head}, model.mouth, arrays.position.length / 3) : null;   // mouth.js
+  rig.mouthShown = Boolean(showMouth);
   rig.actor.add(body);
   const turns = restTurns(T, info, rest), chains = fingerChains(T, info, handRoots(info));
   let gripped = null, spreads = fingerTurns(T, info, null, chains);
@@ -141,7 +144,8 @@ export function makeSkinnedBody(T, rig, model, material) {
   rig.hideHand = (joint, size) => boneOf[joint].scale.setScalar(size);   // a hand prop replaces this hand (B-26, hand-prop.js)
   if (model.genitals) hideableGenitals(rig, mesh, model.genitals);   // a genital prop replaces them (B-29, genital-prop.js)
   rig.keypoint = (id, offset) => offset ? boneOf.head.localToWorld(new T.Vector3(...offset).divideScalar(scale)) : boneOf[id].getWorldPosition(new T.Vector3());
-  return function poseSkinnedBody(hands = null) {
+  return function poseSkinnedBody(hands = null, mouth = null) {
+    showMouth?.(mouth);
     const key = JSON.stringify(hands);
     if (key !== gripped) { spreads = fingerTurns(T, info, hands, chains); gripped = key; }
     const now = jointFrames(T, rig), world = [];

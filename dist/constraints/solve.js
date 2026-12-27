@@ -9,6 +9,7 @@ import {entryOf, placeAtDistance, placeFacing, placeLeftOf, placeOnGround} from 
 import {lookWith, poleFor, pressHands, reachWith} from './limbs.js';
 import {lookAnimal, reachAnimal} from './animal-ik.js';
 import {builtOf, pointIn} from './points.js';
+import {anchorLines} from './anchor-report.js';
 import {defaultState, JOINTS, PRESETS} from '../rig.js';
 import {placeFigure} from '../scene.js';
 import {placeAnimal} from '../animals.js';
@@ -179,6 +180,7 @@ export function solveScene(state, built, {halo = false} = {}) {
 /** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */
 export function reportScene(state, built, {halo = false, world = solveWorld(state, built, halo)} = {}) {
   const results = resolvedConstraints(state).map(c => measure(world, c));
-  state.constraint_report = [...results.map((result, i) => reportLine(i + 1, state.constraints[i], result)), ...collisionLines(world, resolvedConstraints(state))];
+  const resolved = resolvedConstraints(state);
+  state.constraint_report = [...results.map((result, i) => reportLine(i + 1, state.constraints[i], result)), ...collisionLines(world, resolved), ...anchorLines(world, resolved)];   // brief 954: anchor lines in mm
   return {report: state.constraint_report, missed: results.filter(result => !result.met).length};
 }

@@ -55,10 +55,30 @@ function buildSword() {
   return group;
 }
 
+/** A long straight knife along +y from the grip: a plain dark grip and one rigid single-edged blade, no guard and no
+ * pommel, about three feet in all (a hillman's knife, the Khyber kind); an image model copies a sword's guard and
+ * pommel from the render, so a knife is a knife here. */
+function buildKnife() {
+  const group = new T.Group();
+  part(group, new T.CylinderGeometry(0.017, 0.019, 0.16, 16), LEATHER, [0, 0, 0]);
+  const shape = new T.Shape();
+  shape.moveTo(-0.022, 0);
+  shape.lineTo(-0.022, 0.62);
+  shape.lineTo(0, 0.76);
+  shape.lineTo(0.014, 0.62);
+  shape.lineTo(0.018, 0);
+  shape.closePath();
+  const blade = new T.ExtrudeGeometry(shape, {depth: 0.004, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 1});
+  blade.translate(0, 0, -0.002);
+  part(group, blade, STEEL, [0, 0.08, 0]);
+  return group;
+}
+
 /** The props there are: how each is built and where it sits unless the scene says otherwise. */
 export const PROPS = {
   halo: {name: 'Halo', build: buildHalo, joint: 'head', offset: [0, 0.13, -0.11], turn: [0, 0, 0], scale: 1},
   sword: {name: 'Sword', build: buildSword, joint: 'wristR', offset: [0, -0.07, 0.01], turn: [150, 0, 0], scale: 1},
+  knife: {name: 'Knife', build: buildKnife, joint: 'wristR', offset: [0, -0.07, 0.01], turn: [150, 0, 0], scale: 1},
   // A pair, one wing on each wing joint, posed by those joints; the roots find the body's back (wings.js), and an
   // offset moves both (x mirrored), in the chest's frame.
   wings: {name: 'Wings', build: side => addWingFeathers(new T.Group(), side), joint: 'chest', offset: [0, 0, 0], turn: [0, 0, 0], scale: 1,
