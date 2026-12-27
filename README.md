@@ -99,6 +99,33 @@ node render.mjs scene.yaml out/ --strict     # out/aether-rgb.png, depth, ink, m
 
 The studio: `npm start`, then open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
+## Props in the studio
+
+There are two kinds of props.
+- **Scene props** stand on their own: the fallen Triceratops, the wooden cross and the hill. In the studio, choose one
+  under **Props** in the **Add…** menu (left panel) and press **Add**. **Prop file…** brings in your own `.glb`.
+- **Figure props** are held or worn by a figure: halo, sword, knife, wings, second arms, hand, horns and tail. The
+  studio has no button for them: open **Scene YAML → View / edit scene**, write them under the figure, and press
+  **Apply scene**.
+
+```yaml
+figures:
+  - character: conan
+    position: [0, 0, 0]
+    preset: standing
+    props:
+      - prop: knife                    # in his right hand (sword, halo and wings the same way)
+      - {prop: horns, shape: ram}      # curved, ram or straight; needs the horns model
+      - {prop: tail, shape: curl}      # hang, curl, raise or wrap; needs the tail model
+props:                                 # scene props: model, position, turn and size are all needed
+  - {model: cross, position: [-1.6, 0, -0.8], turn: 0, size: 1}
+```
+
+The horns and tail need their models from the `props-cc0-2` release. Until a page has them, the figure is drawn
+without them and the browser console says why. The breast add-on is not a scene word: it is laid on a body when the
+body is built (game-engine `explorations/aether-breast-prop/breast_prop.py`), as `lyra-big.glb` is. Every word for
+props is in [AETHER_USAGE.md](AETHER_USAGE.md) § 3 "Props".
+
 ## Where everything else is
 
 | You want | Read |
