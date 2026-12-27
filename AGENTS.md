@@ -119,6 +119,8 @@ Props.
   Left and right are the figure's own. On a hand with fingers (B-27): `leftHand` is the middle of the palm,
   `leftFingertips` the middle fingertip, `leftHeel` the heel of the palm, `leftThumb` the thumb tip (and `right...`);
   each works in `reach`, `contact`, `look_at` and a close-up.
+- Anchors: any spot on a figure's surface, picked from a render and named in the scene's `anchors:` (section 10, "A point
+  picked from a picture"). An anchor works wherever a figure point does, as `angel.leftCheek`.
 - Animal points are its joints: `head`, `neck`, `spine`, `tail`, `frontFootL`, `hindFootR`, ...
 - Prop points: the cross has `leftNail`, `rightNail`, `feetNail` and `footrest`; the fallen Triceratops `skull`,
   `hornTip` and `ribcage`; the hill `crest`.
@@ -506,5 +508,37 @@ closeups:
 
 The report: `3. contact: ...: met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)` and
 `overlap: Nefertiti: clear`. Conan prays from the same lines (`met (0.0 cm, palms 10°, ...)`).
+
+**A point picked from a picture** (an anchor: a cheek, a navel, a clasp, a spot no figure point names):
+
+1. Render the scene. The output folder has `aether-rgb.png` and `revision.txt`.
+2. Find the spot in the picture and pick it, in zero-based pixels from the top left:
+   `node render.mjs scene.yaml out --pick 1010,275 --revision <revision.txt>`.
+   `pick.json` gives the figure, the mesh, its topology, the triangle, the weights, the world point, the normal and the
+   nearest joint. `pick-crop.png` shows the spot six times larger, with the hit triangle's corners in red, green and blue
+   and the spot as a white cross. If a hand covers the spot, add `--only angel` to pick through to that figure. A
+   background pixel gives `"hit": false`.
+3. Copy `pick.json`'s `anchor` into the scene under a name. Left and right are the figure's own: name them by its body,
+   not by the picture. A name that is already a figure point or joint is refused.
+
+```yaml
+anchors:
+  angel:
+    leftCheek: {mesh: head.mesh#2, topology: v425-7c91d55a, triangle: [211, 236, 237], weights: [0.1237, 0.83474, 0.04156]}
+constraints:
+  - {reach: nefertiti.rightHand, target: angel.leftCheek, palm: {toward: angel.head}}
+```
+
+4. Render again. The report adds a line in millimetres. (`--strict` also fails an overlap deeper than 3 cm. A hand
+   resting on a round head can read up to about 4 cm deep, because the overlap check reads bodies as capsules.)
+   `anchor 5: nefertiti.rightHand to angel.leftCheek: 20 mm from the surface point (rests 20 mm off it), 0 mm from where it rests, error [0, 0, 0] mm: met (within 20 mm)`.
+   A hand reaching an anchor rests 2 cm off the surface along its normal, so the palm lies on the skin, not inside it.
+   `--inspect angel.leftCheek` writes `inspect.json` with where the anchor is now: world, normal, pixel and whether it
+   is visible.
+
+The anchor stays on its spot as the figure moves, turns its head or changes look (textured, bare, a skin). It is tied
+to one body's mesh: on another body, or a changed one, it is refused with "has changed", so pick it again there. A met
+reach says where the middle of the hand is. It does not prove fingertip contact or that nothing goes inside: read the
+`overlap:` line and look at the picture.
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).
