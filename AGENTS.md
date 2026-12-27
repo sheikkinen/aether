@@ -287,6 +287,8 @@ whole shot**: YAML ends an unquoted value at a comma inside `{...}`.
 
 ## 7. Animals and props
 
+Every prop, where it attaches, its options and the release its model comes from: [README § Props](README.md#props).
+
 ```yaml
 animals:
   - {model: horse, clip: Idle, time: 0, position: [0, 0, 0], turn: 90, size: 1}   # turn 0 faces +z; 90 faces +x

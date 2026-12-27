@@ -99,14 +99,11 @@ node render.mjs scene.yaml out/ --strict     # out/aether-rgb.png, depth, ink, m
 
 The studio: `npm start`, then open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-## Props in the studio
+## Props
 
-There are two kinds of props.
-- **Scene props** stand on their own: the fallen Triceratops, the wooden cross and the hill. In the studio, choose one
-  under **Props** in the **Add…** menu (left panel) and press **Add**. **Prop file…** brings in your own `.glb`.
-- **Figure props** are held or worn by a figure: halo, sword, knife, wings, second arms, hand, horns and tail. The
-  studio has no button for them: open **Scene YAML → View / edit scene**, write them under the figure, and press
-  **Apply scene**.
+A scene has two kinds of props. **Figure props** are held or worn: they go in a figure's own `props:` list, at most 8,
+and follow its pose. **Scene props** stand on their own: they go in the scene's top-level `props:` list, at most 8, each
+needing `model`, `position`, `turn` and `size` (`size: 1` for a prop with contact points, such as the cross). Constraints name them as `prop:<model>` (or `prop1`..`prop8`).
 
 ```yaml
 figures:
@@ -114,17 +111,43 @@ figures:
     position: [0, 0, 0]
     preset: standing
     props:
-      - prop: knife                    # in his right hand (sword, halo and wings the same way)
-      - {prop: horns, shape: ram}      # curved, ram or straight; needs the horns model
-      - {prop: tail, shape: curl}      # hang, curl, raise or wrap; needs the tail model
-props:                                 # scene props: model, position, turn and size are all needed
+      - prop: knife                    # on its default joint (wristR), in the right hand
+      - {prop: sword, joint: wristL}   # any figure prop may name another joint; offset, turn, scale where listed
+      - {prop: horns, shape: ram}
+      - {prop: tail, shape: curl, tip: plain, color: '#3a1010'}
+props:
   - {model: cross, position: [-1.6, 0, -0.8], turn: 0, size: 1}
+  - {model: local:bench.glb, position: [1, 0, 0], turn: 90, size: 1}   # your own .glb beside the scene
+constraints:
+  - {attach: conan.leftWrist, to: prop:cross.leftNail}
 ```
 
-The horns and tail need their models from the `props-cc0-2` release. Until a page has them, the figure is drawn
-without them and the browser console says why. The breast add-on is not a scene word: it is laid on a body when the
-body is built (game-engine `explorations/aether-breast-prop/breast_prop.py`), as `lyra-big.glb` is. Every word for
-props is in [AETHER_USAGE.md](AETHER_USAGE.md) § 3 "Props".
+**Reference.** "Code" means Aether builds the prop itself and needs no file; a release is where its model comes from
+(`node tools/fetch-characters.mjs` fetches the character and prop models; `props-cc0` holds the scene props). A prop
+whose model is missing is skipped with one warning.
+
+| Prop | Kind | Attaches to (default) | Options | Model |
+|---|---|---|---|---|
+| `halo` | figure | `head` | `joint`, `offset`, `turn`, `scale` | code |
+| `sword` | figure | `wristR` | `joint`, `offset`, `turn` (default `[150, 0, 0]`: blade down and forward), `scale` | code |
+| `knife` | figure | `wristR` | as `sword`: a long plain knife, grip and blade, no guard | code |
+| `wings` | figure | `wingL` + `wingR` on the back | `offset` (both roots, x mirrored), `scale`; posed by `joints.wingL/wingR` | code |
+| `arms` | figure | a second pair of shoulders | none; posed by `shoulder2L`, `elbow2L`, `wrist2L` and the right side's | code (copies the body's arms) |
+| `hand` | figure | `wristR` (`wristL`, `wrist2L`, `wrist2R`) | `joint`, `scale`; takes the figure's `hands:` grip | `characters-cc0` (`hand.json/.bin`) |
+| `horns` | figure | the skull at the temples | `shape`: `curved`, `ram`, `straight`; `color`; `scale` | `props-cc0-2` (`horns.json/.bin`), draft |
+| `tail` | figure | the lower back | `shape`: `hang`, `curl`, `raise`, `wrap`; `tip: plain`; `color`; `scale` | `props-cc0-2` (`tail.json/.bin`), draft |
+| `genitals` | figure | `root` (the pelvis) | `pose`: `hang`, `lift`, `rise`, `curve-left`, `curve-right`; `offset`; `scale`; wears the body's skin colour | `props-cc0-2` (`genitals.json/.bin`), draft |
+| `triceratops` | scene | its points `skull`, `hornTip`, `frill`, `ribcage`, `pelvis`, `tail` | `position`, `turn`, `size` | `props-cc0` |
+| `cross` | scene | its points `leftNail`, `rightNail`, `feetNail` (pins), `footrest` (rest), `top` | `position`, `turn`, `size` | `props-cc0` |
+| `hill` | scene, terrain | its point `crest`; `on_ground` stands things on its surface | `position`, `turn`, `size` | `props-cc0` |
+| `local:<file>` | scene | named `points:` you give it | `position`, `turn`, `size`, `points` | your own `.glb` |
+
+Not a scene word: the **breast add-on**
+(`breast-addon-cup1.npz`, `props-cc0-2`) is laid on a body when the body is built (game-engine
+`explorations/aether-breast-prop/breast_prop.py`); `lyra-big.glb` in `characters-cc0-2` is one such body. Every
+option in full, with each prop's placement rules: [AETHER_USAGE.md](AETHER_USAGE.md) § "Props" (figure props) and
+§ "Constraints" (scene props and their points). In the studio, scene props are in the **Add…** menu; figure props are
+written in **Scene YAML → View / edit scene**.
 
 ## Where everything else is
 
