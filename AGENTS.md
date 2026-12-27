@@ -542,3 +542,15 @@ reach says where the middle of the hand is. It does not prove fingertip contact 
 `overlap:` line and look at the picture.
 
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).
+
+## 11. Releasing models (cookbook)
+
+Models, skins and props never go into git: they ship as assets of a GitHub release (`characters-cc0`, `props-cc0`,
+`animals-cc0`), each with its `LICENSE.txt`.
+1. **Build the files** and write the licence: every file, what it is made from, and each source's own licence. Only
+   what every source allows goes under CC0; a part under another licence is left out with one line on why, never
+   relabelled. Keep the release's licence text in git as `docs/releases/<release>-LICENSE.txt`, and list the files in
+   `tools/fetch-characters.mjs` (`optional: true` until the release holds them).
+2. **Make a draft release** with the files (`gh release create <tag> --draft ...`), or, to add files to a release that
+   is already published, ask the operator first: uploads to a published release are public at once.
+3. **The operator publishes**: he reviews the draft and the pull request and presses Publish and Merge on GitHub.

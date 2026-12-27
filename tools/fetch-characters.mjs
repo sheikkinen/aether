@@ -1,6 +1,6 @@
 // Fetch the released characters (B-23): Conan, Nefertiti (`human`) and Nefertiti full figure (`human-full`) from the
 // characters-cc0 release of this repository, CC0 (see its LICENSE.txt). Bodies and skins go into dist/models/, Conan's
-// references into dist/references/, the hand prop's model (B-26) and the horns' and tail's (B-30). They are not part of the repository. Usage: node tools/fetch-characters.mjs [--force]
+// references into dist/references/, the hand prop's model (B-26), the horns' and tail's (B-30), the mouth shapes and three MPFB bodies (2026-12-27). They are not part of the repository. Usage: node tools/fetch-characters.mjs [--force]
 import {mkdir, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -19,6 +19,11 @@ export const CHARACTER_FILES = [
   ...['hand.json', 'hand.bin'].map(file => ({file, folder: 'models', optional: true, make: 'node tools/cut-hand.mjs'})),
   // The devil props' models (B-30), built in Blender: until the release holds them, tools/make-devil-props.py makes them.
   ...['horns.json', 'horns.bin', 'tail.json', 'tail.bin'].map(file => ({file, folder: 'models', optional: true, make: 'blender -b --python tools/make-devil-props.py'})),
+  // Added 2026-12-27 (docs/releases/characters-cc0-LICENSE.txt): the mouth shapes (mouth.js), and MPFB bodies opened
+  // as local characters (`character: "local:dismas.glb"`) with the breast add-on they can be built with.
+  ...['human.mouth.json', 'human-full.mouth.json', 'conan.mouth.json'].map(file => ({file, folder: 'models', optional: true, make: 'game-engine tools/nefertiti/mouth_morphs.py, tools/aether/conan_mouth.py'})),
+  ...['dismas.glb', 'dismas-skin.png', 'gestas.glb', 'gestas-skin.png', 'lyra.glb', 'lyra-skin.png', 'lyra-big.glb', 'lyra-big-skin.png',
+    'breast-addon-cup1.npz'].map(file => ({file, folder: 'models', optional: true, make: 'game-engine tools/aether/make_body.py'})),
 ];
 
 const present = file => stat(file).then(found => found.size > 0, () => false);
