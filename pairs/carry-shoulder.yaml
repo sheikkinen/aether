@@ -1,0 +1,9 @@
+# An over-the-shoulder carry: her belly on his right shoulder, legs down his front, his arm round her thighs.
+# Aether pair library (B-32). CC0: made by hand with the pair words, no outside pose data.
+figures:
+  - {name: Conan, character: conan, position: [0, 0.99, 0]}
+  - {name: Nefertiti, character: human-full, position: [0.5, 0.99, 0.4]}
+constraints:
+  - {on_ground: conan}
+  - {carry: [conan, nefertiti], how: over_shoulder}
+camera: {shot: "full, three-quarter-right, on conan"}

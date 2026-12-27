@@ -1,0 +1,10 @@
+# A front embrace: his hands round her waist onto her back, hers round his upper back.
+# Aether pair library (B-32). CC0: made by hand with the pair words, no outside pose data.
+figures:
+  - {name: Conan, character: conan, position: [-0.3, 0.99, 0]}
+  - {name: Nefertiti, character: human-full, position: [0.3, 0.99, 0]}
+constraints:
+  - {on_ground: conan}
+  - {on_ground: nefertiti}
+  - {embrace: [conan, nefertiti]}
+camera: {shot: "cowboy two-shot, three-quarter-left, on conan and nefertiti"}

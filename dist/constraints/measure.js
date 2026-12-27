@@ -12,6 +12,7 @@ import {groundAt, groundUnder} from './ground.js';
 import {seatMiss} from './seat.js';
 import {PALM_TOLERANCE, palmMiss} from './hands.js';
 import {holdMiss} from './hold.js';
+import {PAIR_MEASURES} from './pairs.js';
 import {bothHands, fingersMiss, fingerWord, handParts, handsHeld, pressedMiss} from './praying.js';
 
 const DEG = 180 / Math.PI;
@@ -63,6 +64,7 @@ const MEASURES = {
   attach: attachMiss,
   sit_on: (world, c) => seatMiss(world, c) * CM,   // B-23
   hold_hands: holdMiss,   // B-25: cm past touching, with the palms' angle off facing
+  ...PAIR_MEASURES,   // B-32: embrace, kiss, carry
   ...Object.fromEntries(QUALITIES.map(kind => [kind, (world, c) => qualityMiss(world, world.list ?? [c], c)])),   // B-21
 };
 
@@ -70,13 +72,21 @@ const MEASURES = {
  * the way asked (`palm`, degrees), which must be within 20° too; a figure's own pressed hands (B-27) also give `palms`,
  * `fingers` and `low` (praying.js), and a finger word on a contact or hold its `fingers`, each within its tolerance. */
 export function measure(world, c) {
-  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null, tolerance: own = null, ...hands} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
+  const found = MEASURES[c.kind](world, c), {miss, unit, palm: held = null, tolerance: own = null, parts = null, ...hands} = typeof found === 'number' ? {miss: found, unit: ANGLES.has(c.kind) ? '°' : 'cm'} : found;
+  if (parts) return pairMeasure(c, miss, own, parts);   // B-32: the pair words give their own parts
   const tolerance = c.within ?? own ?? (unit === '°' ? 5 : 2), met = miss <= tolerance, palm = c.palm ? palmMiss(world, c, c.kind === 'reach' ? [c.end] : [c.a, c.b]) : held;
   if (c.fingers && hands.fingers === undefined) hands.fingers = fingersMiss(world, c, [c.a, c.b]);
   const word = fingerWord(c), held2 = handsHeld(hands), extra = Object.keys(hands).length ? {...hands, word} : {};
   const within = own === null ? {} : {tolerance};   // praying's own (praying.js), for the report line
   if (palm === null) return {miss, unit, met: met && held2, ...within, ...extra};
   return {miss, unit, met: met && held2 && palm <= PALM_TOLERANCE, palm, ...within, ...extra};
+}
+
+/** A pair word's measure (B-32): its miss in cm within its own tolerance (or `within`), and each part ({text, over})
+ * met only when none is over. */
+function pairMeasure(c, miss, own, parts) {
+  const tolerance = c.within ?? own;
+  return {miss, unit: 'cm', met: miss <= tolerance && !parts.some(part => part.over), tolerance, parts};
 }
 
 /** A constraint as written, on one line: `reach: conan.rightHand, target: octavia.leftShoulder`. */
@@ -88,9 +98,9 @@ export function constraintLabel(raw) {
 
 /** One report line: number, the constraint as written, and met or the miss; a miss by a hand's turn alone (palm, palms,
  * fingers, a wrist under its elbow) leads with that, as `MISSED by fingers 40° from up (0.2 cm, palms 6°)`. */
-export function reportLine(n, raw, {miss, unit, met, palm = null, word = null, tolerance = null, ...hands}) {
+export function reportLine(n, raw, {miss, unit, met, palm = null, word = null, tolerance = null, parts: pairParts = null, ...hands}) {
   const amount = `${miss.toFixed(1)}${unit === 'cm' ? ' cm' : '°'}`, turned = palm === null ? '' : `, palm ${palm.toFixed(0)}°`;
-  const parts = handParts(hands, word), rest = parts.map(part => `, ${part.text}`).join('');
+  const parts = pairParts ?? handParts(hands, word), rest = parts.map(part => `, ${part.text}`).join('');
   if (met) return `${n}. ${constraintLabel(raw)}: met (${amount}${turned}${rest})`;
   const there = miss <= (raw.within ?? tolerance ?? 2), over = parts.filter(part => part.over);
   if (there && over.length) {

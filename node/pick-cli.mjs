@@ -29,7 +29,7 @@ export function pickWords(argv) {
     demand(/^\d+,\d+$/.test(words.pick), '--pick takes x,y: zero-based pixels from the top left of the render, such as --pick 634,287');
     words.pick = words.pick.split(',').map(Number);
   }
-  demand(words.inspect === null || /^[^.]+\.[A-Za-z][A-Za-z0-9_]*$/.test(words.inspect), '--inspect takes <figure>.<anchor>, such as --inspect angel.leftCheek');
+  demand(words.inspect === null || /^[^.]+\.[A-Za-z][A-Za-z0-9_]*$/.test(words.inspect), '--inspect takes <figure>.<anchor>, such as --inspect angel.cheekMark');
   demand(!(words.pick && words.inspect), 'give --pick or --inspect, not both');
   demand(words.only === null || words.pick, '--only goes with --pick');
   return {...words, rest};

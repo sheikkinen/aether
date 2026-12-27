@@ -1,0 +1,190 @@
+// carry (B-32): `{carry: [a, b]}` is the first figure standing and holding the second off the ground. `how: cradle` (the
+// default): the second lies across the first's front, its upper back on the first's left forearm and its knees over the
+// right, hips and knees bent, its chest turned up toward the carrier, its near arm round the carrier's neck. `how:
+// over_shoulder`: the second hangs over the first's right shoulder, belly on it, trunk down the carrier's back and legs
+// down its front, the carrier's right arm round the backs of its thighs. The second's pose comes from the word; its
+// place and turn follow the carrier's arms, never the floor. Met when the carried body rests on the carrier (each support
+// within 3 cm of touching), the carrier's feet are on the floor and the carried figure's are off it; the line says each.
+import * as T from '../vendor/three.module.js';
+import {reachFigure} from './hands.js';
+import {setJoint, toDegrees} from './limbs.js';
+import {bodyShape, depthIn, SEGMENT_IDS, TRUNK} from './overlap.js';
+import {builtOf, entityBounds, entityYaw, figurePoint, jointPoint} from './points.js';
+import {groundUnder} from './ground.js';
+import {placeOnGround} from './placement.js';
+import {armOf, layHand} from './lay-hand.js';
+import {skinPress, SOFT} from './asked.js';
+import {CARRIED, SUPPORTS} from './carry-shapes.js';
+
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const HOLD_ELBOWS = ['down', null, 'out', 'back'];
+const REST = 3;      // cm: a support this near touching holds the body
+const FLOOR = 2;     // cm: the carrier's lowest point this near the floor stands on it
+const OFF = 5;       // cm: the carried figure's lowest point at least this far above the floor is off it
+
+/** The carrier's own axes in the world: its left, up and front. */
+function carrierAxes(world, ref) {
+  const yaw = entityYaw(world, ref);
+  return {left: V(1, 0, 0).applyAxisAngle(V(0, 1, 0), yaw), up: V(0, 1, 0), front: V(0, 0, 1).applyAxisAngle(V(0, 1, 0), yaw)};
+}
+
+/** A turn taking the frame (u, w) onto (p, q): u onto p, w's part square to u onto q's square to p. */
+function frameTurn(u, w, p, q) {
+  const basis = (x, y) => { const a = x.clone().normalize(), b = y.clone().sub(a.clone().multiplyScalar(y.dot(a))).normalize(); return new T.Matrix4().makeBasis(a, b, a.clone().cross(b)); };
+  return new T.Quaternion().setFromRotationMatrix(basis(p, q).multiply(basis(u, w).transpose()));
+}
+
+/** A carried figure's support point in the world: a joint's point, or two joints' middle. */
+function supportPoint(world, ref, support) {
+  const rig = builtOf(world, ref);
+  return support.joints.map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(support.joints.length);
+}
+
+/** Turn and place the carried figure so its two supports run the way the word says in the carrier's frame, the first
+ * at the carrier's spot for it; its body takes the word's pose first. */
+function hangCarried(world, c, shape) {
+  const entry = world.state.figures[c.b.index], rig = builtOf(world, c.b), axes = carrierAxes(world, c.a), refresh = () => world.refresh(c.b);
+  entry.joints = Object.fromEntries(Object.entries(entry.joints).map(([joint]) => [joint, [0, 0, 0]]));
+  Object.entries(shape.joints).forEach(([joint, angles]) => setJoint(entry, joint, angles));
+  refresh();
+  const [first, second] = SUPPORTS[c.how].map(support => supportPoint(world, c.b, support));
+  const front = V(0, 0, 1).applyQuaternion(rig.joints.root.getWorldQuaternion(new T.Quaternion()));
+  const along = shape.along(world, c.a, axes), facing = shape.facing(axes), turn = frameTurn(second.clone().sub(first), front, along, facing);
+  setJoint(entry, 'root', toDegrees(turn.multiply(rig.joints.root.getWorldQuaternion(new T.Quaternion()))));
+  refresh();
+  const at = supportPoint(world, c.b, SUPPORTS[c.how][0]), goal = shape.first(world, c.a, axes), scale = rig.actor.scale.x;
+  entry.position = [entry.position[0] + goal.x - at.x, entry.position[1] + (goal.y - at.y) / scale, entry.position[2] + goal.z - at.z];
+  refresh();
+}
+
+const UPPER_ARMS = new Set(['upperArmL', 'upperArmR']);
+
+/** How deep the carried body goes into the carrier's trunk and upper arms (metres): every one of its surface points
+ * against those capsules. */
+function bodyIntoTrunk(world, c) {
+  const carried = bodyShape(builtOf(world, c.b)).points, trunk = bodyShape(builtOf(world, c.a)).capsules.filter(capsule => TRUNK.has(capsule.id) || UPPER_ARMS.has(capsule.id));
+  return Math.max(...carried.map(p => Math.max(...trunk.map(capsule => depthIn(capsule, p.at)))));
+}
+
+/** Slide the carried figure along the carrier's front, within the word's `fit` (metres), to where it presses least into
+ * the carrier's trunk (the nearest such place to where it hangs). */
+function clearOfTrunk(world, c, [back, forth]) {
+  const entry = world.state.figures[c.b.index], {front} = carrierAxes(world, c.a), start = entry.position.slice();
+  let best = null;
+  for (let shift = back; shift <= forth + 1e-9; shift += 0.015) {
+    entry.position = [start[0] + front.x * shift, start[1], start[2] + front.z * shift];
+    world.refresh(c.b);
+    const depth = Math.max(0, bodyIntoTrunk(world, c) - 0.01), score = depth * 10 + Math.abs(shift);
+    if (!best || score < best.score) best = {score, position: entry.position.slice()};
+  }
+  entry.position = best.position;
+  world.refresh(c.b);
+}
+
+/** A word's hand jobs for lay-hand.js: each hand of `who` on `on`, its ways bound to the world. */
+function handJobs(world, who, on, list, axes) {
+  return list.map(item => ({hand: {...who, point: item.hand}, on, ways: item.ways.map(way => ({segments: way.segments, radius: way.radius,
+    from: () => way.from(world, on), way: () => way.way(world, on, axes)}))}));
+}
+
+/** Lay the carrier's hands on the carried body (each of the word's holds). */
+function holdBody(world, c, shape, only = () => true) {
+  for (const job of handJobs(world, c.a, c.b, shape.holds, carrierAxes(world, c.a))) if (only(world, job)) layHand(world, job, HOLD_ELBOWS);
+}
+
+/** Whether a hand job's arm presses under the carried body's skin past its give. */
+const pressing = (world, job) => skinPress(builtOf(world, job.hand), builtOf(world, job.on), armOf(job.hand.point)) > SOFT / 2;
+
+/** How deep each support goes into the carrier (metres; negative: the gap): the carried part's deepest surface point
+ * in the carrier's supporting segments. */
+function supportDepths(world, c) {
+  const carrier = bodyShape(builtOf(world, c.a)), carried = bodyShape(builtOf(world, c.b));
+  return CARRIED[c.how].rests.map(rest => {
+    const capsules = carrier.capsules.filter(capsule => rest.on.includes(capsule.id)), points = carried.points.filter(p => rest.parts.includes(p.segment));
+    return {name: rest.name, depth: Math.max(...points.map(p => Math.max(...capsules.map(capsule => depthIn(capsule, p.at)))))};
+  });
+}
+
+/** How far each support is from resting on the carrier (cm), past touching. */
+export const supportGaps = (world, c) => supportDepths(world, c).map(({name, depth}) => ({name, gap: Math.max(0, -depth) * 100}));
+
+/** Raise or lower the carried figure until its deepest support just touches the carrier. */
+function settleOnArms(world, c) {
+  const entry = world.state.figures[c.b.index], scale = builtOf(world, c.b).actor.scale.x;
+  for (let pass = 0; pass < 4; pass++) {
+    const lift = Math.max(...supportDepths(world, c).map(rest => rest.depth));
+    if (Math.abs(lift) < 0.003) return;
+    entry.position = [entry.position[0], entry.position[1] + lift / scale, entry.position[2]];
+    world.refresh(c.b);
+  }
+}
+
+/** Turn the carried figure about its touching support, along the carrier's front, until its other support comes down
+ * onto the carrier too (a body laid on two arms rests on both); then settle it again. */
+function restOnBoth(world, c) {
+  const supports = SUPPORTS[c.how], entry = world.state.figures[c.b.index], rig = builtOf(world, c.b), {front} = carrierAxes(world, c.a);
+  if (CARRIED[c.how].rests.length < 2) return;
+  for (let pass = 0; pass < 8; pass++) {
+    const depths = supportDepths(world, c).map(rest => rest.depth), [touching, other] = depths[0] >= depths[1] ? [0, 1] : [1, 0];
+    const drop = depths[touching] - depths[other];
+    if (drop < 0.005) return;
+    const pivot = supportPoint(world, c.b, supports[touching]), far = supportPoint(world, c.b, supports[other]), arm = far.clone().sub(pivot).setY(0);
+    const axis = front.clone().cross(V(0, 1, 0)).multiplyScalar(Math.sign(arm.dot(front.clone().cross(V(0, 1, 0)))) || 1).normalize();
+    const turn = new T.Quaternion().setFromAxisAngle(axis.cross(V(0, 1, 0)).normalize(), -Math.atan2(drop, Math.max(0.1, arm.length())));
+    setJoint(entry, 'root', toDegrees(turn.multiply(rig.joints.root.getWorldQuaternion(new T.Quaternion()))));
+    world.refresh(c.b);
+    const moved = supportPoint(world, c.b, supports[touching]).sub(pivot);
+    entry.position = [entry.position[0] - moved.x, entry.position[1] - moved.y / rig.actor.scale.x, entry.position[2] - moved.z];
+    world.refresh(c.b);
+    settleOnArms(world, c);
+  }
+}
+
+/** Slide the carried figure back along the carrier's front, 1 cm at a time, settling it each time, while its body
+ * presses under the carrier's skin past the skin's give (a fuller body hanging down a back). */
+function backOff(world, c) {
+  const entry = world.state.figures[c.b.index], {front} = carrierAxes(world, c.a), [ra, rb] = [c.a, c.b].map(ref => builtOf(world, ref));
+  for (let step = 0; step < 12 && skinPress(rb, ra, SEGMENT_IDS) > SOFT * 0.8; step++) {
+    entry.position = [entry.position[0] - front.x * 0.01, entry.position[1], entry.position[2] - front.z * 0.01];
+    world.refresh(c.b);
+    settleOnArms(world, c);
+  }
+}
+
+/** Carry: the carrier stands on the floor, the carried body takes the word's pose and place, the carrier's hands hold it,
+ * the carried body settles onto the arms, and its arm goes round the carrier as the word says. */
+export function carryPair(world, c) {
+  const shape = CARRIED[c.how];
+  const carrier = world.state.figures[c.a.index];
+  Object.entries(shape.carrier).forEach(([joint, angles]) => setJoint(carrier, joint, angles));   // the carrier's lean
+  world.refresh(c.a);
+  placeOnGround(world, {who: c.a, feet: 'any'});
+  const axes = carrierAxes(world, c.a);
+  for (const arm of shape.arms) reachFigure(world, {elbow: arm.elbow, palm: null, fingers: null}, {...c.a, point: arm.hand}, arm.spot(world, c.a, axes), () => world.refresh(c.a));
+  hangCarried(world, c, shape);
+  clearOfTrunk(world, c, shape.fit);
+  holdBody(world, c, shape);
+  settleOnArms(world, c);
+  holdBody(world, c, shape);
+  settleOnArms(world, c);
+  restOnBoth(world, c);
+  if (shape.backOff) backOff(world, c);
+  settleOnArms(world, c);
+  holdBody(world, c, shape, pressing);          // a hand the body came to rest on is laid again, off the skin if need be
+  for (const limp of shape.limp) reachFigure(world, {elbow: 'out', palm: null, fingers: null}, {...c.b, point: limp.hand}, limp.at(world, c.b), () => world.refresh(c.b));
+  hugCarrier(world, c);
+}
+
+/** The carried figure's arm round the carrier, as the word says (again after a kiss has raised it). */
+export function hugCarrier(world, c) {
+  for (const job of handJobs(world, c.b, c.a, CARRIED[c.how].hugs, carrierAxes(world, c.a))) layHand(world, job);
+}
+
+/** How far a carry is from met: the worst support's gap (cm), with the carrier's feet and the carried feet as parts. */
+export function carryMiss(world, c) {
+  const rests = supportGaps(world, c), names = [c.a, c.b].map(ref => world.state.figures[ref.index].name);
+  const standing = Math.abs(entityBounds(world, c.a).min.y - groundUnder(world, c.a)) * 100, lifted = (entityBounds(world, c.b).min.y - groundUnder(world, c.b)) * 100;
+  const parts = rests.map(rest => ({text: `${rest.name} ${rest.gap.toFixed(1)} cm`, over: rest.gap > (c.within ?? REST)}));
+  parts.push({text: `${names[0]} ${standing.toFixed(1)} cm off the floor`, over: standing > FLOOR}, {text: `${names[1]} ${lifted.toFixed(0)} cm up`, over: lifted < OFF});
+  return {miss: Math.max(...rests.map(rest => rest.gap)), unit: 'cm', tolerance: REST, parts};
+}

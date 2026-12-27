@@ -67,13 +67,13 @@ await test('A changed or missing body is refused by name, never replaced by a ne
 
 await test('anchors: are checked when the scene is read: weights, names, figures and one form at a time', () => {
   const scene = {figures: [{name: 'Angel'}]}, ok = {mesh: 'head.mesh#2', topology: 'v425-7c91d55a', triangle: [1, 2, 3], weights: [0.2, 0.3, 0.5]};
-  assert.deepEqual(readAnchors({angel: {leftCheek: ok}}, scene), {angel: {leftCheek: ok}});
+  assert.deepEqual(readAnchors({angel: {cheekMark: ok}}, scene), {angel: {cheekMark: ok}});
   for (const [bad, message] of [[{...ok, weights: [0.2, 0.3, 0.6]}, /must sum to 1/], [{...ok, weights: [-0.1, 0.6, 0.5]}, /none negative/],
     [{...ok, vertex: 3}, /either triangle with weights, or vertex/], [{...ok, triangle: [1, 1, 2]}, /three different/], [{...ok, colour: 1}, /takes no colour/]]) {
-    assert.throws(() => readAnchors({angel: {leftCheek: bad}}, scene), message);
+    assert.throws(() => readAnchors({angel: {cheekMark: bad}}, scene), message);
   }
   assert.throws(() => readAnchors({angel: {face: ok}}, scene), /already a figure point or joint/);
-  assert.throws(() => readAnchors({conan: {leftCheek: ok}}, scene), /no figure called conan/);
+  assert.throws(() => readAnchors({conan: {cheekMark: ok}}, scene), /no figure called conan/);
 });
 
 await test('A pixel on a figure gives its surface as an anchor to save; the anchor lands back on that pixel; the background misses', async () => {
