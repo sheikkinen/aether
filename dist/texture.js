@@ -65,7 +65,7 @@ export function viewCamera({position, target, fov, size = FRAME}) {
 function skinParts(rig) {
   if (!rig.skinParts) {
     rig.skinParts = []; rig.clothing = [];
-    rig.actor.traverse(node => { if (node.isMesh && (node.visible || node.userData.skin)) (node.material.userData.clothing ? rig.clothing : rig.skinParts).push(node); });   // a hidden skin part (the second arms) still takes the look
+    rig.actor.traverse(node => { if (node.isMesh && !node.material.userData.ownColour && (node.visible || node.userData.skin)) (node.material.userData.clothing ? rig.clothing : rig.skinParts).push(node); });   // a hidden skin part (the second arms) still takes the look; a part in its own colour (the mouth, mouth.js) keeps it under every look
     for (const part of rig.skinParts) part.userData.ownMaterial = part.material;
   }
   return rig.skinParts;
