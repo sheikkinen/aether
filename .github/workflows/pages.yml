@@ -49,7 +49,7 @@ jobs:
       - name: Characters (CC0; Conan, Nefertiti and Nefertiti full figure from the characters-cc0 release)
         run: |
           node tools/fetch-characters.mjs
-          for body in conan.json conan.bin human.json human.bin human-full.json human-full.bin; do test -s dist/models/$body; done
+          for body in conan.json conan.bin human.json human.bin human-full.json human-full.bin hyborian-woman.json hyborian-man.json hyborian-man-plain.json genitals.json; do test -s dist/models/$body; done
       - name: Moves (CC0, Quaternius via OpenGameArt)
         run: node tools/fetch-motions.mjs
         continue-on-error: true

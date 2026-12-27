@@ -233,4 +233,6 @@ await test('The released characters: the bodies of conan, human and human-full, 
   for (const body of ['conan', 'human', 'human-full']) for (const ext of ['json', 'bin']) assert.ok(files.includes(`models/${body}.${ext}`));
   assert.equal(files.filter(f => f.startsWith('references/')).length, 9);
   assert.ok(files.includes('models/LICENSE.txt'));
+  for (const body of ['hyborian-woman', 'hyborian-man', 'hyborian-man-plain']) for (const end of ['.json', '.bin', '-skin-realistic.png', '-skin-drawn.png']) assert.ok(files.includes(`models/${body}${end}`));
+  assert.ok(files.includes('models/genitals.json') && files.includes('models/genitals.bin'));
 });
