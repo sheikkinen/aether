@@ -80,7 +80,7 @@ or flesh, which depth and pose models prefer. Any other person (Olgerd, a guard)
 Yasmine 1.68 m. `height: 1.62` (1.4 to 2.1 metres) scales a figure about the floor, so "his head above hers" is
 `height: 1.95` on him and `height: 1.62` on her. Constraints, `on_ground` and `sit_on` use the scaled body.
 
-**Figure props: wings, halo, sword, second arms, hands.** Any figure wears them under its own `props:`, and they follow its
+**Figure props: wings, halo, sword, knife, second arms, hands, horns, tail.** Any figure wears them under its own `props:`, and they follow its
 pose. An angel is Nefertiti or Conan with `wings` (and a `halo`), never a second figure standing behind:
 
 ```yaml
@@ -91,6 +91,9 @@ figures:
   - name: Conan
     character: conan
     props: [{prop: sword}]                    # in the right hand, blade down; joint: wristL for the left
+  - name: Devil
+    character: conan
+    props: [{prop: horns}, {prop: tail, shape: raise}]   # a devil: horns at the temples, a tail from the spine's base
 ```
 
 | Prop | Sits on | Notes |
@@ -100,6 +103,8 @@ figures:
 | `sword` | `wristR` | `joint: wristL` for the other hand; `turn: [90, 0, 0]` points it forward |
 | `arms` | below the shoulders | a second pair of arms on a rigged body (Conan, Nefertiti), joints `shoulder2L`.. |
 | `hand` | `wristR` | a hand with fingers in place of the figure's own: `joint: wristL` for the left, one prop per hand; `scale:` only. Grips (`hands:`) show on it, on any figure |
+| `horns` | the head | a pair at the temples, sized to the skull; `shape: curved` (default), `ram` or `straight`; `color: '#rrggbb'`, `scale:`; no offset or turn |
+| `tail` | the base of the spine | a tail with bones, bent by a word: `shape: hang` (default), `curl`, `raise` or `wrap`; `tip: plain` drops the spade; in the overlap lines |
 
 At most 8 props a figure. Props show in the colour and depth pictures, not the pose picture. Details: AETHER_USAGE.md,
 Props.
@@ -117,6 +122,8 @@ Props.
 - Partner points (B-32), where another body is touched, read off the skin on a rigged body: `lips`, `nose`,
   `leftCheek`, `rightCheek`, `nape`, `leftWaist`, `rightWaist`, `lowerBack`, `buttocks`, `leftThigh`, `rightThigh`.
   They work in `reach`, `contact`, `look_at` and a close-up (`"close-up, front, on conan.lips and nefertiti.lips"`).
+- Anchors: any spot on a figure's surface, picked from a render and named in the scene's `anchors:` (section 10, "A point
+  picked from a picture"). An anchor works wherever a figure point does, as `angel.cheekMark`.
 - Animal points are its joints: `head`, `neck`, `spine`, `tail`, `frontFootL`, `hindFootR`, ...
 - Prop points: the cross has `leftNail`, `rightNail`, `feetNail` and `footrest`; the fallen Triceratops `skull`,
   `hornTip` and `ribcage`; the hill `crest`.
@@ -544,4 +551,49 @@ closeups:
 The report: `3. contact: ...: met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)` and
 `overlap: Nefertiti: clear`. Conan prays from the same lines (`met (0.0 cm, palms 10°, ...)`).
 
+**A point picked from a picture** (an anchor: a cheek, a navel, a clasp, a spot no figure point names):
+
+1. Render the scene. The output folder has `aether-rgb.png` and `revision.txt`.
+2. Find the spot in the picture and pick it, in zero-based pixels from the top left:
+   `node render.mjs scene.yaml out --pick 1010,275 --revision <revision.txt>`.
+   `pick.json` gives the figure, the mesh, its topology, the triangle, the weights, the world point, the normal and the
+   nearest joint. `pick-crop.png` shows the spot six times larger, with the hit triangle's corners in red, green and blue
+   and the spot as a white cross. If a hand covers the spot, add `--only angel` to pick through to that figure. A
+   background pixel gives `"hit": false`.
+3. Copy `pick.json`'s `anchor` into the scene under a name. Left and right are the figure's own: name them by its body,
+   not by the picture. A name that is already a figure point or joint is refused.
+
+```yaml
+anchors:
+  angel:
+    cheekMark: {mesh: head.mesh#2, topology: v425-7c91d55a, triangle: [211, 236, 237], weights: [0.1237, 0.83474, 0.04156]}
+constraints:
+  - {reach: nefertiti.rightHand, target: angel.cheekMark, palm: {toward: angel.head}}
+```
+
+4. Render again. The report adds a line in millimetres. (`--strict` also fails an overlap deeper than 3 cm. A hand
+   resting on a round head can read up to about 4 cm deep, because the overlap check reads bodies as capsules.)
+   `anchor 5: nefertiti.rightHand to angel.cheekMark: 20 mm from the surface point (rests 20 mm off it), 0 mm from where it rests, error [0, 0, 0] mm: met (within 20 mm)`.
+   A hand reaching an anchor rests 2 cm off the surface along its normal, so the palm lies on the skin, not inside it.
+   `--inspect angel.cheekMark` writes `inspect.json` with where the anchor is now: world, normal, pixel and whether it
+   is visible.
+
+The anchor stays on its spot as the figure moves, turns its head or changes look (textured, bare, a skin). It is tied
+to one body's mesh: on another body, or a changed one, it is refused with "has changed", so pick it again there. A met
+reach says where the middle of the hand is. It does not prove fingertip contact or that nothing goes inside: read the
+`overlap:` line and look at the picture.
+
 **A cut scene in beats:** [docs/cutscene-to-aether.md](docs/cutscene-to-aether.md) (one grip held over three shots).
+
+## 11. Releasing models (cookbook)
+
+Models, skins and props never go into git: they ship as assets of a GitHub release (`characters-cc0`, `props-cc0`,
+`animals-cc0`), each with its `LICENSE.txt`.
+1. **Build the files** and write the licence: every file, what it is made from, and each source's own licence. Only
+   what every source allows goes under CC0; a part under another licence is left out with one line on why, never
+   relabelled. Keep the release's licence text in git as `docs/releases/<release>-LICENSE.txt`, and list the files in
+   `tools/fetch-characters.mjs` (`optional: true` until the release holds them).
+2. **Make a draft release** with the files (`gh release create <tag> --draft ...`). New files go in a new release beside
+   the published one (`characters-cc0-2` beside `characters-cc0`), with a `release:` on their fetch entries; never
+   upload to a published release without the operator's yes, because uploads there are public at once.
+3. **The operator publishes**: he reviews the draft and the pull request and presses Publish and Merge on GitHub.

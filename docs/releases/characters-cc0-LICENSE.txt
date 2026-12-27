@@ -1,0 +1,71 @@
+Aether characters-cc0 release: Conan, Nefertiti and Nefertiti (full figure)
+=========================================================================
+
+Released 2026-12-23 by the Aether project (github.com/sheikkinen/aether). The project's own parts are
+dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Every
+third-party part named below is itself CC0 1.0. No part of this release is under the AGPL or any other
+licence with conditions. The bodies are nude, as built.
+
+Files and where each part comes from
+------------------------------------
+
+conan.json, conan.bin (Conan's rigged body)
+  - Body: the MakeHuman MPFB base mesh (CC0), built as a young, tall, muscled man with MPFB's macros;
+    low-poly eyes from the MakeHuman system assets (CC0).
+  - Genitals: MakeHuman community proxy "Simple penis", asset 1376, by porky11 (CC0). The proxy is the base
+    mesh with genitals, fitted to the macros by MPFB.
+    Two facts are recorded here:
+      (a) The asset's licence on the MakeHuman community asset index (makehumancommunity.org, the list the
+          MakeHuman asset downloader reads, assets.json entry 1376) is "CC0", uploaded by porky11 on
+          2018-02-23. The obj file in Conan's build is byte for byte the file that entry links
+          (sha256 22db13686df0637f…).
+      (b) The proxy file's own header reads "author Unknown / license AGPL3", which is the default text that
+          MakeHuman's MakeClothes tool writes into every file it exports. The uploader's licence choice is
+          the one on the asset index: CC0.
+  - Rig, weights, UV map and export: the project's own work (game-engine tools/aether/conan_body.py), CC0.
+
+conan-base.png
+  - The MakeHuman system skin "young_caucasian_male" (CC0), baked into Conan's UV map. CC0.
+
+conan-skin-realistic.png
+  - conan-base.png under four head close-ups drawn by the project with local models: z-image Turbo with
+    Fun ControlNet Union (depth and canny guides from the body itself), then FLUX.2 klein 4B for the likeness
+    and skin colour. Project's own work, CC0.
+
+conan-skin.png
+  - The drawn (comic) skin: body views and close-ups drawn by z-image Turbo with Fun ControlNet Union on
+    Conan's own depth and edges, then FLUX.2 klein 4B in the project's comic style; the head painted by parts.
+    Project's own work, CC0.
+
+conan.png, conan-front.png, conan-frontLeft.png, conan-left.png, conan-backLeft.png, conan-back.png,
+conan-backRight.png, conan-right.png, conan-frontRight.png (Conan's references; Aether puts them in
+dist/references/)
+  - The likeness reference and the eight capture-view references, drawn by the project with FLUX.2 klein 4B
+    and z-image Turbo on Aether's own renders. Project's own work, CC0.
+
+human.json, human.bin (Nefertiti's rigged body; character id "human")
+human-full.json, human-full.bin (Nefertiti, full figure; character id "human-full")
+  - Body: the MakeHuman MPFB base mesh (CC0); the full figure turns up the body's own MakeHuman figure keys.
+  - Pelvis: the MakeHuman community pelvis fit "Female generic with simplified genitals (fixed)",
+    asset 3396, by spamrakuen (CC0).
+  - Face: the central face patch was sampled from the Scan the World STL of the Berlin Nefertiti bust (CC0,
+    Wikimedia Commons). The rest of the head, the rig, weights and export are the project's own work, CC0.
+  - The 1026 pelvis version (AGPL3) is not used.
+
+human-base.png, human-full-base.png
+  - The body's own skin maps (the project's Nefertiti master skin), baked into Aether's UV map. Project's
+    own work, CC0.
+
+human-skin.png
+  - human-base.png under head close-ups drawn with z-image Turbo and Fun ControlNet Union, then FLUX.2 klein
+    4B for the likeness. Project's own work, CC0.
+
+human-full-skin.png
+  - The body's own skin at 4096 px after one-at-a-time edits: FLUX.2 klein 4B (nails, hand creases, neck,
+    navel) and autismmix SDXL (Pony) (back, joints, collarbones, breasts, ears, hairline, bun). Project's
+    own work, CC0.
+
+hand.json, hand.bin (the hand prop, B-26)
+  - Cut from human.bin (tools/cut-hand.mjs): the MakeHuman base mesh (CC0) as in Nefertiti's body. CC0.
+
+Credit is not required by CC0; the names above are given as courtesy.

@@ -1,0 +1,22 @@
+Aether props-cc0-2 release: devil horns and tail, the genital prop, the breast add-on
+=====================================================================================
+
+Prepared 2026-12-27 by the Aether project (github.com/sheikkinen/aether), beside the earlier release of the same kind.
+The project's own parts are dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). Every third-party part named below is itself CC0 1.0. No part
+is under the AGPL or any other licence with conditions.
+
+Files and where each part comes from
+------------------------------------
+
+horns.json, horns.bin, tail.json, tail.bin (the devil props, B-30)
+  - Curves and outlines built in Blender by tools/make-devil-props.py; the project's own work, CC0.
+
+breast-addon-cup1.npz (the breast add-on)
+  - 684 base-mesh points and their moves: MakeHuman's largest cup-size target against the default female (CC0),
+    laid on any MPFB body at build time by game-engine explorations/aether-breast-prop/breast_prop.py. CC0.
+
+genitals.json, genitals.bin (the genital prop, B-29)
+  - Cut from hyborian-man (tools/cut-genitals.mjs): proxy 1376 (CC0) as fitted by MPFB. CC0.
+
+Credit is not required by CC0; the names above are given as courtesy.

@@ -11,10 +11,12 @@ import {hasContactPoints, MAX_SCENE_PROPS, readPropPoints, SCENE_PROP_LIST, SCEN
 import {isLocalName} from './import/local-names.js';
 import {expectLocalProp} from './local-props.js';
 import {readConstraints} from './constraints/refs.js';
+import {readAnchors} from './constraints/anchors.js';
 import {LENSES, MAX_ROLL, readCamera, readShot} from './camera/shots.js';
 import {withDefaults} from './scene-defaults.js';
 import {readBeats} from './beats.js';
 import {readHands} from './grips.js';
+import {readMouth} from './mouth.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -39,7 +41,7 @@ export const activeFigure = scene => scene.figures[scene.active];
 /** Place a character rig where its figure stands, pose it and hang its props. */
 export function placeFigure(rig, figure, halo) {
   rig.actor.position.set(figure.position[0], 0, figure.position[2]);
-  rig.apply({rootY: figure.position[1], joints: figure.joints, halo, hands: figure.hands ?? null});
+  rig.apply({rootY: figure.position[1], joints: figure.joints, halo, hands: figure.hands ?? null, mouth: figure.mouth ?? null});
   attachProps(rig, figure.props, figure.hands ?? null);
 }
 
@@ -99,7 +101,7 @@ function readFigure(raw, index, fallback) {
   const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw, fallback);
   return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
-    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, who), ...readHands(raw.hands, who)};
+    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, who), ...readHands(raw.hands, who), ...readMouth(raw.mouth, who)};
 }
 
 /** A figure's own height in metres (B-24): only written when given. */
@@ -212,6 +214,7 @@ function readOptional(raw, scene, resolutionOk) {
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
   if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups, scene);
+  if (raw.anchors !== undefined) scene.anchors = readAnchors(raw.anchors, scene);   // brief 954: before constraints, which may name them
   if (raw.constraints !== undefined) scene.constraints = readConstraints(raw.constraints, scene, Object.keys(PRESETS));   // B-18
   if (raw.beats !== undefined) scene.beats = readBeats(raw.beats, scene, shown => readScene(shown, resolutionOk));   // B-23: each beat's scene is read as a scene
   if (raw.constraint_report !== undefined) {

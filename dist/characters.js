@@ -3,6 +3,7 @@ import {createRig} from './rig.js';
 import {CHARACTER_LIST} from './characters/index.js';
 import {readModel} from './skinned.js';
 import {loadHandModel} from './hand-prop.js';
+import {loadDevilModels} from './devil-models.js';
 import {isLocalName, localFile} from './import/local-names.js';
 
 /** Every character by id, from its own file in characters/, and those opened from files (`local:<file name>`, B-22). */
@@ -31,15 +32,17 @@ export async function loadModels(read) {
   for (const character of CHARACTER_LIST) {
     if (!character.model) continue;
     if (!MODELS[character.id]) {
-      const [json, bytes] = await Promise.all([read(character.model + '.json', 'text'), read(character.model + '.bin', 'binary')]);
+      const [json, bytes, mouth] = await Promise.all([read(character.model + '.json', 'text'), read(character.model + '.bin', 'binary'),
+        read(character.model + '.mouth.json', 'text')]);   // the mouth shapes, when they are there (mouth.js)
       if (!json || !bytes) continue;
-      MODELS[character.id] = {...readModel(json, bytes), skins: {}};
+      MODELS[character.id] = {...readModel(json, bytes), ...(mouth ? {mouth: JSON.parse(mouth)} : {}), skins: {}};
     }
     const worn = MODELS[character.id].skins, missing = skinsOf(character).filter(entry => !worn[entry.id]);
     const found = await Promise.all(missing.map(entry => read(entry.file, 'image')));
     missing.forEach((entry, i) => { if (found[i]) worn[entry.id] = found[i]; });
   }
   await loadHandModel(read);   // the hand prop's model (B-26), when it is there
+  await loadDevilModels(read);   // the horns' and tail's (B-30), when they are there
 }
 
 /** Add or replace a character opened from a file (B-22): its definition, and its loaded model with its skins by id. */
@@ -100,7 +103,7 @@ export function createCharacterRig(character, skin) {
   const applyAngelPose = rig.apply;
   rig.apply = state => {
     applyAngelPose({...state, halo: false});   // the figure scales about the floor: the scene's root height is the Angel's, so feet that touch the floor on the Angel touch it on every character
-    refreshBody?.(state.hands);   // B-25: the figure's grip
+    refreshBody?.(state.hands, state.mouth);   // B-25: the figure's grip; its mouth shape (mouth.js)
   };
   return rig;
 }

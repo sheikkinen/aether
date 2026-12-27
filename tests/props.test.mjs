@@ -53,6 +53,18 @@ placeFigure(rig, figure, false);
 assert.equal(rig.actor.getObjectByName('Sword'), undefined, 'an empty list leaves nothing');
 console.log('A changed prop list replaces the old props PASS');
 
+// The knife (a hillman's knife): one blade and a grip, no guard or pommel, longer than the sword's blade.
+figure.props = [{prop: 'knife'}];
+placeFigure(rig, figure, false);
+const knife = rig.actor.getObjectByName('Knife');
+assert.ok(knife, 'the knife is built');
+assert.equal(knife.children.length, 2, 'a grip and a blade only: no guard, no pommel');
+const reach = new T.Box3().setFromObject(knife).getSize(new T.Vector3()).length();
+assert.ok(reach > 0.8 && reach < 1.0, `about three feet in all (${reach.toFixed(2)} m)`);
+figure.props = [];
+placeFigure(rig, figure, false);
+console.log('The knife is a grip and one blade PASS');
+
 // Wings: a pair on the wing joints, posed by them; on a body with its own bones the roots are found from the shoulders.
 const winged = createCharacterRig('angel'), wingFigure = structuredClone(scene.figures[0]);
 wingFigure.props = [{prop: 'wings'}];

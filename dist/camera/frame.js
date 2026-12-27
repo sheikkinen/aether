@@ -13,6 +13,7 @@ import {pointIn} from '../constraints/points.js';
 import {rollCamera} from './roll.js';
 import {fingersOf} from '../constraints/praying.js';
 import {handPoints} from '../hand-points.js';
+import {hornPoints} from '../devil-props.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const LOOK_UP = new Set(['low', 'worms-eye']), FLAT_UP = 20, CENTRED = .05;   // a low angle that looks up less than this many degrees (of its 30) reads as nearly level
@@ -50,7 +51,7 @@ function surfaceOf(rig) {
 function figureMarks(rig, box) {
   const marks = Object.fromEntries(Object.entries(HEAD_MARKS).map(([name, offset]) => [name, headPoint(rig, offset)]));
   const thigh = ['hipL', 'kneeL', 'hipR', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(4);
-  return {...marks, crown: CROWN.map(offset => headPoint(rig, offset)), eyePair: [[.042, .103, .114], [-.042, .103, .114]].map(offset => headPoint(rig, offset)), chest: figurePoint(rig, 'chest'), waist: figurePoint(rig, 'belly'), midThigh: thigh, knees: ['kneeL', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(2),
+  return {...marks, crown: [...CROWN.map(offset => headPoint(rig, offset)), ...hornPoints(rig)], eyePair: [[.042, .103, .114], [-.042, .103, .114]].map(offset => headPoint(rig, offset)), chest: figurePoint(rig, 'chest'), waist: figurePoint(rig, 'belly'), midThigh: thigh, knees: ['kneeL', 'kneeR'].map(joint => jointPoint(rig, joint)).reduce((sum, p) => sum.add(p), V()).divideScalar(2),
     leftShoulder: figurePoint(rig, 'leftShoulder'), rightShoulder: figurePoint(rig, 'rightShoulder'), box, surface: () => surfaceOf(rig)};
 }
 

@@ -35,8 +35,9 @@ Read the agent instructions and use the schema from the repository. Preserve an 
 
 Wings, a halo, a sword or a second pair of arms go on a figure as its own props, so they follow its pose: an angel is
 `{name: Seraph, character: human, props: [{prop: wings}, {prop: halo}]}`, never a second figure placed behind. The
-props are `wings`, `halo`, `sword` (in the right hand; `joint: wristL` for the left) and `arms` (on Conan or Nefertiti);
-at most 8 a figure ([AGENTS.md](https://github.com/sheikkinen/aether/blob/main/AGENTS.md) section 3).
+props are `wings`, `halo`, `sword` (in the right hand; `joint: wristL` for the left), `arms` (on Conan or Nefertiti),
+`hand`, and for a devil `horns` and `tail`: `{name: Devil, character: conan, props: [{prop: horns}, {prop: tail, shape:
+curl}]}` (tail words `hang`, `curl`, `raise`, `wrap`; horn shapes `curved`, `ram`, `straight`); at most 8 a figure ([AGENTS.md](https://github.com/sheikkinen/aether/blob/main/AGENTS.md) section 3).
 
 ### Self-contained smoke-test scene
 

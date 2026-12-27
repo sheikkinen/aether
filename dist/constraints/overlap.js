@@ -11,6 +11,7 @@ const SAMPLES = 3000;   // surface points read per body, at most
 const CLEAR = 0.005;    // metres: shallower than this is clear
 const TOUCH = 0.02;     // metres: up to this deep is a touch
 const OWN_TOUCH = 0.04; // metres: a forearm resting on its own trunk (a round capsule round a flat trunk) is a touch up to this
+const TAIL_ROOT = 0.15;   // the share of a tail's bones, from its root, that grows out of the body (B-30)
 export const STRICT_DEPTH = 3;   // cm: deeper than this fails a --strict render
 
 /** Each segment: its start joint, its end (a joint or a named point), the joints whose surface it carries, its name. */
@@ -52,7 +53,7 @@ function bodySamples(rig, count = SAMPLES) {
   if (rig.overlapSamples[count]) return rig.overlapSamples[count];
   const joints = new Map(Object.entries(rig.joints).map(([id, node]) => [node, id])), meshes = [];
   rig.actor.traverseVisible(node => {   // a rigged body hides the mannequin's shapes it stands on
-    if (!node.isMesh || !node.geometry?.attributes?.position || node.name === 'Second arms') return;
+    if (!node.isMesh || !node.geometry?.attributes?.position || node.name === 'Second arms' || node.userData.devilProp) return;
     if (node.userData.handProp) return meshes.push({mesh: node, segment: BY_JOINT['wrist' + node.userData.handProp]});   // a hand prop (B-26)
     if (node.isSkinnedMesh) return meshes.push({mesh: node});
     let at = node.parent;
@@ -74,6 +75,18 @@ function bodySamples(rig, count = SAMPLES) {
   return rig.overlapSamples[count] = out;
 }
 
+/** A tail prop's surface points as posed (B-30), segment `tail`; those on its first bones, where it grows from the
+ * body, are marked `root` and left out of the figure's own check. */
+function tailPoints(rig) {
+  const out = [];
+  for (const piece of rig.propNodes ?? []) {
+    if (piece.devil !== 'tail') continue;
+    const {mesh, bones} = piece, {skinIndex} = mesh.geometry.attributes, count = mesh.geometry.attributes.position.count, rooted = TAIL_ROOT * (bones.length - 1);
+    for (let i = 0; i < count; i += 4) out.push({segment: 'tail', root: skinIndex.getX(i) < rooted, at: mesh.getVertexPosition(i, V()).applyMatrix4(mesh.matrixWorld)});
+  }
+  return out;
+}
+
 /** A body as posed: its surface points with their segments, and its capsules {segment, a, b, radius}. */
 export function bodyShape(rig, count = SAMPLES) {
   rig.actor.updateMatrixWorld(true);
@@ -88,6 +101,7 @@ export function bodyShape(rig, count = SAMPLES) {
   bodySamples(rig, count).forEach(({mesh, segment}, k) => {   // a body of shapes may hang its whole trunk on one joint (Yasmine's
     if (!mesh.isSkinnedMesh && TRUNK.has(segment)) points[k].segment = nearestTrunk(points[k].at);   // shell): split it by height
   });
+  points.push(...tailPoints(rig));   // B-30: the tail is checked, but carries no capsule of its own
   const capsules = SEGMENTS.map(segment => {
     const a = jointPoint(rig, segment.from), b = end(segment.to), gaps = points.filter(p => p.segment === segment.id)
       .map(p => line.set(a, b).closestPointToPoint(p.at, true, V()).distanceTo(p.at)).sort((x, y) => x - y);
@@ -111,7 +125,7 @@ export function deepest(points, capsules, apart = () => false) {
   return worst;
 }
 
-const nameOf = id => SEGMENTS.find(segment => segment.id === id).name;
+const nameOf = id => SEGMENTS.find(segment => segment.id === id)?.name ?? id;   // the tail has no segment
 
 /** A segment's name in a report line: `left forearm`, `waist`. */
 export const segmentName = nameOf;
@@ -137,6 +151,13 @@ function selfLine(name, shape) {
 
 const HAND = /^(left|right)(Hand|Wrist)$|^wrist[LR]$/;
 const handSegment = point => `hand${/^left|L$/.test(point) ? 'L' : 'R'}`;
+
+/** A figure's tail passing into its own body, past where it grows (B-30): a line, else none. */
+function tailLine(name, shape) {
+  const worst = deepest(shape.points.filter(p => p.segment === 'tail' && !p.root), shape.capsules);
+  if (worst.depth <= TOUCH) return null;
+  return {line: `overlap: ${name}'s tail is ${(worst.depth * 100).toFixed(1)} cm inside its own ${worst.into.name}`, depth: worst.depth * 100};
+}
 
 /** The hands a scene joins on purpose (hold_hands, contact between two figures' hands): "a:b" figure pairs to the set of
  * segment pairs not counted between them: hand and hand, and each hand against the other's forearm (its wrist). */
@@ -170,7 +191,7 @@ export function overlapLines(figures, rigs, held = new Map(), asked = new Map(),
     const j = i + 1 + k, key = `${i}:${j}`, plain = pairLine(a.name, b.name, shapes[i], shapes[j], held.get(key), asked.get(key));
     found.push(asked.has(key) && askedLine ? withAsked(plain, askedLine([a.name, b.name], [rigs[i], rigs[j]], [shapes[i], shapes[j]], asked.get(key))) : plain);
   }));
-  figures.forEach((figure, i) => { const own = selfLine(figure.name, shapes[i]); if (own) found.push(own); });
+  figures.forEach((figure, i) => { for (const own of [selfLine(figure.name, shapes[i]), tailLine(figure.name, shapes[i])]) if (own) found.push(own); });
   if (figures.length === 1 && !found.length) found.push({line: `overlap: ${figures[0].name}: clear`, depth: 0});   // B-27: a lone figure says so too
   return {lines: found.map(entry => entry.line), deepest: Math.max(0, ...found.map(entry => entry.depth))};
 }
