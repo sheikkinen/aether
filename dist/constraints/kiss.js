@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.js';
 import {setJoint, worldTurn} from './limbs.js';
 import {closePair, pointOf, shapeOf, surfaceAlong, turnPair} from './pair-place.js';
 import {builtOf, jointPoint} from './points.js';
+import {partnerPoint} from './partner-points.js';
 import {hugCarrier} from './carry.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -29,7 +30,9 @@ const sunk = new WeakMap();   // rig -> point name -> how far its point lies und
 /** A lips or nose point on the face's surface: a body with no skin to read it from (a hand-built head) gives a point
  * under its face, so it is moved out from the head joint by the depth read once on its surface. */
 function facePoint(world, ref, name) {
-  const rig = builtOf(world, ref), point = pointOf(world, ref, name), head = jointPoint(rig, 'head'), out = point.clone().sub(head);
+  const rig = builtOf(world, ref), point = pointOf(world, ref, name);
+  if (partnerPoint(rig, name)) return point;   // measured on the skin already: pushing it out leaves the lips apart
+  const head = jointPoint(rig, 'head'), out = point.clone().sub(head);
   const depths = sunk.get(rig) ?? sunk.set(rig, {}).get(rig);
   if (depths[name] === undefined) {
     const surface = surfaceAlong(shapeOf(world, ref), FACE, head, out, 0.04);
