@@ -80,12 +80,21 @@ function nudge(world, ref, entry, [joint, axis], step) {
   world.refresh(ref);
 }
 
+const TRUNK_WORDS = new Set(['twist', 'arch', 'slump']);
+
+/** Whether a kissing figure may bend its spine and chest toward the kiss: a carried figure raising itself to the
+ * carrier's face, or (B-33) a figure in an embrace with its partner whose trunk no pose quality of its own sets. */
+function leansIn(list, c, ref) {
+  if (list.some(other => other.kind === 'carry' && other.b.index === ref.index)) return true;
+  const embraced = list.some(other => other.kind === 'embrace' && new Set([other.a.index, other.b.index, c.a.index, c.b.index]).size === 2);
+  return embraced && !list.some(other => TRUNK_WORDS.has(other.kind) && other.who?.kind === 'figure' && other.who.index === ref.index);
+}
+
 /** Bring the lips together: both heads tilted their way, then each joint of both figures tried a step either way,
  * keeping a step that lowers the cost, from coarse steps to fine (a few passes each). */
 export function kissHeads(world, c, list = []) {
   const sign = c.tilt === 'left' ? -1 : 1, refs = [c.a, c.b], entries = refs.map(ref => world.state.figures[ref.index]);
-  const carried = new Set(list.filter(other => other.kind === 'carry').map(other => other.b.index));
-  const slots = refs.map(ref => carried.has(ref.index) ? [...JOINTS, ...RAISE] : JOINTS);
+  const slots = refs.map(ref => leansIn(list, c, ref) ? [...JOINTS, ...RAISE] : JOINTS);
   entries.forEach((entry, i) => slots[i].forEach(([joint]) => { entry.joints[joint] ??= [0, 0, 0]; }));
   refs.forEach((ref, i) => { nudge(world, ref, entries[i], ['head', 2], sign * ROLL / 2); nudge(world, ref, entries[i], ['neck', 2], sign * ROLL / 2); });
   let now = cost(world, c, sign, entries, slots);

@@ -23,11 +23,12 @@ import {sitOn} from './seat.js';
 import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
-import {PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
+import {holdEmbraces, PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face', 'pair_place'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands', 'pair_limbs'],
   ['rest'], QUALITIES, ['look_at', 'pair_heads'], ['on_ground']];   // B-32: the pair words' stages (pairs.js)
 const SHARES = [1, 0.75, 0.5, 0.25];   // a pose quality that would break a met constraint is tried this much weaker (B-21)
+const HELD_THROUGH = new Set([...QUALITIES, 'look_at', 'kiss', 'on_ground']);   // B-33: what an embrace is held again after
 
 /** The phases a constraint is met in: a rest attach after the limbs (B-20), a pair word in each of its stages (B-32),
  * every other by its kind. */
@@ -154,6 +155,7 @@ function meetOne(world, c, kept, token) {
   for (const attempt of attemptsFor(world, c, token)) {
     restore(world, start);
     attempt();
+    if (HELD_THROUGH.has(c.kind)) holdEmbraces(world, kept, c);
     if (!kept.every(other => measure(world, other).met)) continue;
     const result = measure(world, c);
     if (result.met) return;

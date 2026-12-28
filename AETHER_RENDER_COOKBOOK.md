@@ -194,7 +194,7 @@ Keep a bounded iteration loop. After three unsuccessful composition corrections,
       (a fingerless figure shows a grip only with the `hand` prop on that wrist and the hand model fetched).
 - [ ] Praying or other own-hands `contact`: the line reads `met (… cm, palms N°, fingers N° from up, N° apart, tips N cm, thumbs in)`;
       a `MISSED by tips`, `fingers` or `palms` part is a pose that does not read, so move the meeting point (AGENTS.md § 5 Hands).
-- [ ] A pair word's line reads `met`, and its `overlap:` line says `contact (asked)`; look at a close-up on the touching parts (`on a.lips and b.lips` for a kiss).
+- [ ] A pair word's line reads `met`, its `overlap:` line says `contact (asked)` and its `arms:` line says `clear`; look at a close-up on the touching parts (`on a.lips and b.lips` for a kiss).
 - [ ] Each named close-up looked at (the render page draws them after the main pictures; `#closeup=<name>&` alone).
 
 Report: execution route, final status, visual description, constraints, files, remaining limitations. A successful command alone is not visual acceptance.
