@@ -31,6 +31,9 @@ function rigidOf(node, out = new T.Matrix4()) {
   return out.compose(spot, turn, ONE);
 }
 
+/** A skin piece's frame in the world now (its corners are kept in it): its node's frame without scale. */
+export const pieceFrame = (piece, out) => rigidOf(piece.node, out);
+
 const cellKey = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
 const cellOf = value => Math.floor(value / CELL);
 
@@ -157,7 +160,7 @@ function inCore(skin, p, except) {
 export function skinDepth(skin, p, except = null, near = NEAR) {
   const best = nearestSkin(skin, p, near, except) ?? (inCore(skin, p, except) ? nearestSkin(skin, p, FAR, except) : null);
   const read = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
-  return globalThis.process?.env?.SKIN_NO_CORE ? read : deeperInCore(skin, p, except, read);   // B-36 probe switch
+  return deeperInCore(skin, p, except, read);
 }
 
 /** Where a body's own parts overlap (an arm lying against its side), the nearest skin may be the other part's, which

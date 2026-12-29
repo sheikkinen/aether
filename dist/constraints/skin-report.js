@@ -45,8 +45,7 @@ function pointsOf(rig) {
 const cm = metres => (metres * 100).toFixed(1);
 
 /** One fault as words: "Conan's right forearm 5.6 cm into Nefertiti's waist". */
-const faultWords = fault => `${fault.from}'s ${segmentName(fault.part)} ${cm(fault.depth)} cm into ${fault.own ? 'its own' : fault.into + "'s"} ${segmentName(fault.segment)}`
-;
+const faultWords = fault => `${fault.from}'s ${segmentName(fault.part)} ${cm(fault.depth)} cm into ${fault.own ? 'its own' : fault.into + "'s"} ${segmentName(fault.segment)}`;
 
 /** The skin lines of a solved scene, one per pair of figures and one per figure with its own arms in its trunk, and how
  * far the worst part goes past what it may (cm; 0 when every part keeps the rule): {lines, past}. */

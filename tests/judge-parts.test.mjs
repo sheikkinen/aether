@@ -9,7 +9,8 @@ import {solveWorld} from '../dist/constraints/solve.js';
 import {jointPoint} from '../dist/constraints/points.js';
 import {LIMIT, NEAR, skinDepth, skinFor} from '../dist/constraints/skin-distance.js';
 import {skinLines} from '../dist/constraints/skin-report.js';
-import {fitBalls, placeBalls, skinPointsOf} from '../dist/constraints/balls.js';
+import {fitBalls, placeBalls} from '../dist/constraints/balls.js';
+import {bodyMeshes, skinSegment} from '../dist/constraints/overlap.js';
 import {ballOverlap, gapTo, placedBalls} from '../dist/constraints/ball-contact.js';
 import {clearPath} from '../dist/constraints/clear-path.js';
 
@@ -41,13 +42,26 @@ await test('Bodies apart read clear on the skin; one inside the other is named p
   assert.ok(deep.past > LIMIT * 100);
 });
 
+/** Every vertex of a figure's body (clothing left out) in the given segments, in the world as posed. */
+function verticesOf(rig, segments) {
+  rig.actor.updateMatrixWorld(true);
+  const out = [];
+  for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
+    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+      if (!segments.has(segment ?? skinSegment(mesh, i))) continue;
+      out.push((mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld));
+    }
+  }
+  return out;
+}
+
 await test('The balls fit inside the skin and reach most of it', async () => {
   const {built} = await pairAt(1.4), rig = built.rigs[0], balls = fitBalls(rig, ARM_PARTS), at = placeBalls(balls), skin = skinFor(rig);
   assert.ok(balls.length > 6);
   fits.set('angel', balls.map(({segment, node, centre, radius}) => ({segment, bone: node.name, centre: centre.toArray(), radius})));   // centres in bone frames ride any pose
   for (let k = 0; k < balls.length; k += 7) assert.ok(skinDepth(skin, at[k]).depth > balls[k].radius - 0.003, 'a ball stays inside');
-  const points = [...skinPointsOf(skin)].filter(([segment]) => ARM_PARTS.has(segment)).flatMap(([, each]) => each), reached = points.filter(p => balls.some((ball, k) => p.distanceTo(at[k]) - ball.radius < 0.01));
-  assert.ok(reached.length / points.length > 0.85, `${reached.length} of ${points.length} skin points within 1 cm`);
+  const points = verticesOf(rig, ARM_PARTS), reached = points.filter(p => balls.some((ball, k) => p.distanceTo(at[k]) - ball.radius < 0.01));
+  assert.ok(reached.length / points.length > 0.85, `${reached.length} of ${points.length} arm vertices within 1 cm`);
 });
 
 await test('Ball contact: a point\'s gap to a body and how deep one body\'s balls go into another\'s', () => {
@@ -64,9 +78,11 @@ await test('Clear path lifts the partner\'s arm out of a laid arm, and leaves a 
   const arm = ['upperArmL', 'forearmL', 'handL'], through = () => ballOverlap(placedBalls(world, job.hand), placedBalls(world, job.on), ball => arm.includes(ball.segment), ball => /^(upperArm|forearm)[LR]$/.test(ball.segment)).depth;
   const before = through();
   assert.ok(before > LIMIT, 'side by side, A\'s left arm lies in B\'s right arm');
-  clearPath(world, job, arm, () => {});
+  let laid = 0;
+  clearPath(world, job, arm, () => { laid++; });
+  assert.ok(laid > 0, 'the hand is laid again after each lift');
   assert.ok(through() < before - 0.01, `${before} -> ${through()}`);
   const far = await pairAt(1.4), farWorld = solveWorld(far.scene, far.built), still = structuredClone(far.scene.figures[1].joints);
-  clearPath(farWorld, job, arm, () => {});
+  clearPath(farWorld, job, arm, () => { throw new Error('a clear arm is not laid again'); });
   assert.deepEqual(far.scene.figures[1].joints, still);
 });

@@ -2,7 +2,7 @@
 // searches to keep bodies apart cheaply (ball-contact.js). A ball's radius is its centre's depth under the skin, so its
 // surface touches the skin; balls overlap one another to fill each part. The real skin stays the judge (skin-report.js).
 import * as T from '../vendor/three.module.js';
-import {skinDepth, skinFor} from './skin-distance.js';
+import {pieceFrame, skinDepth, skinFor} from './skin-distance.js';
 import {partAxes} from './part-axes.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -47,13 +47,14 @@ function coverOf(found, skinPoints) {
 
 /** Each segment's skin as up to SURFACE triangle centres in the world, spread evenly over its triangles: segment → points. */
 export function skinPointsOf(skin) {
-  const out = new Map(), c = V();
+  const out = new Map(), c = V(), frame = new T.Matrix4();
   for (const piece of skin.pieces) {
+    pieceFrame(piece, frame);
     const list = out.get(piece.segment) ?? out.set(piece.segment, []).get(piece.segment);
     for (let k = 0; k < piece.corners.length; k += 9) {
       c.set((piece.corners[k] + piece.corners[k + 3] + piece.corners[k + 6]) / 3, (piece.corners[k + 1] + piece.corners[k + 4] + piece.corners[k + 7]) / 3,
         (piece.corners[k + 2] + piece.corners[k + 5] + piece.corners[k + 8]) / 3);
-      list.push(c.clone().applyMatrix4(piece.node.matrixWorld));
+      list.push(c.clone().applyMatrix4(frame));
     }
   }
   for (const [segment, list] of out) { const step = Math.max(1, Math.floor(list.length / SURFACE)); out.set(segment, list.filter((_, k) => k % step === 0)); }

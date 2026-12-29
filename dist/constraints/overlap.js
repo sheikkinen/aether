@@ -40,7 +40,7 @@ const SKIN_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck'
 function boneJoint(bone, fingers = true) {
   for (let node = bone; node?.isBone; node = node.parent) {
     const [kind, side] = node.name.split('.'), joint = SKIN_JOINT[kind];
-    if (/2$/.test(kind) && (!fingers || SKIN_JOINT[kind.slice(0, -1)])) return null;   // the second arms (UpperArm2 and below) share the skin's list, unseen without the arms prop; finger1-2 is a finger (B-35), except for the solve's samples until B-37 phase 2   // the second arms (UpperArm2 and below) share the skin's list, unseen without the arms prop; finger1-2 is a finger
+    if (/2$/.test(kind) && (!fingers || SKIN_JOINT[kind.slice(0, -1)])) return null;   // the second arms (UpperArm2 and below) share the skin's list, unseen without the arms prop; finger1-2 is a finger (B-35), except for the solve's samples until B-37 phase 2
     if (joint) return ['root', 'spine', 'chest', 'neck', 'head'].includes(joint) ? joint : joint + side;
   }
   return null;
