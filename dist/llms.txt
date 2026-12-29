@@ -6,6 +6,7 @@
 
 - [Render page](https://sheikkinen.github.io/aether/render.html): put the scene after `#yaml=` (URL-encoded). It renders on the CPU and prints a text report: each constraint met or missed, by how much.
 - [Studio](https://sheikkinen.github.io/aether/): edit a scene visually, with Constraints, Viewpoints and Beats cards.
+- Your own code: on the render page and in the studio, `window.aether` reads, solves and renders a scene with hooks at built, solved and drawn ([Agent guide § Your own code](https://github.com/sheikkinen/aether/blob/main/AGENTS.md)); in Node, `node/api-node.mjs`.
 - [Agent guide](https://github.com/sheikkinen/aether/blob/main/AGENTS.md): the whole path for an agent, from a 12-line scene to the error hints.
 - [Render cookbook](https://sheikkinen.github.io/aether/AETHER_RENDER_COOKBOOK.md): every route (browser, shell with network, offline fallbacks) and the acceptance checklist.
 

@@ -309,6 +309,20 @@ whole shot**: YAML ends an unquoted value at a comma inside `{...}`.
 - The report gains one line: `lights: key from left-above-behind, strength 1.4, fire; ...`. The render page,
   `render.mjs` and the studio all use the lights (the studio's own lamps are brighter; same directions and colours).
 
+### Your own code (B-34)
+
+On the render page and in the studio, `window.aether` reads, solves and renders a scene; in Node the same calls come
+from `node/api-node.mjs` (`const aether = await aetherNode({folder})`). Same calls, same pixels as `render.mjs`.
+
+```js
+await aether.read(yamlText);                        // refused with the reason, as the render page would
+aether.on('built', ({scene3d, rigs}) => {});        // the three.js scene, before the solve
+aether.on('drawn', ({pass, pixels, width, height}) => pixels);   // each picture; return RGBA pixels to replace it
+const {missed, report} = await aether.solve();
+const {pictures} = await aether.render({passes: ['rgb', 'mask'], closeup: null});   // rgb, depth, ink, mask, pose
+aether.sceneText();                                 // the solved scene as YAML; in the studio aether.edit() opens it
+```
+
 ## 7. Animals and props
 
 Every prop, where it attaches, its options and the release its model comes from: [README § Props](README.md#props).

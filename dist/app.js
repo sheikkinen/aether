@@ -26,6 +26,7 @@ import {setupContactPoints} from './editor/contact-points.js';
 import {setupImportFiles} from './editor/import-files.js';
 import {applyYaml, downloadBlob, exportAll, exportImage, exportView, importFiles, passBlob, pickPicture, pictureControls,
   sceneText, setPicture} from './editor/files.js';
+import {pageAether} from './api-page.js';
 
 /** Fetch a file beside index.html as text, an ArrayBuffer or RGBA pixels (kind 'text', 'binary' or 'image'); null if missing. */
 async function fetchModelFile(file, kind) {
@@ -217,3 +218,5 @@ inspector();
 refresh();
 followViewportSize();
 if (software) status('Software renderer active · same 3D geometry');
+// B-34: the handle for outside code (dist/api.js); edit() opens the handle's scene, as solved, in the studio
+window.aether = Object.assign(pageAether(), {edit() { applyYaml(this.sceneText()); }});

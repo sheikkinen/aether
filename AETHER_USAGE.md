@@ -851,6 +851,16 @@ Avoid a camera direction exactly parallel to up; provide a small horizontal disp
 
 ## 6. Programmatic scene editing and inspection
 
+**The handle (B-34).** `dist/api.js` `createAether(env)` gives `read(yaml or object)`, `solve()` → `{missed, report}`,
+`render({passes, closeup})` → `{width, height, pictures, keypoints}` (passes `rgb`, `depth`, `ink`, `mask`, `pose`;
+default rgb, depth, pose; solves first if needed), `report()`, `scene` (as saved), `sceneText()` and `on(stage, fn)` →
+a remover, for the stages `built` (`{scene3d, rigs, state}`, before the solve), `solved` (`{missed, report, ...}`) and
+`drawn` (`{pass, pixels, width, height, state}`, once per picture; a returned RGBA array of the same size replaces it).
+Hooks run in the order added and may be async. `env` gives `prepare(raw)`, `after(state)` and `texturesFor`;
+`node/api-node.mjs` `aetherNode({folder})` and `dist/api-page.js` `pageAether()` fill them for Node and the browser.
+`window.aether` is set on the render page and in the studio (there with `edit()`, which opens the handle's scene). With
+no hooks, the handle's pictures are byte for byte `render.mjs`'s (tests/api.test.mjs).
+
 Example: load the known reclining scene, make a variant, and inspect landmarks, with the same builder the renderer
 uses (`dist/build-scene.js`). Run from repository root.
 
