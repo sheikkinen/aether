@@ -9,6 +9,7 @@ import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 import {measure} from './measure.js';
 import {ballsOf, placeBalls} from './balls.js';
 import {TRUNK} from './overlap.js';
+import {figurePoint} from './points.js';
 
 const JOINT_IDS = JOINTS.map(([id]) => id);
 const REACHING = new Set(['forearmL', 'forearmR', 'handL', 'handR']);
@@ -19,6 +20,10 @@ const MARGIN = 0.3;        // cm: balls are kept this far apart, for the skin be
 const BALL_WEIGHT = 2;     // a ball 0.5 cm inside another costs as much as a constraint missed by its tolerance
 const FLOOR_TOLERANCE = 1; // cm: a lowest ball this far off the floor costs one tolerance
 const MET_WEIGHT = 3;      // a constraint's miss and its parts' pulls weigh this much against the rest
+const TOUCHING = 0.03;     // metres: a hand or the lips this near the partner's skin after the phases touch it there
+const CONTACT_TOLERANCE = 2; // cm: a touching point this far from its place costs one tolerance
+const TOUCH_POINTS = ['leftHand', 'rightHand', 'lips'];
+const APART_STEP = 0.01, APART_MOST = 0.4;   // metres: how the second figure is moved back before the solve
 
 /** The unknowns: per figure, every joint's three angles (degrees) and the root's position (cm). */
 function unknownsOf(figures) {
@@ -45,13 +50,55 @@ function writeUnknown(figures, {k, joint, axis}, value) {
 function overlapsOf(mine, mineAt, theirs, theirsAt, out, from, only = null, against = null) {
   for (let a = 0; a < mine.length; a++) {
     if (only && !only.has(mine[a].segment)) { out[from + a] = 0; continue; }
-    let worst = 0;
+    let sum = 0;
     for (let b = 0; b < theirs.length; b++) {
       if (against && !against.has(theirs[b].segment)) continue;
       const reach = mine[a].radius + theirs[b].radius + MARGIN / 100, d = mineAt[a].distanceTo(theirsAt[b]);
-      if (d < reach) worst = Math.max(worst, (reach - d) * 100);
+      if (d < reach) sum += ((reach - d) * 100) ** 2;
     }
-    out[from + a] = worst;
+    out[from + a] = Math.sqrt(sum);   // every overlap counts, so the term changes smoothly
+  }
+}
+
+/** The places the phases made touch: each hand or the lips within TOUCHING of another figure's balls, pinned to the
+ * nearest point on that body's balls, kept in its ball's bone frame: [{i, point, node, local}]. */
+function contactsOf(rigs, balls, at) {
+  const out = [];
+  rigs.forEach((rig, i) => TOUCH_POINTS.forEach(point => {
+    const p = figurePoint(rig, point);
+    let best = null;
+    balls.forEach((theirs, j) => {
+      if (j === i) return;
+      theirs.forEach((ball, b) => {
+        const gap = p.distanceTo(at[j][b]) - ball.radius;
+        if (gap <= TOUCHING && (!best || gap < best.gap)) best = {gap, j, b};
+      });
+    });
+    if (!best) return;
+    const ball = balls[best.j][best.b], centre = at[best.j][best.b];
+    const surface = p.clone().sub(centre).setLength(ball.radius).add(centre);
+    out.push({i, point, node: ball.node, local: surface.applyMatrix4(ball.node.matrixWorld.clone().invert())});
+  }));
+  return out;
+}
+
+const ARM_PARTS = new Set(['upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR']);
+
+/** Whether any ball of one figure's body (arms left out: they wrap round the other) lies inside another's. */
+function anyOverlap(balls, at) {
+  const body = ball => !ARM_PARTS.has(ball.segment);
+  return balls.some((mine, i) => balls.some((theirs, j) => j > i && mine.some((ball, a) => body(ball) && theirs.some((other, b) => body(other) && at[i][a].distanceTo(at[j][b]) < ball.radius + other.radius))));
+}
+
+/** Move the second figure back along the line between the roots until no ball of one body (arms aside) is inside the other's. */
+function moveApart(world, figures, balls, at) {
+  if (figures.length < 2) return;
+  const [x0, , z0] = figures[0].position, [x1, , z1] = figures[1].position, length = Math.hypot(x1 - x0, z1 - z0) || 1;
+  for (let moved = 0; moved < APART_MOST && anyOverlap(balls, at); moved += APART_STEP) {
+    figures[1].position[0] += (x1 - x0) / length * APART_STEP;
+    figures[1].position[2] += (z1 - z0) / length * APART_STEP;
+    world.refresh({kind: 'figure', index: 1});
+    placeBalls(balls[1], at[1]);
   }
 }
 
@@ -63,15 +110,21 @@ function setUp(world, list) {
   const partCounts = terms.map(c => (measure(world, c).parts ?? []).length);
   const lowestBall = k => Math.min(...balls[k].map((ball, b) => at[k][b].y - ball.radius));
   const floorOffset = new Map(grounded.map(k => [k, lowestBall(k) - lowestReal(world.rigs[k])]));
+  const contacts = contactsOf(rigs, balls, at);
+  moveApart(world, figures, balls, at);
   const ballCount = balls.reduce((sum, each) => sum + each.length, 0);
-  const size = terms.length + partCounts.reduce((sum, n) => sum + n, 0) + grounded.length + 2 * ballCount + unknowns.length;
-  const labels = [...terms.flatMap((c, t) => [c.kind, ...Array.from({length: partCounts[t]}, (_, q) => `${c.kind} part ${q}`)]),
+  const size = contacts.length + terms.length + partCounts.reduce((sum, n) => sum + n, 0) + grounded.length + 2 * ballCount + unknowns.length;
+  const labels = [...contacts.map(touch => `place ${touch.i} ${touch.point}`), ...terms.flatMap((c, t) => [c.kind, ...Array.from({length: partCounts[t]}, (_, q) => `${c.kind} part ${q}`)]),
     ...grounded.map(k => `floor ${k}`), ...balls.flatMap((mine, i) => [...mine.map(b => `${i} ${b.segment} in other`), ...mine.map(b => `${i} ${b.segment} in own trunk`)]),
     ...unknowns.map(u => `stray ${u.k} ${u.joint ?? 'root'} ${u.axis}`)];
   const repose = k => { world.refresh({kind: 'figure', index: k}); placeBalls(balls[k], at[k]); };
   const residuals = () => {
     const r = new Float64Array(size);
     let n = 0;
+    for (const touch of contacts) {
+      const place = touch.local.clone().applyMatrix4(touch.node.matrixWorld);
+      r[n++] = figurePoint(rigs[touch.i], touch.point).distanceTo(place) * 100 / CONTACT_TOLERANCE * MET_WEIGHT;
+    }
     terms.forEach((c, t) => {
       const m = measure(world, c), tol = c.within ?? m.tolerance ?? (m.unit === '°' ? 5 : 2), parts = m.parts ?? [];
       r[n++] = m.miss / tol * MET_WEIGHT;
@@ -84,7 +137,7 @@ function setUp(world, list) {
         if (i === j) return;
         const each = new Float64Array(mine.length);
         overlapsOf(mine, at[i], theirs, at[j], each, 0);
-        for (let a = 0; a < mine.length; a++) worst[a] = Math.max(worst[a], each[a]);
+        for (let a = 0; a < mine.length; a++) worst[a] = Math.hypot(worst[a], each[a]);
       });
       for (let a = 0; a < mine.length; a++) r[n++] = worst[a] * BALL_WEIGHT;
       const own = new Float64Array(mine.length);
@@ -94,7 +147,7 @@ function setUp(world, list) {
     unknowns.forEach((u, q) => { r[n++] = (readUnknown(figures, u) - start[q]) / STRAY; });
     return r;
   };
-  return {figures, unknowns, start, residuals, repose, ballCount, labels};
+  return {figures, unknowns, start, residuals, repose, ballCount, labels, contacts};
 }
 
 /** The lowest point of a figure's real body (metres): where its skin meets the floor when it stands. */
@@ -152,7 +205,7 @@ export function oneSolve(world, list) {
     const g = columns.map(a => -a.reduce((sum, value, i) => sum + value * r[i], 0));
     const now = run.unknowns.map(u => readUnknown(run.figures, u));
     let better = false;
-    for (let tries = 0; tries < 6 && !better; tries++) {
+    for (let tries = 0; tries < 10 && !better; tries++) {
       const step = solveDamped(A, g, lambda);
       applyStep(run, now.map((value, q) => value + step[q]));
       const tried = run.residuals(), triedCost = costOf(tried);
