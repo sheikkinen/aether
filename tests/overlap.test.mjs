@@ -43,7 +43,7 @@ await test('A solved pair holding hands is judged on its skin: line alone (the f
   const {lines, solved} = stageScene(scene, await buildScene(scene));
   assert.equal(solved.missed, 0, lines.join('\n'));
   assert.match(lines[0], /^1\. hold_hands: .*: met/);
-  assert.ok(lines.some(line => /^skin: A and B: B's right hand \d+\.\d cm into A's left hand/.test(line)), lines.join('\n'));
+  assert.ok(lines.some(line => /^skin: A and B: .*B's right hand \d+\.\d cm into A's left hand/.test(line)), lines.join('\n'));   // the deeper of the two hands is named first
   assert.ok(!lines.some(line => /^overlap:/.test(line)), lines.join('\n'));
   assert.deepEqual(scene.constraint_report, lines, 'the scene file keeps the same lines');
 });

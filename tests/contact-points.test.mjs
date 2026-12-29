@@ -87,7 +87,7 @@ await test('Four pins on a hanging body are met within 2 cm, the arms 90-97 % st
   assert.ok(figurePoint(rig, 'leftWrist').y > jointPoint(rig, 'shoulderL').y, 'arms in a Y above the shoulders');
   assert.ok(scene.figures[0].joints.kneeL[0] > 0, 'the knees bend');
   assert.ok(Math.abs(scene.figures[0].joints.root[1]) < 1e-6, 'turned to face out from the cross');
-  assert.match(report.at(-1), /^collision: Christ and cross: (clear|touches the prop near \w+ \(\d\.\d cm\))$/);
+  assert.match(report.find(line => line.startsWith('collision:')), /^collision: Christ and cross: (clear|touches the prop near \w+ \(\d\.\d cm\))$/);   // 978-R1-05: the crossed feet's own skin line may follow
 });
 
 await test('Settle drops the body as far as its pins allow; settle: false keeps a higher root', async () => {
@@ -110,7 +110,7 @@ await test('A body pushed into the wood is reported, not solved; a solved file r
   const scene = crossScene();
   await solved(scene);
   const replay = readScene(load(dump(scene)), () => true);
-  assert.deepEqual(reportScene(replay, await buildScene(replay)).report, scene.constraint_report);
+  assert.deepEqual(reportScene(replay, await buildScene(replay)).report, scene.constraint_report.filter(line => !line.startsWith('skin:')));   // re-measuring does not judge the skin (978-R1-05: the crossed feet's own line)
   replay.figures[0].position[2] -= 0.25;
   const pushed = reportScene(replay, await buildScene(replay)).report;
   assert.match(pushed.at(-1), /collision: Christ and cross: the body is [\d.]+ cm inside the prop near \w+/);

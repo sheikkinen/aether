@@ -121,3 +121,7 @@ export function kissMiss(world, c) {
   tilts.forEach((tilt, i) => parts.push({text: `${names[i]} tilts ${Math.abs(tilt).toFixed(0)}° ${tilt >= 0 ? 'right' : 'left'}`, over: sign * tilt < TILT}));
   return {miss: lips, unit: 'cm', tolerance: LIPS, parts};
 }
+
+/** The parts a kiss brings together, for the clearing pass to hold at 0: the two lips points, read on the faces
+ * (978-R1-01: the lips themselves, not the heads' balls), with the heads as the parts that carry them. */
+export const kissTouches = (world, c) => [{parts: [[c.a.index, 'head'], [c.b.index, 'head']], gap: () => kissState(world, c).lips / 100}];

@@ -2,7 +2,7 @@
 // its stages say (solve.js PHASES): placing the pair with the other placements, its arms with the limbs, its heads after
 // the looks; a stage a word has not got is skipped. A kiss in a pair an embrace already places does not place it again.
 import {embraceMiss, embraceTouches, placeEmbrace, wrapAgain, wrapArms} from './embrace.js';
-import {kissHeads, kissMiss, placeKiss} from './kiss.js';
+import {kissHeads, kissMiss, kissTouches, placeKiss} from './kiss.js';
 import {carryMiss, carryPair, carryTouches} from './carry.js';
 
 export const PAIR_KINDS = Object.freeze(['embrace', 'kiss', 'carry']);
@@ -23,11 +23,11 @@ export const pairStage = (world, c, token) => () => STAGES[c.kind][token](world,
 /** How far a pair constraint is from met. */
 export const PAIR_MEASURES = {embrace: embraceMiss, kiss: kissMiss, carry: carryMiss};
 
-const HEAD = new Set(['head']);
-const TOUCHES = {embrace: embraceTouches, carry: carryTouches, kiss: (world, c) => [{a: [c.a.index, HEAD], b: [c.b.index, HEAD]}]};
+const TOUCHES = {embrace: embraceTouches, carry: carryTouches, kiss: kissTouches};
 
 /** The parts each pair word in `list` brings together (B-37 phase 4: declared, so the clearing pass holds exactly these
- * at 0): [{a: [figure index, Set of segments], b: [figure index, Set of segments]}]. */
+ * at 0): [{a: [figure index, Set of segments], b: [...]}] read as a ball gap, or [{parts: [[figure index, segment]],
+ * gap: () => metres}] read by the word itself (the kiss's lips). */
 export const declaredTouches = (world, list) => list.filter(c => TOUCHES[c.kind]).flatMap(c => TOUCHES[c.kind](world, c));
 
 /** The figures a constraint moves after the limbs: a pose quality's or a look's figure, a kiss's two. */

@@ -1,6 +1,6 @@
 // The report on the real skin (B-35): for each pair of figures, how deep each body part goes into the other's skin, read
 // from the skin's own triangles (skin-distance.js), and how near their trunks are. The one rule: no part deeper than
-// LIMIT (0.5 cm) in any skin, the partner's or its own (forearms and hands in the trunk). These lines only say what is;
+// LIMIT (0.5 cm) in any skin, the partner's or its own (a limb's far parts in the rest of its body). These lines only say what is;
 // nothing here moves a figure.
 import * as T from '../vendor/three.module.js';
 import {bodyMeshes, segmentName, skinSegment, TRUNK} from './overlap.js';
@@ -8,36 +8,67 @@ import {LIMIT, skinDepth, skinOf} from './skin-distance.js';
 import {insideTest} from './skin-inside.js';
 
 export const CLEAR = LIMIT;             // the one rule's limit (skin-distance.js)
+
+/** Whether a judged scene has any part past the one limit (`past`: skinLines' worst cm over it; null when not judged):
+ * any depth over it counts, however small (978-R1-06: --strict and the page fail on this, not on a rounded figure). */
+export const overLimit = past => past !== null && past !== undefined && past > 0;
 const READ = 0.05;                     // metres: read exactly this far out (trunk gaps beyond read as "over 5 cm")
-const OWN_REACH = new Set(['forearmL', 'forearmR', 'handL', 'handR']);
-const ARMS = new Set(['upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR']);   // left out when a figure's arms are read against itself
+const LIMBS = [   // 978-R1-05: each limb's far parts read against the rest of its own body, the limb itself left out
+  {reach: ['forearmL', 'handL'], limb: ['upperArmL', 'forearmL', 'handL']}, {reach: ['forearmR', 'handR'], limb: ['upperArmR', 'forearmR', 'handR']},
+  {reach: ['shinL', 'footL'], limb: ['thighL', 'shinL', 'footL']}, {reach: ['shinR', 'footR'], limb: ['thighR', 'shinR', 'footR']},
+].map(({reach, limb}) => ({reach: new Set(reach), limb: new Set(limb)}));
 const SHOWN = 3;                       // the deepest faults named per pair
 
-/** Each segment's deepest point of `points` in `skin` (`inside`: the exact inside test of that skin): segment → {depth, into}. */
-function deepestBySegment(points, skin, inside, except = null) {
-  const out = new Map();
-  for (const p of points) {
-    const {depth, segment} = skinDepth(skin, p.at, except, READ, inside);
-    if (!segment) continue;
+/** Each segment's deepest point of `points` in `skin` (`inside`: the exact inside test of that skin): segment → {depth, into}.
+ * A point outside is read for its distance only when `outside` says its part needs it (the trunks' gap): the rest can be
+ * no fault, and the distance search is most of the judge's time. */
+function deepestBySegment(points, skin, inside, except = null, outside = () => false) {
+  const out = new Map(), read = p => {
+    const isIn = inside(p.at);
+    if (!isIn && !outside(p.segment)) return false;
+    const {depth, segment} = skinDepth(skin, p.at, except, READ, () => isIn);
     const was = out.get(p.segment);
-    if (!was || depth > was.depth) out.set(p.segment, {depth, into: segment, at: p.at});
+    if (segment && (!was || depth > was.depth)) out.set(p.segment, {depth, into: segment, at: p.at});
+    return isIn;
+  };
+  const inPoints = new Set(points.filter(read));
+  for (const p of between(inPoints)) read(p);
+  return out;
+}
+
+/** Points inside a triangle that has a corner already read inside (978-R1-05: the deepest point of a crossing can lie
+ * between vertices): each such triangle's centre and edge midpoints, each place once. */
+function between(inPoints) {
+  const seen = new Set(), out = [];
+  for (const p of inPoints) for (const tri of p.triangles) {
+    const [a, b, c] = tri.map(corner => corner.at);
+    for (const at of [a.clone().add(b).add(c).divideScalar(3), a.clone().lerp(b, 0.5), b.clone().lerp(c, 0.5), c.clone().lerp(a, 0.5)]) {
+      const key = `${at.x.toFixed(4)},${at.y.toFixed(4)},${at.z.toFixed(4)}`;
+      if (!seen.has(key)) seen.add(key), out.push({segment: p.segment, at});
+    }
   }
   return out;
 }
 
-/** Every vertex of a figure's body as posed, each place once, with its segment (B-37: all of them, not a sample, so
- * the deepest point is never missed). */
+/** Every vertex of a figure's body as posed, each place once, with its segment and the triangles it is a corner of
+ * (B-37: all of them, not a sample; the triangles let the judge read between vertices, 978-R1-05). */
 function pointsOf(rig) {
   rig.actor.updateMatrixWorld(true);
-  const seen = new Set(), out = [];
+  const seen = new Map(), out = [];
   for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
-    const count = mesh.geometry.attributes.position.count;
-    for (let i = 0; i < count; i++) {
+    const {position} = mesh.geometry.attributes, index = mesh.geometry.index, mine = new Map();
+    for (let i = 0; i < position.count; i++) {
       const own = segment ?? skinSegment(mesh, i);
       if (!own) continue;
-      const at = (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld);
+      const at = (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(position, i)).applyMatrix4(mesh.matrixWorld);
       const key = `${at.x.toFixed(4)},${at.y.toFixed(4)},${at.z.toFixed(4)}`;
-      if (!seen.has(key)) out.push({segment: own, at}), seen.add(key);
+      if (!seen.has(key)) { const point = {segment: own, at, triangles: []}; out.push(point); seen.set(key, point); }
+      mine.set(i, seen.get(key));
+    }
+    const count = index ? index.count : position.count;
+    for (let k = 0; k + 2 < count; k += 3) {
+      const corners = [0, 1, 2].map(o => mine.get(index ? index.getX(k + o) : k + o));
+      if (corners.every(Boolean) && new Set(corners).size === 3) for (const corner of corners) corner.triangles.push(corners);
     }
   }
   return out;
@@ -62,7 +93,7 @@ export function skinLines(state, rigs, list) {
     let trunks = -READ;
     for (const [from, into] of [[i, j], [j, i]]) {
       const near = new T.Box3().setFromPoints(points[into].map(p => p.at)).expandByScalar(READ);   // only these can be in it or near
-      for (const [part, {depth, into: segment, at}] of deepestBySegment(points[from].filter(p => near.containsPoint(p.at)), skins[into], insides[into])) {
+      for (const [part, {depth, into: segment, at}] of deepestBySegment(points[from].filter(p => near.containsPoint(p.at)), skins[into], insides[into], null, part => TRUNK.has(part))) {
         if (TRUNK.has(part) && TRUNK.has(segment)) trunks = Math.max(trunks, depth);
         if (depth > CLEAR) faults.push({from: names[from], part, into: names[into], segment, depth, allowed: CLEAR, at, figures: [from, into]});
       }
@@ -73,9 +104,8 @@ export function skinLines(state, rigs, list) {
     lines.push(`skin: ${names[i]} and ${names[j]}: ${faults.length ? faults.slice(0, SHOWN).map(faultWords).join('; ') + (faults.length > SHOWN ? ` (+${faults.length - SHOWN} more)` : '') : 'clear'}; ${gap}`);
   }
   for (let k = 0; k < count; k++) {
-    const own = points[k].filter(p => OWN_REACH.has(p.segment));
-    const faults = [...deepestBySegment(own, skins[k], insideTest(rigs[k], ARMS), ARMS)].filter(([, {depth, into}]) => depth > CLEAR && TRUNK.has(into))
-      .map(([part, {depth, into: segment, at}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR, at, figures: [k, k]}));
+    const faults = LIMBS.flatMap(({reach, limb}) => [...deepestBySegment(points[k].filter(p => reach.has(p.segment)), skins[k], insideTest(rigs[k], limb), limb)]
+      .filter(([, {depth}]) => depth > CLEAR).map(([part, {depth, into: segment, at}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR, at, figures: [k, k]})));
     worse(faults);
     if (faults.length) lines.push(`skin: ${faults.sort((x, y) => y.depth - x.depth).map(faultWords).join('; ')}`);
   }

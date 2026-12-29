@@ -32,7 +32,9 @@ node render.mjs scene.yaml out/ --strict   # solve, frame the shot, write the pi
 3. Look at `out/aether-rgb.png`. Fix the scene (section 9), not the picture, and render again into a fresh folder.
 
 Output: `aether-rgb.png` (shaded colour), `aether-depth.png` (near is white), `aether-ink.png`, `aether-mask.png`,
-`aether-pose.png` (OpenPose), `keypoints.json`, and `scene.yaml`: the solved scene, which renders the same again.
+`aether-pose.png` (OpenPose), `keypoints.json`, `scene.yaml` (the solved scene with its constraints: drawn again it is
+solved again, and may move) and `posed.yaml` (the same pose with no constraints: draw this one to get the same picture
+again unchanged).
 
 **No network?** (a sandbox with Node but no internet, such as ChatGPT's): attach
 `https://github.com/sheikkinen/aether/archive/refs/heads/main.zip`, unzip it and run `node render.mjs` in the folder; it
@@ -239,12 +241,13 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   parts that always touch (an upper arm and its chest) are found by sampling poses, not listed.
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
-  hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm or hand in its own trunk. The one rule: no
-  part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on it. Today no
-  two-figure test scene passes it: the worst part goes 2 to 9 cm in (an embrace's forearm in the partner's chest 3 cm,
-  a shoulder carry's thigh in the carrier's chest 9 cm), where the balls fall short of the skin (hands) or the carry's
-  own rest holds the body in place. The default mannequin's standing pose has its hands 3 cm in its own hips (under
-  the skirt).
+  hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
+  (each vertex, and between vertices round any corner found inside). The one rule: no
+  part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on any depth over it. Today
+  the kiss passes it; the other test scenes' worst part goes 1 to 4.4 cm in (a cradle carry's hand under the thigh,
+  a kiss in an embrace's chests), where a pair word's own stage holds the bodies together. The default standing pose
+  has the hands in the thighs (the mannequin 3 cm in its hips, under the skirt; Conan 4.6 cm), read now that every
+  limb is judged against its own body.
 - **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
   camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
   into another figure's ball in red, a ball in another part of its own body in orange, and a report line `balls: ...`.

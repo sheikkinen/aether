@@ -15,6 +15,7 @@ import {loadForScene, loadServedLocals, texturesFor} from './page-files.js';
 import {pageAether} from './api-page.js';
 import {solveWorld} from './constraints/solve.js';
 import {showBalls} from './ball-view.js';
+import {overLimit} from './constraints/skin-report.js';
 
 const $ = id => document.getElementById(id);
 const PASSES = [['rgb', 'Colour'], ['depth', 'Depth'], ['pose', 'Pose'], ['balls', 'Ball body']];
@@ -56,7 +57,7 @@ function ballPictures(state, built) {
  * 0.5 cm limit into a skin (the skin: lines, what --strict fails on), else a body over 3 cm inside another. */
 function clippingOf(lines, past, overlap) {
   if (past === null || past === undefined) return overlap > 3 ? `a body ${overlap.toFixed(1)} cm inside another (see the overlap lines)` : null;
-  if (past < 0.05) return null;
+  if (!overLimit(past)) return null;   // 978-R1-06: any depth over the limit is shown
   const faults = lines.filter(line => line.startsWith('skin:')).flatMap(line => line.replace(/^skin: [^:]*: /, '').replace(/^skin: /, '').split('; '))
     .filter(fault => / into /.test(fault));
   const count = faults.reduce((sum, fault) => sum + 1 + Number(/\(\+(\d+) more\)$/.exec(fault)?.[1] ?? 0), 0);

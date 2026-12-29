@@ -13,12 +13,14 @@ import {measure} from './measure.js';
 import {segmentOfJoint} from './overlap.js';
 import {placeBound} from './ball-binding.js';
 import {skinLines} from './skin-report.js';
-import {declaredTouches} from './pairs.js';
+import {declaredTouches, pairPhases, pairStage, PAIR_KINDS} from './pairs.js';
 
 const TURNS = [4, 2, 1, 0.5, 0.25];           // degrees the steepest coordinate turns in one step, coarse to fine
 const SHIFT_PER_DEGREE = 0.0025;         // metres a root moves for each degree of the turn size
 const ROUNDS = 40;                       // steps down the slope at most
 const PROBE = 0.25;                      // degrees each way to read a coordinate's slope
+const TOUCH_WEIGHT = 30;                 // a touch is one distance, an overlap sums over many ball pairs: a touch counts as much as this many
+const FEEDBACK = 2;                      // rounds of the judge's points fed back, while each brings the worst part nearer
 const BETTER = 1e-5;                     // metres of penalty a try must take off to be kept
 const PARENT = Object.fromEntries(JOINTS.map(([id, , up]) => [id, up]));
 const MOVES = Object.groupBy(JOINTS.filter(([id]) => id !== 'root'), ([id]) => segmentOfJoint(id));
@@ -55,6 +57,12 @@ function nodeTurn(bound) {
 /** Where a temporary ball is now: its bound centre plus its offset turned with its heaviest bone. */
 const placeExtra = ball => placeBound(ball.bound, new T.Vector3()).add(ball.offset.clone().applyQuaternion(nodeTurn(ball.bound)));
 
+/** How far a declared touch is apart now (metres; negative: pressed in): the word's own gap, else the ball gap. */
+const touchGap = (bodies, {a, b, gap}) => (gap ? gap() : gapBetween(bodies[a[0]], bodies[b[0]], ball => a[1].has(ball.segment), ball => b[1].has(ball.segment)));
+
+/** The parts of each declared touch, per figure: [[figure index, segment]]. */
+const touchParts = ({a, b, parts}) => parts ?? [...[...a[1]].map(segment => [a[0], segment]), ...[...b[1]].map(segment => [b[0], segment])];
+
 /** The pass's penalty for the pose now: the ball overlap between and within the figures, the temporary pairs' overlap,
  * and how far each kept touch has come apart (metres). */
 function penalty(world, figures, extra, touches) {
@@ -64,8 +72,8 @@ function penalty(world, figures, extra, touches) {
     total += overlapTotal(bodies[i], bodies[i], true);
     for (const j of figures) if (j > i) total += overlapTotal(bodies[i], bodies[j]);
   }
-  for (const [a, b] of extra) total += Math.max(0, a.radius + b.radius - placeExtra(a).distanceTo(placeExtra(b)));
-  for (const {a, b} of touches) total += Math.max(0, gapBetween(bodies[a[0]], bodies[b[0]], ball => a[1].has(ball.segment), ball => b[1].has(ball.segment)));
+  for (const [a, b] of extra) total += TOUCH_WEIGHT * Math.max(0, a.radius + b.radius - placeExtra(a).distanceTo(placeExtra(b)));
+  for (const touch of touches) total += TOUCH_WEIGHT * Math.max(0, touchGap(bodies, touch));
   return {total, bodies};
 }
 
@@ -83,11 +91,12 @@ function overlappingParts(bodies, figures, extra) {
   return parts;
 }
 
-/** The coordinates the pass may change now: each joint of an overlapping part on each axis, and each root on each axis
+/** The coordinates the pass may change now: each joint of an overlapping part or of a declared touch's part on each axis, and each root on each axis
  * (a figure on the ground is kept there by its met on_ground). */
-function coordinates(bodies, figures, extra) {
-  const out = [];
-  for (const [index, parts] of overlappingParts(bodies, figures, extra)) {
+function coordinates(bodies, figures, extra, touches) {
+  const out = [], moving = overlappingParts(bodies, figures, extra);
+  for (const [index, segment] of touches.flatMap(touchParts)) moving.get(index)?.add(segment);   // a touch's parts may move to stay touching
+  for (const [index, parts] of moving) {
     if (!parts.size) continue;
     for (const joint of new Set([...parts].flatMap(jointsOf))) for (const axis of [0, 1, 2]) out.push({index, joint, axis});
     for (const axis of [0, 1, 2]) out.push({index, root: axis});
@@ -96,11 +105,14 @@ function coordinates(bodies, figures, extra) {
 }
 
 /** A coordinate's value now (degrees; a root's offset in its turn-size units) and a setter. */
+/** An angle in degrees brought into -180..180, the range a scene file holds (978: a turn past it made a file unreadable). */
+const wrapped = degrees => degrees - 360 * Math.round(degrees / 360);
+
 function access(world, {index, joint, axis, root}) {
   const figure = world.state.figures[index];
   if (root !== undefined) return {get: () => figure.position[root] / SHIFT_PER_DEGREE, set: value => { figure.position[root] = value * SHIFT_PER_DEGREE; }};
   return {get: () => figure.joints?.[joint]?.[axis] ?? 0,
-    set: value => { const angles = (figure.joints ??= {})[joint]?.slice() ?? [0, 0, 0]; angles[axis] = value; figure.joints[joint] = angles; }};
+    set: value => { const angles = (figure.joints ??= {})[joint]?.slice() ?? [0, 0, 0]; angles[axis] = wrapped(value); figure.joints[joint] = angles; }};
 }
 
 /** Set every coordinate to `values` and re-pose the figures they belong to. */
@@ -125,6 +137,19 @@ function slope(world, coords, values, penalize) {
 /** Lower the penalty by steps down its slope over all the coordinates at once, each step the largest turn (coarse to
  * fine) that lowers it with every kept constraint still met and every foot within the one limit of the floor it stood
  * on; returns the penalty left. */
+/** The figures' joints and positions now, to come back to. */
+const poseOf = (world, figures) => figures.map(index => structuredClone({joints: world.state.figures[index].joints, position: world.state.figures[index].position}));
+
+/** Put the figures back as `pose` (from poseOf) had them. */
+function setPose(world, figures, pose) {
+  figures.forEach((index, k) => { Object.assign(world.state.figures[index], structuredClone(pose[k])); world.refresh({kind: 'figure', index}); });
+}
+
+/** Hold each pair word in `kept` that is no longer met again, by its own last stage (a kiss's head search). */
+function restore(world, kept) {
+  for (const c of kept) if (PAIR_KINDS.includes(c.kind) && !measure(world, c).met) { const last = pairPhases(c).at(-1); if (last) pairStage(world, c, last)(); }
+}
+
 function lower(world, kept, figures, extra, touches) {
   const start = new Map(kept.map(c => [c, measure(world, c)]));
   const holds = () => kept.every(c => { const now = measure(world, c);   // met; a foot on the floor is a touch, held within the one limit of where it was
@@ -132,16 +157,24 @@ function lower(world, kept, figures, extra, touches) {
   const penalize = () => penalty(world, figures, extra, touches).total;
   let now = penalty(world, figures, extra, touches);
   for (let round = 0; round < ROUNDS && now.total > 0; round++) {
-    const coords = coordinates(now.bodies, figures, extra), values = coords.map(coord => access(world, coord).get());
+    const coords = coordinates(now.bodies, figures, extra, touches), values = coords.map(coord => access(world, coord).get());
     const grad = slope(world, coords, values, penalize), steepest = Math.max(...grad.map(Math.abs));
     if (!(steepest > 0)) break;
-    let moved = false;
+    let moved = false, drifted = null;
+    const before = poseOf(world, figures);
     for (const turn of TURNS) {
       setAll(world, coords, values.map((value, k) => value - (grad[k] / steepest) * turn));
-      const after = penalize();
-      if (after < now.total - BETTER && holds()) { moved = true; break; }
+      if (!(penalize() < now.total - BETTER)) continue;
+      if (holds()) { moved = true; break; }
+      drifted ??= turn;   // the longest step that clears but drifts a kept word off
     }
-    if (!moved) { setAll(world, coords, values); break; }
+    if (!moved && drifted) {   // 978-R1-04: hold the drifted words again by their own last stage, once a round
+      setPose(world, figures, before);
+      setAll(world, coords, values.map((value, k) => value - (grad[k] / steepest) * drifted));
+      restore(world, kept);
+      moved = penalize() < now.total - BETTER && holds();
+    }
+    if (!moved) { setPose(world, figures, before); break; }
     now = penalty(world, figures, extra, touches);
   }
   return now.total;
@@ -150,14 +183,18 @@ function lower(world, kept, figures, extra, touches) {
 /** Clear a solved scene's pair figures (`figures`, indexes), keeping `kept` met, and judge it on the real skin; the
  * judge's faults come back once as temporary pairs. Returns the skin judgement of the final pose ({lines, past, faults}). */
 export function clearScene(world, kept, figures) {
-  const touches = declaredTouches(world, world.list);
+  const touches = declaredTouches(world, world.list), extra = [];
   const judge = () => skinLines(world.state, world.rigs, world.list);
-  lower(world, kept, figures, [], touches);
-  const first = judge();
-  if (first.past <= 0) return first;
-  const bodies = world.state.figures.map((figure, index) => (figures.includes(index) ? placedBody(world, index) : null));
-  const extra = first.faults.filter(fault => fault.figures.every(index => figures.includes(index))).map(fault => faultPair(bodies, fault)).filter(Boolean);
-  if (!extra.length) return first;
   lower(world, kept, figures, extra, touches);
-  return judge();
+  let judged = judge(), best = {judged, pose: poseOf(world, figures)};
+  for (let round = 0; round < FEEDBACK && judged.past > 0; round++) {
+    const bodies = world.state.figures.map((figure, index) => (figures.includes(index) ? placedBody(world, index) : null));
+    extra.push(...judged.faults.filter(fault => fault.figures.every(index => figures.includes(index))).map(fault => faultPair(bodies, fault)).filter(Boolean));
+    lower(world, kept, figures, extra, touches);
+    judged = judge();
+    if (judged.past < best.judged.past) best = {judged, pose: poseOf(world, figures)};
+    else break;   // the judge's points brought it no nearer: keep the best pose seen
+  }
+  setPose(world, figures, best.pose);
+  return best.judged;
 }

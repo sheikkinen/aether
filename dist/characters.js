@@ -143,15 +143,38 @@ export function applyFit(rig, fit = {}) {
   }
 }
 
+const drawnOf = new WeakMap();   // geometry -> the vertices a visible triangle draws (978-R1-03)
+const AREA = 1e-10;               // square metres: a triangle smaller than this at rest is collapsed and draws nothing
+
+/** The vertices of a skinned mesh that a triangle of real area draws and that carry skin weight: a collapsed triangle's
+ * corner (zero area, zero weight, left under the feet by the exporter) is no part of the body's surface (978-R1-03). */
+export function drawnVertices(geometry) {
+  if (drawnOf.has(geometry)) return drawnOf.get(geometry);
+  const {position, skinWeight} = geometry.attributes, index = geometry.index, out = new Set();
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  const weighted = i => !skinWeight || [0, 1, 2, 3].some(k => skinWeight.getComponent(i, k) > 0);
+  const count = index ? index.count : position.count;
+  for (let t = 0; t + 2 < count; t += 3) {
+    const corners = [0, 1, 2].map(k => (index ? index.getX(t + k) : t + k));
+    a.fromBufferAttribute(position, corners[0]); b.fromBufferAttribute(position, corners[1]); c.fromBufferAttribute(position, corners[2]);
+    if (b.sub(a).cross(c.sub(a)).length() / 2 < AREA) continue;
+    for (const corner of corners) if (weighted(corner)) out.add(corner);
+  }
+  const list = [...out];
+  drawnOf.set(geometry, list);
+  return list;
+}
+
 export function characterBounds(rig) {
   rig.actor.updateMatrixWorld(true);
   if (rig.character === 'angel' || rig.plain) return new T.Box3().setFromObject(rig.actor, true);   // B-21: precise, as the gown's own box is kept from its first pose
   const bounds = new T.Box3();
-  const meshBounds = new T.Box3();
+  const meshBounds = new T.Box3(), corner = new T.Vector3();
   rig.actor.traverseVisible(node => {
-    if (node.isSkinnedMesh) {
-      node.computeBoundingBox();   // the posed skin's box, in the mesh's frame
-      bounds.union(meshBounds.copy(node.boundingBox).applyMatrix4(node.matrixWorld));
+    if (node.isSkinnedMesh) {   // the posed skin's box over the vertices it draws (978-R1-03: not a collapsed triangle's corner)
+      meshBounds.makeEmpty();
+      for (const i of drawnVertices(node.geometry)) meshBounds.expandByPoint(node.getVertexPosition(i, corner));
+      bounds.union(meshBounds.applyMatrix4(node.matrixWorld));
     } else if (node.isMesh) {
       meshBounds.setFromBufferAttribute(node.geometry.attributes.position);
       bounds.union(meshBounds.applyMatrix4(node.matrixWorld));

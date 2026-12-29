@@ -68,7 +68,7 @@ The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
 
 **Studio and tools**
 - The studio edits all of it, including the Constraints, Viewpoints and Beats cards. It can draw through a running ComfyUI and open your own props and rigged characters from disk ([docs/studio.md](docs/studio.md)).
-- Errors print as one line and a hint (`--debug` for the stack). 51 fast test files (`npm test`); no downloads or GPU needed.
+- Errors print as one line and a hint (`--debug` for the stack). 52 fast test files (`npm test`); no downloads or GPU needed.
 
 ## Minimal scene
 

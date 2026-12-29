@@ -33,6 +33,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import {overLimit} from './dist/constraints/skin-report.js';
 
 /** Throw the message unless ok. */
 function ensure(ok, message) {
@@ -130,7 +131,7 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
 function solveAndFrame(state, built, {input, preset, closeupName}) {
   const {solved, bounds, lines, overlap, past} = stageScene(state, built);
   for (const line of lines) console.error(line);
-  if (strict && past !== null && past >= 0.05) overlapFailed = `a part is ${past.toFixed(1)} cm past the one 0.5 cm limit on the real skin (skin: lines)`;   // B-37
+  if (strict && overLimit(past)) overlapFailed = `a part is ${(past * 10).toFixed(1)} mm past the one 0.5 cm limit on the real skin (skin: lines)`;   // B-37; 978-R1-06: any depth over the limit fails
   else if (strict && past === null && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
@@ -148,14 +149,19 @@ async function writePick(state, built, out) {
   return picking.pick ? ['pick.json', 'pick-crop.png'] : ['inspect.json'];
 }
 
-/** Write a solved, framed scene with no pictures (--solve-only, B-25): scene.yaml, keypoints.json and report.txt. */
+/** The solved scene as a file to draw again unchanged (978-R1-07): the same figures, joints and camera with no
+ * constraints, so nothing is solved again, and no report (drawing it writes its own). */
+const posedForFile = state => { const {constraints, constraint_report: report, ...posed} = sceneForFile(state); return posed; };
+
+/** Write a solved, framed scene with no pictures (--solve-only, B-25): scene.yaml, posed.yaml, keypoints.json and report.txt. */
 async function writeSolved(state, built, lines, out) {
   const [w, h] = state.resolution;
   await mkdir(out, {recursive: true});
   await writeFile(path.join(out, 'scene.yaml'), dump(sceneForFile(state)));
+  await writeFile(path.join(out, 'posed.yaml'), dump(posedForFile(state)));
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(built.rigs, sceneCamera(state.camera, w, h), w, h)));
   await writeFile(path.join(out, 'report.txt'), lines.map(line => line + '\n').join(''));
-  return ['scene.yaml', 'keypoints.json', 'report.txt'];
+  return ['scene.yaml', 'posed.yaml', 'keypoints.json', 'report.txt'];
 }
 
 /** Draw every pass of a solved, framed scene into the output folder; returns the file names written. */
@@ -200,8 +206,9 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
   const text = dump(sceneForFile(state));
   await writeFile(path.join(out, 'scene.yaml'), text);
+  await writeFile(path.join(out, 'posed.yaml'), dump(posedForFile(state)));   // 978-R1-07: draw this to get the same picture again
   await writeFile(path.join(out, 'revision.txt'), revisionOf(text, camera, [w, h], rigs) + '\n');   // brief 954: --pick --revision checks it
-  files.push('keypoints.json', 'scene.yaml', 'revision.txt');
+  files.push('keypoints.json', 'scene.yaml', 'posed.yaml', 'revision.txt');
   return files;
 }
 
