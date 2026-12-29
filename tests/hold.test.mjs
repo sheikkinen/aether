@@ -27,7 +27,7 @@ async function solved(scene) {
 await test('Two figures side by side hold hands: within 2 cm, palms within 20° of facing, both hands take the grip', async () => {
   for (const grip of ['clasp', 'interlaced']) {
     const {report, figures, measures} = await solved(sceneOf(['A', 'B'], [{hold_hands: ['a.leftHand', 'b.rightHand'], grip}]));
-    assert.match(report.at(-1), /^1\. hold_hands: \[a\.leftHand, b\.rightHand\], grip: \w+: met \(\d\.\d cm, palm \d+°\)$/, report.at(-1));
+    assert.match(report.findLast(line => /^\d+\. /.test(line)), /^1\. hold_hands: \[a\.leftHand, b\.rightHand\], grip: \w+: met \(\d\.\d cm, palm \d+°\)$/, report.findLast(line => /^\d+\. /.test(line)));
     assert.ok(measures[0].miss <= 2 && measures[0].palm <= 20);
     assert.deepEqual([figures[0].hands, figures[1].hands], [{left: grip === 'clasp' ? 'grasp' : grip}, {right: grip === 'clasp' ? 'grasp' : grip}]);
   }
@@ -56,7 +56,7 @@ await test('Face to face 1 m apart with no elbow word, the hold tries other elbo
   const scene = sceneOf(['A', 'B'], [{face: 'a', toward: 'b'}, {face: 'b', toward: 'a'}, {distance: ['a', 'b'], metres: 1},
     {hold_hands: ['a.rightHand', 'b.leftHand'], grip: 'interlaced'}]);
   const {report} = await solved(scene);
-  assert.match(report.at(-1), /^4\. hold_hands: \[a\.rightHand, b\.leftHand\], grip: interlaced: met /, report.at(-1));
+  assert.match(report.findLast(line => /^\d+\. /.test(line)), /^4\. hold_hands: \[a\.rightHand, b\.leftHand\], grip: interlaced: met /, report.findLast(line => /^\d+\. /.test(line)));
 });
 
 await test('A hold on hands with finger bones sets them apart from the hand bone\'s middle in its old frame, not the measured palm (B-27)', async () => {

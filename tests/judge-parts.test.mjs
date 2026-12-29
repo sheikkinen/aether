@@ -1,0 +1,72 @@
+// The judge and the ball bodies (B-37 phase 0): the real skin's depth, the skin: lines, the balls fitted inside the
+// skin, ball contact and the clear path, each on its own. The figures are the Angel's mannequin, which needs no model.
+import assert from 'node:assert/strict';
+import * as T from '../dist/vendor/three.module.js';
+import {buildScene} from '../dist/build-scene.js';
+import {loadPosesFromDisk} from '../node/poses.mjs';
+import {sceneOf} from './hand-fixtures.mjs';
+import {solveWorld} from '../dist/constraints/solve.js';
+import {jointPoint} from '../dist/constraints/points.js';
+import {LIMIT, NEAR, skinDepth, skinFor} from '../dist/constraints/skin-distance.js';
+import {skinLines} from '../dist/constraints/skin-report.js';
+import {fitBalls, placeBalls, skinPointsOf} from '../dist/constraints/balls.js';
+import {ballOverlap, gapTo, placedBalls} from '../dist/constraints/ball-contact.js';
+import {clearPath} from '../dist/constraints/clear-path.js';
+
+await loadPosesFromDisk();
+const ARM_PARTS = new Set(['upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR']);
+const fits = new Map();   // the clear path's ball bodies: the arms only, fitted once (a whole body takes half a minute)
+globalThis.aetherBallStore = {get: key => fits.get(key) ?? null, set: (key, value) => fits.set(key, value)};
+const test = (name, run) => Promise.resolve().then(run).then(() => console.log(name, 'PASS'));
+
+/** Two mannequins `gap` metres apart, built: {scene, built}. */
+async function pairAt(gap) {
+  const scene = sceneOf(['A', 'B']);
+  scene.figures[1].position[0] = gap;
+  return {scene, built: await buildScene(scene)};
+}
+
+await test('A point in a body\'s chest is inside its skin; a point a metre away is only clear', async () => {
+  const {built} = await pairAt(1.4), rig = built.rigs[0], skin = skinFor(rig), chest = jointPoint(rig, 'chest');
+  assert.ok(skinDepth(skin, chest).depth > 0.03, 'the chest joint lies well inside');
+  assert.equal(skinDepth(skin, chest.clone().add(new T.Vector3(0, 0, 1))).depth, -NEAR);
+});
+
+await test('Bodies apart read clear on the skin; one inside the other is named past the one limit', async () => {
+  const apart = await pairAt(1.4), inside = await pairAt(0.4);
+  const clear = skinLines(apart.scene, apart.built.rigs), deep = skinLines(inside.scene, inside.built.rigs);
+  assert.match(clear.lines[0], /^skin: A and B: clear; trunks over 5 cm apart$/, clear.lines[0]);
+  assert.equal(clear.past, 0);
+  assert.match(deep.lines[0], /^skin: A and B: [AB]'s [\w ]+ \d+\.\d cm into [AB]'s/, deep.lines[0]);
+  assert.ok(deep.past > LIMIT * 100);
+});
+
+await test('The balls fit inside the skin and reach most of it', async () => {
+  const {built} = await pairAt(1.4), rig = built.rigs[0], balls = fitBalls(rig, ARM_PARTS), at = placeBalls(balls), skin = skinFor(rig);
+  assert.ok(balls.length > 6);
+  fits.set('angel', balls.map(({segment, node, centre, radius}) => ({segment, bone: node.name, centre: centre.toArray(), radius})));   // centres in bone frames ride any pose
+  for (let k = 0; k < balls.length; k += 7) assert.ok(skinDepth(skin, at[k]).depth > balls[k].radius - 0.003, 'a ball stays inside');
+  const points = [...skinPointsOf(skin)].filter(([segment]) => ARM_PARTS.has(segment)).flatMap(([, each]) => each), reached = points.filter(p => balls.some((ball, k) => p.distanceTo(at[k]) - ball.radius < 0.01));
+  assert.ok(reached.length / points.length > 0.85, `${reached.length} of ${points.length} skin points within 1 cm`);
+});
+
+await test('Ball contact: a point\'s gap to a body and how deep one body\'s balls go into another\'s', () => {
+  const body = (x, segment) => ({balls: [{segment, radius: 0.1}], at: [new T.Vector3(x, 0, 0)]});
+  assert.ok(Math.abs(gapTo(new T.Vector3(0.3, 0, 0), body(0, 'chest')) - 0.2) < 1e-9);
+  const {depth, bySegment} = ballOverlap(body(0, 'handL'), body(0.15, 'upperArmR'));
+  assert.ok(Math.abs(depth - 0.05) < 1e-9);
+  assert.ok(Math.abs(bySegment.get('upperArmR') - 0.05) < 1e-9);
+  assert.equal(ballOverlap(body(0, 'handL'), body(0.15, 'upperArmR'), ball => ball.segment !== 'handL').depth, 0);
+});
+
+await test('Clear path lifts the partner\'s arm out of a laid arm, and leaves a clear arm alone', async () => {
+  const {scene, built} = await pairAt(0.5), world = solveWorld(scene, built), job = {hand: {kind: 'figure', index: 0, point: 'leftHand'}, on: {kind: 'figure', index: 1}};
+  const arm = ['upperArmL', 'forearmL', 'handL'], through = () => ballOverlap(placedBalls(world, job.hand), placedBalls(world, job.on), ball => arm.includes(ball.segment), ball => /^(upperArm|forearm)[LR]$/.test(ball.segment)).depth;
+  const before = through();
+  assert.ok(before > LIMIT, 'side by side, A\'s left arm lies in B\'s right arm');
+  clearPath(world, job, arm, () => {});
+  assert.ok(through() < before - 0.01, `${before} -> ${through()}`);
+  const far = await pairAt(1.4), farWorld = solveWorld(far.scene, far.built), still = structuredClone(far.scene.figures[1].joints);
+  clearPath(farWorld, job, arm, () => {});
+  assert.deepEqual(far.scene.figures[1].joints, still);
+});

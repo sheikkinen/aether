@@ -124,9 +124,10 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
 
 /** Solve a built scene's constraints and set its camera: the shot, a preset's framing or a close-up's; prints the report. */
 function solveAndFrame(state, built, {input, preset, closeupName}) {
-  const {solved, bounds, lines, overlap} = stageScene(state, built);
+  const {solved, bounds, lines, overlap, past} = stageScene(state, built);
   for (const line of lines) console.error(line);
-  if (strict && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
+  if (strict && past !== null && past >= 0.05) overlapFailed = `a part is ${past.toFixed(1)} cm past the one 0.5 cm limit on the real skin (skin: lines)`;   // B-37
+  else if (strict && past === null && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
@@ -198,7 +199,7 @@ try { picking = pickWords(process.argv.slice(2)); } catch (error) { reportError(
 const argv = picking.rest.filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or, in a solved scene, any part is over 0.5 cm into a skin (the skin: lines); else a body over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
 else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');

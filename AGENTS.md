@@ -236,6 +236,12 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
 - **Arms under a pair word** (B-33) get their own line, each upper arm, forearm and hand read on its own against the
   partner's skin: `arms: Conan and Nefertiti: clear (within 1.5 cm of the skin)`, or `arms: Nefertiti's left forearm
   5.8 cm under Conan's skin near the chest; ...`, deepest first. `--strict` fails past 3 cm.
+- **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
+  left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
+  hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm or hand in its own trunk. The one rule: no
+  part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on it, not on the
+  `overlap:` and `arms:` lines above. Today no scene in `pairs/` passes it (2 to 12 cm; being fixed, B-37), and the
+  default mannequin's standing pose has its hands 3 cm in its own hips (under the skirt).
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
   two-figure embrace on skinned bodies takes longer, up to a minute): use it to try placements before a render.
 
@@ -259,7 +265,7 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 - `{carry: [a, b]}`: a stands and carries b in both arms, b's back on a's left forearm, knees over the right, b's
   right arm round a's neck (`how: cradle`, the default). `how: over_shoulder`: b's belly on a's right shoulder, legs
   down a's front, a's right arm round b's thighs. Met when each support rests within 3 cm and b is off the floor.
-- **The library** in `pairs/` (CC0), each clean with `--strict`, Conan and Nefertiti (`human-full`) unless named:
+- **The library** in `pairs/` (CC0), each met under `--strict` but not yet clear on its skin lines, Conan and Nefertiti (`human-full`) unless named:
   `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`, `carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss` and
   `conan-carries-yasmina` (Yasmine). Copy one and change the names and characters.
 - A pair of very different heights (the 1.95 m mannequin with Nefertiti) may miss a kiss inside an embrace: bring the

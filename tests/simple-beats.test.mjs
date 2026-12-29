@@ -218,7 +218,10 @@ await test('A scene\'s beats are checked as scenes when it is read, the beat nam
 
 await test('render --beats writes every beat\'s passes and solved scene into its folder, and beats.json', async () => {
   const {run, folder} = await renderCli(BEATS, ['--beats', '--strict']);
-  assert.equal(run.status, 0, run.stderr);
+  // B-37: the default mannequin's stock standing pose has its hands 3 cm inside its own hip band (under the skirt); the
+  // one 0.5 cm limit fails --strict on it until the pose is fixed (B-37 phase 2). Every beat is still written.
+  assert.equal(run.status, 1, run.stderr);
+  assert.match(run.stderr, /Hero's right hand \d\.\d cm into its own hips/);
   const list = JSON.parse(await readFile(path.join(folder, 'out', 'beats.json'), 'utf8')).beats;
   assert.deepEqual(list.map(b => [b.name, b.narration, b.missed]), [['wide', true, 0], ['look', false, 0]]);
   assert.ok(list[0].passes.includes('wide/aether-rgb.png') && list[1].passes.includes('look/scene.yaml'));

@@ -20,6 +20,7 @@ import {collisionLines} from './collide.js';
 import {applyQuality, QUALITIES} from './qualities.js';
 import {landmarks, watched} from './readable.js';
 import {sitOn} from './seat.js';
+import {skinLines} from './skin-report.js';
 import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
@@ -181,7 +182,9 @@ export function solveScene(state, built, {halo = false} = {}) {
       if (measure(world, c).met && !kept.includes(c)) kept.push(c);
     });
   }
-  return {...reportScene(state, built, {halo, world}), moves};
+  const reported = reportScene(state, built, {halo, world}), skin = skinLines(state, world.rigs, list);
+  reported.report.push(...skin.lines);   // B-37: the real skin judges a solved scene (the one 0.5 cm limit)
+  return {...reported, moves, skinPast: skin.past};
 }
 
 /** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */

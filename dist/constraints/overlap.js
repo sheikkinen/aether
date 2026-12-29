@@ -37,23 +37,25 @@ const SKIN_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck'
 
 /** The body joint a skin bone carries: its own, else its parent's (fingers ride on the hand, spine_02 on the spine);
  * none for a second arm's bone. */
-function boneJoint(bone) {
+function boneJoint(bone, fingers = true) {
   for (let node = bone; node?.isBone; node = node.parent) {
     const [kind, side] = node.name.split('.'), joint = SKIN_JOINT[kind];
-    if (/2$/.test(kind)) return null;   // the second arms' points share the skin's list, unseen without the arms prop
+    if (/2$/.test(kind) && (!fingers || SKIN_JOINT[kind.slice(0, -1)])) return null;   // the second arms (UpperArm2 and below) share the skin's list, unseen without the arms prop; finger1-2 is a finger (B-35), except for the solve's samples until B-37 phase 2   // the second arms (UpperArm2 and below) share the skin's list, unseen without the arms prop; finger1-2 is a finger
     if (joint) return ['root', 'spine', 'chest', 'neck', 'head'].includes(joint) ? joint : joint + side;
   }
   return null;
 }
 
-/** Which segment each sampled surface point of a body belongs to, read once per rig: by its heaviest bone on a skin, by
- * the joint its shape hangs on otherwise. Props, wings, the halo and the second arms are not the body. */
-function bodySamples(rig, count = SAMPLES) {
-  rig.overlapSamples ??= {};
-  if (rig.overlapSamples[count]) return rig.overlapSamples[count];
+const WORN_GOWN = 'Draped gown';   // the mannequin's open skirt (rig.js), not marked as clothing
+
+/** The meshes that are the body, each with its segment when the whole mesh hangs on one joint (a shape, a hand prop):
+ * props, wings, the halo and the second arms are not the body; `worn: false` leaves out clothing too. A rigged body
+ * hides the mannequin's shapes it stands on. */
+export function bodyMeshes(rig, {worn = true} = {}) {
   const joints = new Map(Object.entries(rig.joints).map(([id, node]) => [node, id])), meshes = [];
-  rig.actor.traverseVisible(node => {   // a rigged body hides the mannequin's shapes it stands on
+  rig.actor.traverseVisible(node => {
     if (!node.isMesh || !node.geometry?.attributes?.position || node.name === 'Second arms' || node.userData.devilProp) return;
+    if (!worn && (node.material?.userData?.clothing || node.name === WORN_GOWN)) return;   // B-37: the skin judge reads the body, not what it wears
     if (node.userData.handProp) return meshes.push({mesh: node, segment: BY_JOINT['wrist' + node.userData.handProp]});   // a hand prop (B-26)
     if (node.isSkinnedMesh) return meshes.push({mesh: node});
     let at = node.parent;
@@ -61,14 +63,27 @@ function bodySamples(rig, count = SAMPLES) {
     const segment = BY_JOINT[joints.get(at)];
     if (segment) meshes.push({mesh: node, segment});
   });
-  const total = meshes.reduce((sum, {mesh}) => sum + mesh.geometry.attributes.position.count, 0), step = Math.max(1, Math.ceil(total / count)), out = [];
+  return meshes;
+}
+
+/** The segment a skin vertex belongs to, by its heaviest bone; null for a second arm's vertex or a bone of no joint. */
+export function skinSegment(mesh, i, fingers = true) {
+  const {skinIndex, skinWeight} = mesh.geometry.attributes;
+  let best = 0;
+  for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
+  return BY_JOINT[boneJoint(mesh.skeleton.bones[skinIndex.getComponent(i, best)], fingers)] ?? null;
+}
+
+/** Which segment each sampled surface point of a body belongs to, read once per rig. */
+function bodySamples(rig, count = SAMPLES) {
+  rig.overlapSamples ??= {};
+  if (rig.overlapSamples[count]) return rig.overlapSamples[count];
+  const meshes = bodyMeshes(rig), out = [];
+  const total = meshes.reduce((sum, {mesh}) => sum + mesh.geometry.attributes.position.count, 0), step = Math.max(1, Math.ceil(total / count));
   for (const {mesh, segment} of meshes) {
-    const {skinIndex, skinWeight} = mesh.geometry.attributes, count = mesh.geometry.attributes.position.count;
-    for (let i = 0; i < count; i += step) {
-      if (segment) { out.push({mesh, i, segment}); continue; }
-      let best = 0;
-      for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
-      const own = BY_JOINT[boneJoint(mesh.skeleton.bones[skinIndex.getComponent(i, best)])];
+    const vertices = mesh.geometry.attributes.position.count;
+    for (let i = 0; i < vertices; i += step) {
+      const own = segment ?? skinSegment(mesh, i, false);   // B-37 phase 0: the solve's samples as on main
       if (own) out.push({mesh, i, segment: own});
     }
   }

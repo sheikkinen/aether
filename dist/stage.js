@@ -32,5 +32,5 @@ export function stageScene(state, built) {
   const overlap = overlapLines(state.figures, built.rigs, held, asked, askedLine), arms = armLines(state.figures, built.rigs, asked);   // B-33: arms on their own line
   const after = [...gripLines(state.figures, built.rigs), ...mouthLines(state.figures, built.rigs), ...overlap.lines, ...arms.lines, ...lightsLines(state.lights)];   // B-34: lights last   // B-25
   if (after.length) (state.constraint_report ??= []).push(...after);
-  return {solved, bounds, lines: solved ? solved.report.slice() : after, overlap: Math.max(overlap.deepest, arms.deepest)};
+  return {solved, bounds, lines: solved ? solved.report.slice() : after, overlap: Math.max(overlap.deepest, arms.deepest), past: solved?.skinPast ?? null};
 }
