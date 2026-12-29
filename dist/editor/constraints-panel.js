@@ -6,6 +6,7 @@ import * as T from '../vendor/three.module.js';
 import {readConstraints, FIGURE_POINTS, KINDS} from '../constraints/refs.js';
 import {guideEnds, measure, reportLine, constraintLabel} from '../constraints/measure.js';
 import {reportScene, resolvedConstraints, solveScene, solveWorld} from '../constraints/solve.js';
+import {painted, solvedWords, solvingWords} from '../solving-status.js';
 import {jointIdsOfRig} from '../animal-rig.js';
 import {ANIMALS} from '../animals.js';
 import {propPoints} from '../scene-props.js';
@@ -154,16 +155,23 @@ export function constraintControls() {
 
 let lastMissed = null;   // the count shown last, so the status line follows a slider that breaks or mends one
 
-/** Pose the scene to meet its constraints, then redraw everything (`refresh` from panels.js). */
-function solve(refresh) {
+/** Pose the scene to meet its constraints, then redraw everything (`refresh` from panels.js). The status bar says it
+ * is solving and since when (B-35), then how long it took. */
+async function solve(refresh) {
   if (!editor.state.constraints?.length) return status('No constraints to solve', true);
+  const button = $('constraintSolve'), started = new Date();
+  button.disabled = true;
+  status(solvingWords(started));
+  await painted();
   try {
     const {missed, moves} = solveScene(editor.state, built(), {halo: editor.state.halo});
     refresh();
     const unseen = solveViewpoint() ? readabilityLines(editor.state, moves) : [];   // B-21: framed by the shot, too small to see?
-    status([missed ? `${missed} constraint(s) missed: see the red lines` : 'Every constraint met', ...unseen].join(' · '), unseen.length > 0);
+    status([missed ? `${missed} constraint(s) missed: see the red lines` : 'Every constraint met', ...unseen, solvedWords(started)].join(' · '), unseen.length > 0);
   } catch (error) {
     status(error.message, true);
+  } finally {
+    button.disabled = false;
   }
 }
 

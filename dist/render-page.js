@@ -12,6 +12,7 @@ import {colourPass, depthPass, posePass, softwareView} from './passes.js';
 import {errorLines, sceneFromHash} from './render-link.js';
 import {loadForScene, loadServedLocals, texturesFor} from './page-files.js';
 import {pageAether} from './api-page.js';
+import {painted, solvedWords, solvingWords} from './solving-status.js';
 
 const $ = id => document.getElementById(id);
 const PASSES = [['rgb', 'Colour'], ['depth', 'Depth'], ['pose', 'Pose']];
@@ -85,8 +86,12 @@ async function renderFromLink() {
   const shown = beats ? beatsOf(state) : [[null, state]];
   let missed = 0;
   for (const [name, scene] of shown) {
+    const started = new Date();
+    $('status').textContent = 'Status: ' + solvingWords(started, name ? `solving beat ${name}` : 'solving');   // B-35
     await pause();
+    await painted();
     const drawn = await drawScene(scene, closeup);
+    $('solved').textContent += (name ? `beat ${name}: ` : 'Solve: ') + solvedWords(started, new Date(), 'solved and drawn') + '\n';
     missed += drawn.missed;
     const heading = closeup ? `close-up ${closeup}` : name && `beat ${name} (${scene.camera.shot ? shotWords(scene) : 'camera'})`;
     showDrawn(drawn, name && closeup ? `beat ${name}, ${heading}` : heading, (name ? name + '-' : '') + (closeup ? `closeup-${closeup}-` : ''));

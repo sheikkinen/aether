@@ -143,6 +143,7 @@ export function makeSkinnedBody(T, rig, model, material) {
   // frame) from the head bone.
   rig.hideHand = (joint, size) => boneOf[joint].scale.setScalar(size);   // a hand prop replaces this hand (B-26, hand-prop.js)
   if (model.genitals) hideableGenitals(rig, mesh, model.genitals);   // a genital prop replaces them (B-29, genital-prop.js)
+  rig.boneOf = boneOf;   // B-35: the skin's own bone for each joint, which its surface follows
   rig.keypoint = (id, offset) => offset ? boneOf.head.localToWorld(new T.Vector3(...offset).divideScalar(scale)) : boneOf[id].getWorldPosition(new T.Vector3());
   return function poseSkinnedBody(hands = null, mouth = null) {
     showMouth?.(mouth);
