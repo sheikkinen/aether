@@ -1,25 +1,22 @@
-// Inside a body's skin, exactly (B-37 phase 1): a world point is inside when a ray from it crosses the posed skin an odd
-// number of times, voted over three rays along the axes (a ray grazing an edge or a gap in the mesh is outvoted). The
-// skinned meshes are one surface; each separate shape (a mannequin's balls and tubes, which overlap) is its own, and a
-// point inside any of them is inside: two overlapping shapes would cancel each other's crossings. This
-// replaced the core reading, which read up to 9 cm too deep where the body's parts overlap (measured against this test
-// on the eight test scenes, docs/research/aether-b37). The skin is the judge's (skin-distance.js): worn clothing and
-// open two-sided shapes left out. Built once per pose; for the report, not for a search.
+// Inside a body's skin, exactly (B-37): a world point is inside when the skin's generalized winding number there is over
+// one half (Jacobson, Kavan and Sorkine-Hornung 2013): the solid angle the skin's triangles fill round the point, over
+// 4 pi. It needs no watertight mesh (a hole costs a fraction, not a wrong answer) and two overlapping closed shapes (a
+// mannequin's balls and tubes) count twice, not cancel. Far triangles are taken in groups, each as one area vector at its
+// centroid, as Barill et al. 2018 do with a tree; near ones are summed exactly. This replaced the core reading, which read
+// up to 9 cm too deep where parts overlap (docs/research/aether-b37/phase1). The skin is the judge's (skin-distance.js):
+// worn clothing and open two-sided shapes left out. Built once per pose; for the report, not for a search.
 import * as T from '../vendor/three.module.js';
 import {bodyMeshes, skinSegment} from './overlap.js';
 
-const CELL = 0.01;   // metres: the grid cell a ray looks up its triangles in
-const AXES = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)];
+const LEVELS = [0.08, 0.02];   // metres: the coarse and fine cells triangles are grouped in
+const FAR = 2;                 // a group farther than this many times its own reach is taken as one area vector
 const posed = (mesh, i) => (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld);
 
-/** The posed skin as closed surfaces, each a list of world triangles [a, b, c]: the skinned meshes together, each shape
- * alone; the segments in `except` left out (a figure's arms, read against itself). */
-function skinSurfaces(rig, except) {
+/** The posed skin as world triangles [a, b, c], the segments in `except` left out (a figure's arms, read against itself). */
+function skinTriangles(rig, except) {
   rig.actor.updateMatrixWorld(true);
-  const skinned = [], surfaces = [skinned];
+  const out = [];
   for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
-    const out = mesh.isSkinnedMesh ? skinned : [];
-    if (out !== skinned) surfaces.push(out);
     if (!mesh.isSkinnedMesh && mesh.material?.side === T.DoubleSide) continue;   // an open shape has no inside
     const index = mesh.geometry.index, count = index ? index.count : mesh.geometry.attributes.position.count, at = new Map();
     const corner = i => at.get(i) ?? at.set(i, posed(mesh, i)).get(i);
@@ -32,44 +29,75 @@ function skinSurfaces(rig, except) {
       out.push(ids.map(corner));
     }
   }
-  return surfaces.filter(list => list.length);
+  return out;
 }
 
-/** For rays along one axis: the triangles under each cell of the other two coordinates. */
-function rayGrid(triangles, axis) {
-  const [u, v] = [0, 1, 2].filter(k => k !== axis), cells = new Map();
-  triangles.forEach((corners, n) => {
-    const us = corners.map(p => p.getComponent(u)), vs = corners.map(p => p.getComponent(v));
-    for (let a = Math.floor(Math.min(...us) / CELL); a <= Math.floor(Math.max(...us) / CELL); a++)
-      for (let b = Math.floor(Math.min(...vs) / CELL); b <= Math.floor(Math.max(...vs) / CELL); b++) {
-        const key = a * 100000 + b;
-        if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push(n);
-      }
-  });
-  return {axis, u, v, cells};
+/** A group of triangles: their indices, area vector (sum of half cross products), area-weighted centroid and reach. */
+function groupOf(triangles, members) {
+  const area = new T.Vector3(), centre = new T.Vector3(), cross = new T.Vector3(), mid = new T.Vector3();
+  let weight = 0;
+  for (const n of members) {
+    const [a, b, c] = triangles[n];
+    cross.subVectors(b, a).cross(mid.subVectors(c, a)).multiplyScalar(0.5);
+    area.add(cross);
+    const size = cross.length();
+    centre.addScaledVector(mid.copy(a).add(b).add(c).divideScalar(3), size);
+    weight += size;
+  }
+  centre.divideScalar(weight || 1);
+  let reach = 0;
+  for (const n of members) for (const p of triangles[n]) reach = Math.max(reach, p.distanceTo(centre));
+  return {members, area, centre, reach};
 }
 
-/** A test of whether a world point is inside a rig's skin as posed now: p → true or false. */
-export function insideTest(rig, except = null) {
-  const tests = skinSurfaces(rig, except).map(surfaceTest);
-  return p => tests.some(test => test(p));
-}
-
-/** Whether a point is inside one closed surface, by three axis rays' parity. */
-function surfaceTest(triangles) {
-  const grids = [0, 1, 2].map(axis => rayGrid(triangles, axis)), ray = new T.Ray(), hit = new T.Vector3();
-  return p => {
-    let votes = 0;
-    for (const {axis, u, v, cells} of grids) {
-      ray.set(p, AXES[axis]);
-      let crossings = 0;
-      for (const n of cells.get(Math.floor(p.getComponent(u) / CELL) * 100000 + Math.floor(p.getComponent(v) / CELL)) ?? []) {
-        const [a, b, c] = triangles[n];
-        if (ray.intersectTriangle(a, b, c, false, hit)) crossings++;
-      }
-      votes += crossings % 2;
+/** Triangles grouped into coarse cells, each holding its fine cells: [{...group, fine: [group]}]. */
+function groupsOf(triangles) {
+  const bin = (list, size) => {
+    const cells = new Map();
+    for (const n of list) {
+      const [a, b, c] = triangles[n], key = ['x', 'y', 'z'].map(k => Math.floor((a[k] + b[k] + c[k]) / 3 / size)).join(',');
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(n);
     }
-    return votes >= 2;
+    return [...cells.values()];
   };
+  return bin(triangles.map((_, n) => n), LEVELS[0]).map(members => ({...groupOf(triangles, members), fine: bin(members, LEVELS[1]).map(each => groupOf(triangles, each))}));
+}
+
+const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), bc = new T.Vector3(), toward = new T.Vector3();
+
+/** The solid angle a triangle fills seen from p (Van Oosterom and Strackee 1983), positive behind its outward face. */
+function solidAngle([pa, pb, pc], p) {
+  a.subVectors(pa, p); b.subVectors(pb, p); c.subVectors(pc, p);
+  const la = a.length(), lb = b.length(), lc = c.length();
+  const top = a.dot(bc.crossVectors(b, c)), bottom = la * lb * lc + a.dot(b) * lc + a.dot(c) * lb + b.dot(c) * la;
+  return 2 * Math.atan2(top, bottom);
+}
+
+/** A group's solid angle from p: as one area vector when far, else its parts. */
+function groupAngle(triangles, group, p, parts) {
+  toward.subVectors(group.centre, p);
+  const distance = toward.length();
+  if (distance > FAR * group.reach) return group.area.dot(toward) / (distance * distance * distance);
+  return parts(group);
+}
+
+/** The generalized winding number of grouped triangles at p (1 inside a closed skin, 0 outside). */
+function windingAt(triangles, groups, p) {
+  let angle = 0;
+  for (const coarse of groups) angle += groupAngle(triangles, coarse, p, group => group.fine.reduce((sum, fine) =>
+    sum + groupAngle(triangles, fine, p, each => each.members.reduce((total, n) => total + solidAngle(triangles[n], p), 0)), 0));
+  return angle / (4 * Math.PI);
+}
+
+/** A test of whether a world point is inside a rig's skin as posed now: p → true or false (winding number over one half). */
+export function insideTest(rig, except = null) {
+  const triangles = skinTriangles(rig, except), groups = groupsOf(triangles);
+  return p => windingAt(triangles, groups, p) > 0.5;
+}
+
+/** The winding number of a rig's skin as posed now at each point (for tests and probes): points → numbers. */
+export function windingNumbers(rig, points, except = null) {
+  const triangles = skinTriangles(rig, except), groups = groupsOf(triangles);
+  return points.map(p => windingAt(triangles, groups, p));
 }

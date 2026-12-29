@@ -167,6 +167,6 @@ export function skinClearance(skin, p, near = NEAR) {
  * give `inside` the same exception. */
 export function skinDepth(skin, p, except = null, near = NEAR, inside = null) {
   const isIn = inside ? inside(p) : null, best = nearestSkin(skin, p, near, except) ?? (isIn ? nearestSkin(skin, p, FAR, except) : null);
-  if (!best) return {depth: -near, segment: null};
+  if (!best) return isIn ? {depth: FAR, segment: null} : {depth: -near, segment: null};   // inside, with no skin within FAR: at least that deep
   return {depth: (isIn ?? best.inside) ? best.gap : -best.gap, segment: best.segment};
 }
