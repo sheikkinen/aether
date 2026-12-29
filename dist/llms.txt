@@ -1,6 +1,6 @@
 # Aether: 3D composition studio for AI image work
 
-> Write a short YAML scene (figures, animals, props, relations between them, and a camera shot in words). Aether solves the geometry and renders colour, depth, ink, mask and OpenPose pictures for image models. Geometry is deterministic; the look is left to the model. Runs in a browser or with Node. No account, no image API.
+> Write a short YAML scene (figures, animals, props, relations between them, lights, and a camera shot in words). Aether solves the geometry and renders colour, depth, ink, mask and OpenPose pictures for image models. Geometry is deterministic; the look is left to the model. Runs in a browser or with Node. No account, no image API.
 
 ## Use it
 

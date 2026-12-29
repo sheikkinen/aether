@@ -17,6 +17,7 @@ import {withDefaults} from './scene-defaults.js';
 import {readBeats} from './beats.js';
 import {readHands} from './grips.js';
 import {readMouth} from './mouth.js';
+import {readLights} from './lights.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -213,6 +214,7 @@ function readOptional(raw, scene, resolutionOk) {
     scene.overlay = {file: overlay.file.slice(0, 200), opacity: overlay.opacity, shown: overlay.shown};
   }
   if (raw.background !== undefined) { demand(raw.background && typeof raw.background.file === 'string', 'background needs a file'); scene.background = {file: raw.background.file.slice(0, 200)}; }
+  if (raw.lights !== undefined) scene.lights = readLights(raw.lights);   // B-34
   if (raw.closeups !== undefined) scene.closeups = readCloseups(raw.closeups, scene);
   if (raw.anchors !== undefined) scene.anchors = readAnchors(raw.anchors, scene);   // brief 954: before constraints, which may name them
   if (raw.constraints !== undefined) scene.constraints = readConstraints(raw.constraints, scene, Object.keys(PRESETS));   // B-18

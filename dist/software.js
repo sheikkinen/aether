@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.js';
+import {lightOn, shading} from './lights.js';
 // Deterministic opaque triangle rasterizer. Three.js supplies scene graph, matrices,
 // geometry and camera projection; the fallback performs z-buffered CPU rendering.
 
-const KEY_LIGHT = new T.Vector3(.5, .8, .65).normalize();
-const FILL_LIGHT = new T.Vector3(-.6, .25, -.6).normalize();
+const UNLIT = Object.freeze([1, 1, 1]);
 const EDGE = .00001;   // how far outside a triangle a pixel centre may lie and still count as inside
 
 /** A skinned mesh's points as posed now, in the mesh's own frame. */
@@ -66,6 +66,7 @@ export class SoftwareRenderer {
       pixels[i + 2] = background & 255;
       pixels[i + 3] = 255;
     }
+    frame.shade = shading(scene.userData.lights);   // B-34: the scene's lights, or exactly the old ones
     scene.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     const view = camera.matrixWorldInverse, projectedView = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, view);
@@ -101,10 +102,9 @@ function drawMesh(mesh, points, coords, frame) {
     b.fromBufferAttribute(points, corners[1]);
     c.fromBufferAttribute(points, corners[2]);
     normal.crossVectors(u.subVectors(b, a), v.subVectors(c, a)).applyMatrix3(normalMatrix).normalize();
-    let light = .51 + .46 * Math.max(0, normal.dot(KEY_LIGHT)) + .23 * Math.max(0, normal.dot(FILL_LIGHT));
-    if (material.isMeshBasicMaterial || frame.unlit) light = 1;
-    const flat = [Math.min(255, rgb.r * 255 * light + metal * 18), Math.min(255, rgb.g * 255 * light + metal * 18),
-      Math.min(255, rgb.b * 255 * light + metal * 18)];
+    const light = material.isMeshBasicMaterial || frame.unlit ? UNLIT : lightOn(normal, frame.shade);   // one number a channel
+    const flat = [Math.min(255, rgb.r * 255 * light[0] + metal * 18), Math.min(255, rgb.g * 255 * light[1] + metal * 18),
+      Math.min(255, rgb.b * 255 * light[2] + metal * 18)];
     fillTriangle(coords, [A, B, C], frame, (j, t, s, r) => {
       const paint = material.userData?.paint;
       if (frame.uv && !frame.depth) skinTexel(geometry, corners, cornerWeights(coords, [A, B, C], frame.camera, t, s, r), frame.uv, j / 4);

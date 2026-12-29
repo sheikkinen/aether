@@ -21,6 +21,7 @@ export function dressFigure(rig, figure, {look = figure.look, textures = null, h
  * pictures (none: the look without them); halo shows the Angel's halo (the scene's own setting by default). */
 export async function buildScene(state, {texturesFor = null, halo = state.halo} = {}) {
   const scene = new T.Scene(), rigs = [];
+  scene.userData.lights = state.lights ?? null;   // B-34: the CPU renderer reads them here
   for (const figure of state.figures) {
     const rig = createCharacterRig(figure.character, figure.skin);
     setFigureHeight(rig, figure.height);   // B-24

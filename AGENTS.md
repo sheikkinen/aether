@@ -291,6 +291,24 @@ whole shot**: YAML ends an unquoted value at a comma inside `{...}`.
   `medium shot, low angle, three-quarter left, on conan` and bow the head (`look_at: conan, target: [x, 0, z]`, a floor
   point in front of the cross): beam, nailed hands and bowed head read.
 
+### Lights (B-34)
+
+- `lights:` sets a key light, a fill light and an ambient level; each is optional and so is every value in it. Left
+  out, a scene is lit as before, to the pixel.
+
+  ```yaml
+  lights:
+    key: {from: left-above-behind, strength: 1.4, colour: fire}   # a fire behind them
+    fill: {from: right-front, strength: 0.4, colour: moon}
+    ambient: {strength: 0.6}
+  ```
+
+- `from` is in the world, not the camera, so every shot of a scene has the same light: words `left`, `right`,
+  `above`, `below`, `front` (the way a figure at turn 0 faces), `behind`, joined by `-`, or `[x, y, z]`.
+  `strength` 0 to 4 (1 is as before). `colour` `'#rrggbb'` or `white`, `warm`, `cool`, `fire`, `moon`.
+- The report gains one line: `lights: key from left-above-behind, strength 1.4, fire; ...`. The render page,
+  `render.mjs` and the studio all use the lights (the studio's own lamps are brighter; same directions and colours).
+
 ## 7. Animals and props
 
 Every prop, where it attaches, its options and the release its model comes from: [README § Props](README.md#props).
