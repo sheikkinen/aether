@@ -229,7 +229,7 @@ figures' `joints` and `position` and the animals' `joints`, `position` and `turn
 the source, and `constraint_report:` says, one line per constraint, whether each was met or by how much it was missed.
 `node render.mjs` solves, prints the report and writes the solved scene (`scene.yaml`, with its constraints, solved again
 when drawn) and `posed.yaml` (the same pose with no constraints, which draws unchanged; drawn alone it has no skin
-judge, only the `overlap:` estimate); `--strict` exits 1 when any constraint is missed. A solved scene re-solves to the same joints.
+judge, only the `overlap:` estimate); `--strict` exits 1 when any constraint is missed. A solved `scene.yaml` drawn again is solved again and can move a lot (978-R1-07); draw `posed.yaml` to keep the pose.
 
 ```yaml
 figures:                      # place them roughly: x, z give the starting layout, joints may be {}
