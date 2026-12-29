@@ -1,5 +1,6 @@
 // The constraint solve (B-18): a scene's `constraints:` turned into its figures' and animals' joints, positions and
-// turns, so the solved file renders with no solver; then `constraint_report:`, one line per constraint. The order is
+// turns, written back with the constraints kept (drawn again it is solved again; posed.yaml, written beside it, has
+// none and draws unchanged, 978-R1-07); then `constraint_report:`, one line per constraint. The order is
 // fixed: start poses, then whole-entity placement, then limbs, then heads, then standing on the floor again. Within
 // a phase constraints go in file order, and none may break one already met: a step that would is undone, and the
 // later constraint is reported as missed. The same file gives the same joints on every machine.

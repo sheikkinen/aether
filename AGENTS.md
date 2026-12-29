@@ -34,7 +34,7 @@ node render.mjs scene.yaml out/ --strict   # solve, frame the shot, write the pi
 Output: `aether-rgb.png` (shaded colour), `aether-depth.png` (near is white), `aether-ink.png`, `aether-mask.png`,
 `aether-pose.png` (OpenPose), `keypoints.json`, `scene.yaml` (the solved scene with its constraints: drawn again it is
 solved again, and may move) and `posed.yaml` (the same pose with no constraints: draw this one to get the same picture
-again unchanged).
+again unchanged; drawn alone it has no skin judge, only the `overlap:` estimate).
 
 **No network?** (a sandbox with Node but no internet, such as ChatGPT's): attach
 `https://github.com/sheikkinen/aether/archive/refs/heads/main.zip`, unzip it and run `node render.mjs` in the folder; it

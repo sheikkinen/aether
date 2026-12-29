@@ -151,13 +151,13 @@ const AREA = 1e-10;               // square metres: a triangle smaller than this
 export function drawnVertices(geometry) {
   if (drawnOf.has(geometry)) return drawnOf.get(geometry);
   const {position, skinWeight} = geometry.attributes, index = geometry.index, out = new Set();
-  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  const first = new T.Vector3(), second = new T.Vector3(), third = new T.Vector3();
   const weighted = i => !skinWeight || [0, 1, 2, 3].some(k => skinWeight.getComponent(i, k) > 0);
   const count = index ? index.count : position.count;
   for (let t = 0; t + 2 < count; t += 3) {
     const corners = [0, 1, 2].map(k => (index ? index.getX(t + k) : t + k));
-    a.fromBufferAttribute(position, corners[0]); b.fromBufferAttribute(position, corners[1]); c.fromBufferAttribute(position, corners[2]);
-    if (b.sub(a).cross(c.sub(a)).length() / 2 < AREA) continue;
+    first.fromBufferAttribute(position, corners[0]); second.fromBufferAttribute(position, corners[1]); third.fromBufferAttribute(position, corners[2]);
+    if (second.sub(first).cross(third.sub(first)).length() / 2 < AREA) continue;
     for (const corner of corners) if (weighted(corner)) out.add(corner);
   }
   const list = [...out];

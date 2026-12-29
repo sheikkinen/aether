@@ -104,10 +104,10 @@ function coordinates(bodies, figures, extra, touches) {
   return out;
 }
 
-/** A coordinate's value now (degrees; a root's offset in its turn-size units) and a setter. */
 /** An angle in degrees brought into -180..180, the range a scene file holds (978: a turn past it made a file unreadable). */
 const wrapped = degrees => degrees - 360 * Math.round(degrees / 360);
 
+/** A coordinate's value now (degrees; a root's offset in its turn-size units) and a setter. */
 function access(world, {index, joint, axis, root}) {
   const figure = world.state.figures[index];
   if (root !== undefined) return {get: () => figure.position[root] / SHIFT_PER_DEGREE, set: value => { figure.position[root] = value * SHIFT_PER_DEGREE; }};
@@ -134,9 +134,6 @@ function slope(world, coords, values, penalize) {
   });
 }
 
-/** Lower the penalty by steps down its slope over all the coordinates at once, each step the largest turn (coarse to
- * fine) that lowers it with every kept constraint still met and every foot within the one limit of the floor it stood
- * on; returns the penalty left. */
 /** The figures' joints and positions now, to come back to. */
 const poseOf = (world, figures) => figures.map(index => structuredClone({joints: world.state.figures[index].joints, position: world.state.figures[index].position}));
 
@@ -150,6 +147,10 @@ function restore(world, kept) {
   for (const c of kept) if (PAIR_KINDS.includes(c.kind) && !measure(world, c).met) { const last = pairPhases(c).at(-1); if (last) pairStage(world, c, last)(); }
 }
 
+/** Lower the penalty by steps down its slope over all the coordinates at once, each step the largest turn (coarse to
+ * fine) that lowers it with every kept constraint still met and every foot within the one limit of the floor it stood
+ * on; a step that drifts a kept pair word off is held again by that word's own stage, once a round. Returns the
+ * penalty left. */
 function lower(world, kept, figures, extra, touches) {
   const start = new Map(kept.map(c => [c, measure(world, c)]));
   const holds = () => kept.every(c => { const now = measure(world, c);   // met; a foot on the floor is a touch, held within the one limit of where it was
