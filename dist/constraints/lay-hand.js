@@ -13,6 +13,7 @@ import {ARMS, ownPress, pressInto} from './skin-contact.js';
 import {CLEAR} from './skin-report.js';
 
 export const HAND_GAP = 3;   // cm: a hand this near the partner's skin lies on it
+const READ = 0.04;           // metres: how far an arm is read exactly; deeper is found only inside a core, so it covers SOFT
 
 const ELBOWS = ['out', null, 'down', 'up', 'back'];
 const SWING = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.7, -0.7, 0], [-0.7, -0.7, 0]]
@@ -73,7 +74,7 @@ function layScore(world, job) {
   const [mine, theirs] = [job.hand, job.on].map(ref => builtOf(world, ref)), arm = new Set(armOf(job.hand.point));
   const reaching = new Set([...arm].filter(part => !part.startsWith('upperArm')));   // the upper arm grows from the trunk: only the forearm and hand are kept out of it
   const gap = handGap(theirs, pointOf(world, job.hand, job.hand.point)) * 100;
-  const partner = job.settles ? -Infinity : pressInto(mine, theirs, arm).depth - SOFT;   // a body still to be settled onto the arm
-  const past = Math.max(partner, pressInto(theirs, mine, ARMS, arm).depth - SOFT, ownPress(mine, reaching) - CLEAR) * 100;
+  const partner = job.settles ? -Infinity : pressInto(mine, theirs, arm, null, READ).depth - SOFT;   // a body still to be settled onto the arm
+  const past = Math.max(partner, pressInto(theirs, mine, ARMS, arm, READ).depth - SOFT, ownPress(mine, reaching, READ) - CLEAR) * 100;
   return {score: gap + Math.max(0, past) * 3, done: gap <= HAND_GAP && past <= 0};
 }

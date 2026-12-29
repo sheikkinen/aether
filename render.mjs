@@ -126,7 +126,7 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
 function solveAndFrame(state, built, {input, preset, closeupName}) {
   const {solved, bounds, lines, overlap, past} = stageScene(state, built);
   for (const line of lines) console.error(line);
-  if (strict && past !== null && past > 0) overlapFailed = `a part is ${past.toFixed(1)} cm past what the one rule allows (skin: lines)`;   // B-35
+  if (strict && past !== null && past >= 0.05) overlapFailed = `a part is ${past.toFixed(1)} cm past what the one rule allows (skin: lines)`;   // B-35: judged at the report's 0.1 cm
   else if (strict && past === null && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);

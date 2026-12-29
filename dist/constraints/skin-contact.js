@@ -17,8 +17,10 @@ export function forgetSkins(world) {
   for (const rig of world.rigs) rig.skinRead = null;
 }
 
+const SAMPLED = 1000;        // surface points per body for these questions (the report reads 3000): a search's guide, not its judge
+
 /** A figure's surface points of some segments, as posed now. */
-export const pointsOf = (rig, segments) => bodyShape(rig).points.filter(p => segments.has(p.segment));
+export const pointsOf = (rig, segments) => bodyShape(rig, SAMPLED).points.filter(p => segments.has(p.segment));
 
 /** How deep a body's parts go into another body's skin, metres (negative: the smallest gap, at most NEAR):
  * {depth, part, into}. `onto` limits which of the other body's segments count (the skin nearest the point); `near`
@@ -49,11 +51,11 @@ export function restDepth(fromRig, intoRig, segments, onto, near = NEAR) {
 }
 
 /** How deep a figure's own arm parts go into its own trunk, metres: read against its skin without its arms. */
-export function ownPress(rig, segments) {
+export function ownPress(rig, segments, near = NEAR) {
   const skin = skinFor(rig);
-  let worst = -NEAR;
+  let worst = -near;
   for (const p of pointsOf(rig, segments)) {
-    const {depth, segment} = skinDepth(skin, p.at, ARMS);
+    const {depth, segment} = skinDepth(skin, p.at, ARMS, near);
     if (TRUNK.has(segment)) worst = Math.max(worst, depth);
   }
   return worst;

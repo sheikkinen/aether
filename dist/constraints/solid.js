@@ -5,7 +5,7 @@
 import {JOINTS} from '../rig.js';
 import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 import {measure} from './measure.js';
-import {askedBothWays, placedTubes, skinScore, tubesOf} from './solid-model.js';
+import {addMissed, askedBothWays, placedTubes, skinScore, tubesOf} from './solid-model.js';
 import {forgetSkins} from './skin-contact.js';
 import {segmentName} from './overlap.js';
 
@@ -14,6 +14,7 @@ const ORDER = Object.fromEntries(JOINTS.map(([id], i) => [id, i]));
 const TRUNK_JOINTS = new Set(['spine', 'chest']);   // tried after the limbs: a trunk turn moves both arms
 const START_STEP = 8, LAST_STEP = 0.5;              // degrees
 export const ROUNDS = 40;                           // the cap: rounds, so the result never depends on the machine
+const CHECKS = 2;                                   // full checks after the search, each followed by a shorter search
 const STRAY = 20;                                   // degrees from where the phases left a joint that cost as much as 1 cm² of overlap
 
 /** The joints that move a segment of a figure: the one carrying it and those above it, root left out; limbs first. */
@@ -47,7 +48,8 @@ function setUp(world) {
   }, 0), 0);
   const score = () => { const overlap = skinScore(placed, rigs, asked); return {overlap, total: overlap.total + stray()}; };
   const repose = k => { world.refresh({kind: 'figure', index: k}); placed[k] = placedTubes(rigs[k], tubes[k]); };
-  return {figures, carriers, start, score, repose};
+  const sharpen = () => { const added = addMissed(rigs, tubes, asked); rigs.forEach((rig, k) => { placed[k] = placedTubes(rig, tubes[k]); }); return added; };
+  return {figures, carriers, start, score, repose, sharpen};
 }
 
 /** Try one joint turned by ±step on each axis; keep the best that lowers the score. Gives the score after. */
@@ -92,18 +94,22 @@ function largestTurn(run) {
 export function solidPass(world, kept) {
   const run = setUp(world), held = new Set();
   run.figures.forEach(figure => { figure.joints ??= {}; });
-  let now = run.score(), step = START_STEP, rounds = 0;
+  let now = run.score(), rounds = 0;
   const before = now.overlap.worst, turnedAll = [];
-  while (rounds < ROUNDS && step >= LAST_STEP && now.overlap.total > 0) {
-    rounds++;
-    const start = now.total, turned = [];
-    for (const target of candidates(now.overlap.over, run.carriers).filter(([k, joint]) => !held.has(`${k}:${joint}`))) {
-      const was = (run.figures[target[0]].joints[target[1]] ?? [0, 0, 0]).slice(), after = nudge(run, target, step, now);
-      if (after.total < now.total) { now = after; turned.push({k: target[0], joint: target[1], was}); }
+  for (let check = 0; check <= CHECKS; check++) {   // after each search, the full check adds what it missed
+    if (check) { if (!run.sharpen()) break; now = run.score(); }
+    let step = check ? START_STEP / 2 : START_STEP;
+    while (rounds < ROUNDS && step >= LAST_STEP && now.overlap.total > 0) {
+      rounds++;
+      const start = now.total, turned = [];
+      for (const target of candidates(now.overlap.over, run.carriers).filter(([k, joint]) => !held.has(`${k}:${joint}`))) {
+        const was = (run.figures[target[0]].joints[target[1]] ?? [0, 0, 0]).slice(), after = nudge(run, target, step, now);
+        if (after.total < now.total) { now = after; turned.push({k: target[0], joint: target[1], was}); }
+      }
+      if (turned.length && kept.some(c => !measure(world, c).met)) { undoBreaking(run, world, kept, turned, held); now = run.score(); }
+      turnedAll.push(...turned.filter(({k, joint}) => !held.has(`${k}:${joint}`)));
+      if (now.total >= start - 1e-6) step /= 2;
     }
-    if (turned.length && kept.some(c => !measure(world, c).met)) { undoBreaking(run, world, kept, turned, held); now = run.score(); }
-    turnedAll.push(...turned.filter(({k, joint}) => !held.has(`${k}:${joint}`)));
-    if (now.total >= start - 1e-6) step /= 2;
   }
   return {rounds, turns: turnedAll.length, before, worst: now.overlap.worst, largest: largestTurn(run)};
 }
@@ -114,5 +120,5 @@ export function solidLine(result, figures) {
   const moved = result.turns ? `, ${result.turns} turns in ${result.rounds} rounds, largest ${largest.figure}'s ${largest.joint} ${largest.degrees.toFixed(0)}°` : '';
   if (!worst.pair) return `solid: clear${moved}`;
   const {i, j, part, into} = worst.pair;
-  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${worst.pair.allowed > 0.005 ? ' (asked)' : ''}${moved}`;
+  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${worst.pair.allowed > 0.01 ? ' (asked)' : ''}${moved}`;
 }

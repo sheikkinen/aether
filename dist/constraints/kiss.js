@@ -44,7 +44,7 @@ function facePoint(world, ref, name) {
 export function placeKiss(world, c, list = []) {
   if (embraced(list, c)) return;
   turnPair(world, c.a, c.b);
-  closePair(world, c.a, c.b);
+  closePair(world, c.a, c.b, 0);   // B-35: a kiss asks only the heads to touch, so the trunks just meet
 }
 
 /** How far a head tilts to its figure's right, degrees (negative: to its left). */

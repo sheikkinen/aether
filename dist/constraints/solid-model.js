@@ -11,7 +11,9 @@ import {ARMS, skinFor} from './skin-contact.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const CLEAR = 0.005;      // metres into the skin that still counts as clear
 const REACHING = ['forearmL', 'forearmR', 'handL', 'handR'];
-const READ = 0.01;               // metres: how far out the pass reads the skin exactly (it only needs what is past CLEAR)
+const READ = 0.04;               // metres: how far the pass reads the skin exactly; a point deeper than this is found only
+                                 // inside a core, so it must cover SOFT and a margin
+const AIM = 0.003;                // metres: the pass aims this far inside the rule, for the skin between its sample points
 const NEAR_TUBES = 0.02;         // metres: two parts whose tubes are farther apart than their reach plus this cannot touch
 
 const SAMPLES_PER_PART = 48;   // surface points kept per segment, spread over it
@@ -78,7 +80,7 @@ function pastAllowance(placed, rigs, asked) {
       if (!nearAny(tube, others)) continue;
       for (const p of tube.points) {
         const {depth, segment} = skinDepth(skin, p, null, READ);
-        const allowed = touching.has(`${part}|${segment}`) ? SOFT : CLEAR;
+        const allowed = (touching.has(`${part}|${segment}`) ? SOFT : CLEAR) - AIM;
         if (segment && depth > allowed) note({i, j, part, into: segment, allowed}, depth);
       }
     }
@@ -87,7 +89,7 @@ function pastAllowance(placed, rigs, asked) {
     const skin = skinFor(rigs[i]);
     for (const part of REACHING) for (const p of tubes.get(part)?.points ?? []) {
       const {depth, segment} = skinDepth(skin, p, ARMS, READ);
-      if (TRUNK.has(segment) && depth > CLEAR) note({i, j: i, part, into: segment, allowed: CLEAR}, depth);
+      if (TRUNK.has(segment) && depth > CLEAR - AIM) note({i, j: i, part, into: segment, allowed: CLEAR - AIM}, depth);
     }
   });
   return found;
@@ -104,4 +106,29 @@ export function skinScore(placed, rigs, asked) {
     if (depth * 100 > worst.depth) worst = {pair, depth: depth * 100};
   }
   return {total, worst, over};
+}
+
+const FULL = 3000;   // surface points per body in the full check (as the report reads)
+
+/** The full check after a pass: every surface point (as the report reads them) past the rule joins its part's sample,
+ * in the frame of the bone it rides on, so the pass sees it next time. Gives how many joined. */
+export function addMissed(rigs, tubes, asked) {
+  let added = 0;
+  rigs.forEach((rig, i) => {
+    rig.actor.updateMatrixWorld(true);
+    const byPart = new Map(tubes[i].map(tube => [tube.id, tube])), points = bodyShape(rig, FULL).points;
+    rigs.forEach((other, j) => {
+      const skin = skinFor(other), touching = asked.get(`${i}:${j}`) ?? new Set();
+      for (const p of points) {
+        const tube = byPart.get(p.segment);
+        if (!tube || (i === j && !REACHING.includes(p.segment))) continue;
+        const {depth, segment} = i === j ? skinDepth(skin, p.at, ARMS, READ) : skinDepth(skin, p.at, null, READ);
+        const allowed = i === j ? (TRUNK.has(segment) ? CLEAR : Infinity) : touching.has(`${p.segment}|${segment}`) ? SOFT : CLEAR;
+        if (!segment || depth <= allowed) continue;
+        tube.points.push(p.at.clone().applyMatrix4(tube.node.matrixWorld.clone().invert()));
+        added++;
+      }
+    });
+  });
+  return added;
 }
