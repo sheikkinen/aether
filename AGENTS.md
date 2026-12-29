@@ -242,6 +242,12 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on it, not on the
   `overlap:` and `arms:` lines above. Today no scene in `pairs/` passes it (2 to 12 cm; being fixed, B-37), and the
   default mannequin's standing pose has its hands 3 cm in its own hips (under the skirt).
+- **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
+  camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
+  into another figure's ball in red, a forearm or hand ball in its own trunk in orange, and a report line `balls:
+  Conan 421, Nefertiti 337; 100 into another (red), 0 in its own trunk (orange)`. A character's balls are fitted on its
+  first run (about a minute) and kept in the system temp folder (`aether-balls/`). The balls are coarse (a head is
+  mostly one ball), so a red head in a kiss is the ball body, not the skin: the `skin:` lines judge.
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
   two-figure embrace on skinned bodies takes longer, up to a minute): use it to try placements before a render.
 
