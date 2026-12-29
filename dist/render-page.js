@@ -52,6 +52,17 @@ function ballPictures(state, built) {
   return {pictures: [both, ...alone], line};
 }
 
+/** The clipping a drawn scene has, in words for the status line, or null: in a solved scene any part over the one
+ * 0.5 cm limit into a skin (the skin: lines, what --strict fails on), else a body over 3 cm inside another. */
+function clippingOf(lines, past, overlap) {
+  if (past === null || past === undefined) return overlap > 3 ? `a body ${overlap.toFixed(1)} cm inside another (see the overlap lines)` : null;
+  if (past < 0.05) return null;
+  const faults = lines.filter(line => line.startsWith('skin:')).flatMap(line => line.replace(/^skin: [^:]*: /, '').replace(/^skin: /, '').split('; '))
+    .filter(fault => / into /.test(fault));
+  const count = faults.reduce((sum, fault) => sum + 1 + Number(/\(\+(\d+) more\)$/.exec(fault)?.[1] ?? 0), 0);
+  return `${faults[0]?.replace(/ \(\+\d+ more\)$/, '') ?? 'a part in a skin'}${count > 1 ? ` and ${count - 1} more` : ''} (over the 0.5 cm limit; see the skin lines)`;
+}
+
 /** A named close-up's camera as a scene camera entry (render.mjs --closeup's): its own place, aim and roll. */
 function closeupEntry(state, closeup) {
   const {shot, roll, ...camera} = state.camera;
@@ -64,7 +75,7 @@ async function drawScene(state, only = null, balls = false) {
   await doing('building the figures');
   const built = await buildScene(state, {texturesFor});
   await doing('solving the constraints');
-  const {solved, bounds, lines} = stageScene(state, built), closeups = state.closeups ?? [];
+  const {solved, bounds, lines, overlap, past} = stageScene(state, built), closeups = state.closeups ?? [];
   if (only && !closeups.some(c => c.name === only)) throw Error(`No close-up named ${only}: the scene's are ${closeups.map(c => c.name).join(', ') || 'none'}`);
   const shown = only ? [] : closeups;
   await doing('drawing the pictures');
@@ -76,7 +87,7 @@ async function drawScene(state, only = null, balls = false) {
     lines.push(seen.line);
   }
   if (shown.length) await doing('drawing the close-ups');
-  return {lines, missed: solved?.missed ?? 0, pictures, size: state.resolution, closeups: shown.map(c => [c.name, passesThrough(state, built, bounds, closeupEntry(state, c))])};
+  return {lines, missed: solved?.missed ?? 0, clipping: clippingOf(lines, past, overlap), pictures, size: state.resolution, closeups: shown.map(c => [c.name, passesThrough(state, built, bounds, closeupEntry(state, c))])};
 }
 
 /** A canvas showing RGBA pixels, and a Download PNG link for it named aether-<pass>.png (prefixed by the beat). */
@@ -119,14 +130,16 @@ async function renderFromLink() {
   await loadServedLocals(state);
   const shown = beats ? beatsOf(state) : [[null, state]];
   let missed = 0;
+  const clipping = [];
   for (const [name, scene] of shown) {
     await pause();
     const drawn = await drawScene(scene, closeup, balls);
     missed += drawn.missed;
+    if (drawn.clipping) clipping.push(name ? `beat ${name}: ${drawn.clipping}` : drawn.clipping);
     const heading = closeup ? `close-up ${closeup}` : name && `beat ${name} (${scene.camera.shot ? shotWords(scene) : 'camera'})`;
     showDrawn(drawn, name && closeup ? `beat ${name}, ${heading}` : heading, (name ? name + '-' : '') + (closeup ? `closeup-${closeup}-` : ''));
   }
-  return missed;
+  return {missed, clipping};
 }
 
 /** Each beat of a read scene as [name, its read scene]; an error when it has none. */
@@ -143,8 +156,10 @@ async function main() {
   const version = await fetch('version.txt').then(answer => answer.ok ? answer.text() : 'local build', () => 'local build');
   $('version').textContent = `Aether ${version.trim()} · CPU renderer (no WebGL needed)`;
   try {
-    const missed = await renderFromLink();
-    $('status').textContent = missed ? `Status: done, ${missed} constraint${missed === 1 ? '' : 's'} missed (see the report)` : 'Status: done, nothing missed';
+    const {missed, clipping} = await renderFromLink();
+    const met = missed ? `${missed} constraint${missed === 1 ? '' : 's'} missed (see the report)` : 'nothing missed';
+    $('status').textContent = `Status: done, ${met}${clipping.length ? `; CLIPPING: ${clipping.join('; ')}` : '; no clipping'}`;
+    $('status').classList.toggle('warn', clipping.length > 0 || missed > 0);
   } catch (error) {
     errorLines(error).forEach(say);
     $('status').textContent = 'Status: error (see the report)';

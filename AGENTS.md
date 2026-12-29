@@ -9,7 +9,7 @@ Three routes, by what you have (the same as README § For AI agents):
 
 - **A browser, no shell:** open `https://sheikkinen.github.io/aether/render.html#yaml=<the scene YAML, URL-encoded>`.
   The page draws on the CPU (no WebGL), shows colour, depth and pose side by side, then prints the report, any
-  `readable:` warning and any error with its `Hint:` as text; wait for the line `Status: done…` or `Status: error…`.
+  `readable:` warning and any error with its `Hint:` as text; wait for the line `Status: done…` or `Status: error…`; a done line ends `; no clipping` or `; CLIPPING:` and the worst part over the 0.5 cm skin limit.
   `#beats&yaml=…` renders every beat. Named close-ups (`closeups:`) follow the main pictures, colour, depth and pose
   each; `#closeup=<name>&yaml=…` draws only that one. At most a few links per scene: read the report, fix, open the next link.
   Worked link: `https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A`
