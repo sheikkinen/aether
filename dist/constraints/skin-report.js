@@ -5,6 +5,7 @@
 import * as T from '../vendor/three.module.js';
 import {bodyMeshes, segmentName, skinSegment, TRUNK} from './overlap.js';
 import {LIMIT, skinDepth, skinOf} from './skin-distance.js';
+import {insideTest} from './skin-inside.js';
 
 export const CLEAR = LIMIT;             // the one rule's limit (skin-distance.js)
 const READ = 0.05;                     // metres: read exactly this far out (trunk gaps beyond read as "over 5 cm")
@@ -12,11 +13,11 @@ const OWN_REACH = new Set(['forearmL', 'forearmR', 'handL', 'handR']);
 const ARMS = new Set(['upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR']);   // left out when a figure's arms are read against itself
 const SHOWN = 3;                       // the deepest faults named per pair
 
-/** Each segment's deepest point of `points` in `skin`: segment → {depth, into}. */
-function deepestBySegment(points, skin, except = null) {
+/** Each segment's deepest point of `points` in `skin` (`inside`: the exact inside test of that skin): segment → {depth, into}. */
+function deepestBySegment(points, skin, inside, except = null) {
   const out = new Map();
   for (const p of points) {
-    const {depth, segment} = skinDepth(skin, p.at, except, READ);
+    const {depth, segment} = skinDepth(skin, p.at, except, READ, inside);
     if (!segment) continue;
     const was = out.get(p.segment);
     if (!was || depth > was.depth) out.set(p.segment, {depth, into: segment});
@@ -52,6 +53,7 @@ const faultWords = fault => `${fault.from}'s ${segmentName(fault.part)} ${cm(fau
 export function skinLines(state, rigs, list) {
   const count = state.figures.length, names = state.figures.map(figure => figure.name);
   const skins = rigs.slice(0, count).map(skinOf), points = rigs.slice(0, count).map(pointsOf), lines = [];
+  const insides = rigs.slice(0, count).map(rig => insideTest(rig));
   let past = 0;
   const worse = faults => { for (const fault of faults) past = Math.max(past, (fault.depth - fault.allowed) * 100); };
   for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
@@ -59,7 +61,7 @@ export function skinLines(state, rigs, list) {
     let trunks = -READ;
     for (const [from, into] of [[i, j], [j, i]]) {
       const near = new T.Box3().setFromPoints(points[into].map(p => p.at)).expandByScalar(READ);   // only these can be in it or near
-      for (const [part, {depth, into: segment}] of deepestBySegment(points[from].filter(p => near.containsPoint(p.at)), skins[into])) {
+      for (const [part, {depth, into: segment}] of deepestBySegment(points[from].filter(p => near.containsPoint(p.at)), skins[into], insides[into])) {
         if (TRUNK.has(part) && TRUNK.has(segment)) trunks = Math.max(trunks, depth);
         if (depth > CLEAR) faults.push({from: names[from], part, into: names[into], segment, depth, allowed: CLEAR});
       }
@@ -71,7 +73,7 @@ export function skinLines(state, rigs, list) {
   }
   for (let k = 0; k < count; k++) {
     const own = points[k].filter(p => OWN_REACH.has(p.segment));
-    const faults = [...deepestBySegment(own, skins[k], ARMS)].filter(([, {depth, into}]) => depth > CLEAR && TRUNK.has(into))
+    const faults = [...deepestBySegment(own, skins[k], insideTest(rigs[k], ARMS), ARMS)].filter(([, {depth, into}]) => depth > CLEAR && TRUNK.has(into))
       .map(([part, {depth, into: segment}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR}));
     worse(faults);
     if (faults.length) lines.push(`skin: ${faults.sort((x, y) => y.depth - x.depth).map(faultWords).join('; ')}`);

@@ -8,6 +8,7 @@ import {sceneOf} from './hand-fixtures.mjs';
 import {solveWorld} from '../dist/constraints/solve.js';
 import {jointPoint} from '../dist/constraints/points.js';
 import {LIMIT, NEAR, skinClearance, skinDepth, skinFor} from '../dist/constraints/skin-distance.js';
+import {insideTest} from '../dist/constraints/skin-inside.js';
 import {skinLines} from '../dist/constraints/skin-report.js';
 import {fitBalls, placeBalls} from '../dist/constraints/balls.js';
 import {bodyMeshes, skinSegment} from '../dist/constraints/overlap.js';
@@ -27,10 +28,17 @@ async function pairAt(gap) {
   return {scene, built: await buildScene(scene)};
 }
 
-await test('A point in a body\'s chest is inside its skin; a point a metre away is only clear', async () => {
+await test('A point a metre off the chest reads only clear', async () => {
   const {built} = await pairAt(1.4), rig = built.rigs[0], skin = skinFor(rig), chest = jointPoint(rig, 'chest');
-  assert.ok(skinDepth(skin, chest).depth > 0.03, 'the chest joint lies well inside');
   assert.equal(skinDepth(skin, chest.clone().add(new T.Vector3(0, 0, 1))).depth, -NEAR);
+});
+
+await test('The exact inside test: the chest, head, a knee and a wrist are inside, points off the body are not; the judge takes its side', async () => {
+  const {built} = await pairAt(1.4), rig = built.rigs[0], inside = insideTest(rig), skin = skinFor(rig);
+  for (const name of ['chest', 'head', 'kneeL', 'wristR']) assert.ok(inside(jointPoint(rig, name)), `${name} is inside`);
+  for (const off of [[0, 0, 1], [1, 0, 0], [0, 3, 0]]) assert.ok(!inside(jointPoint(rig, 'chest').add(new T.Vector3(...off))), `${off} off the chest is outside`);
+  const chest = jointPoint(rig, 'chest');
+  assert.ok(skinDepth(skin, chest, null, NEAR, inside).depth > 0, 'read with the test, the chest is inside (a body of overlapping shapes reads to the nearest face, so it may under-read)');
 });
 
 await test('Bodies apart read clear on the skin; one inside the other is named past the one limit', async () => {

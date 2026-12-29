@@ -3,15 +3,14 @@
 // kept in that bone's frame, so the measure needs no new skin after a joint turns; each bone's triangles sit in a grid
 // of small cells, so only the few nearby are read.
 import * as T from '../vendor/three.module.js';
-import {bodyMeshes, bodyShape, skinSegment, SEGMENT_IDS} from './overlap.js';
+import {bodyMeshes, skinSegment, SEGMENT_IDS} from './overlap.js';
 
 const V = () => new T.Vector3();
 const CELL = 0.02;          // metres: the grid's cell
 const RINGS = 8;            // cells: the farthest the search looks (16 cm); beyond, a point counts as that far out
 const FAR = CELL * RINGS;
 export const LIMIT = 0.005;  // metres: the one rule (B-35): no part deeper than this in any skin, the partner's or its own
-const TRUST = 0.7;          // a point within this share of a core's radius is inside that part, whatever lies nearer
-export const NEAR = 0.05;   // metres: read exactly this far out; a point farther from the skin is only 'clear', unless it lies in a core
+export const NEAR = 0.05;   // metres: read exactly this far out; a point farther from the skin is only 'clear', unless it is inside
 const PART_OF = Object.fromEntries(SEGMENT_IDS.map(id => [id, id]));
 
 /** The node a skin vertex follows rigidly: its heaviest bone on a skin, the mesh itself for a shape. */
@@ -38,7 +37,7 @@ const cellKey = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
 const cellOf = value => Math.floor(value / CELL);
 
 /** One carrier's triangles in its own frame, their outward normals and grid. A carrier is one bone, so one segment. */
-function pieceOf(node, triangles, capsule) {
+function pieceOf(node, triangles) {
   const back = rigidOf(node).invert(), corners = new Float32Array(triangles.length * 9), normals = new Float32Array(triangles.length * 3), balls = new Float32Array(triangles.length * 4);
   const grid = new Map(), centre = V(), box = new T.Box3(), tri = new T.Triangle();
   triangles.forEach(({points}, k) => {
@@ -55,9 +54,8 @@ function pieceOf(node, triangles, capsule) {
         grid.get(key).push(k);
       }
   });
-  const core = capsule ? {line: new T.Line3(capsule.a.clone().applyMatrix4(back), capsule.b.clone().applyMatrix4(back)), radius: capsule.radius} : null;
   const bounds = new T.Box3().setFromArray(corners), sphere = bounds.getBoundingSphere(new T.Sphere());
-  return {node, segment: triangles[0].segment, core, corners, normals, balls, grid, sphere, seen: new Uint32Array(triangles.length), stamp: 0, inverse: new T.Matrix4(), posedAs: new T.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)};
+  return {node, segment: triangles[0].segment, corners, normals, balls, grid, sphere, seen: new Uint32Array(triangles.length), stamp: 0, inverse: new T.Matrix4(), posedAs: new T.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)};
 }
 
 /** A figure's skin, read once as posed now: its triangles grouped by the node each one follows. */
@@ -77,8 +75,7 @@ export function skinOf(rig) {
       byNode.get(node).push({points: ids.map(i => at[i]), segment: PART_OF[part]});
     }
   }
-  const capsules = new Map(bodyShape(rig).capsules.filter(capsule => capsule.radius > 0).map(capsule => [capsule.id, capsule]));
-  return {pieces: [...byNode].map(([node, triangles]) => pieceOf(node, triangles, capsules.get(triangles[0].segment)))};
+  return {pieces: [...byNode].map(([node, triangles]) => pieceOf(node, triangles))};
 }
 
 /** A figure's skin, read once and kept on its rig (a new pose needs no new read: triangles ride their bones). */
@@ -148,15 +145,9 @@ function nearestSkin(skin, p, reach, except) {
   return best;
 }
 
-/** Whether a world point lies in the core of a piece (inside its segment's tube): there it may be deep in the body. */
-function inCore(skin, p, except) {
-  return skin.pieces.some(piece => piece.core && !except?.has(piece.segment) && (inverseOf(piece), piece.centre.distanceTo(p) < piece.sphere.radius)
-    && piece.core.line.closestPointToPoint(local.copy(p).applyMatrix4(inverseOf(piece)), true, closest).distanceTo(local) < piece.core.radius);
-}
-
 /** The plain distance from a world point to the nearest skin within `near`, signed by that triangle's face (positive
- * inside), with its segment and the bone it rides on: {depth, segment, node}, or null when no skin is that near. No core
- * reading: a ball fitted here never reaches past the skin (B-38). */
+ * inside), with its segment and the bone it rides on: {depth, segment, node}, or null when no skin is that near. A ball fitted
+ * here never reaches past the skin (B-38). */
 export function skinClearance(skin, p, near = NEAR) {
   const best = nearestSkin(skin, p, near, null);
   let out = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment, node: best.node} : null;
@@ -169,28 +160,13 @@ export function skinClearance(skin, p, near = NEAR) {
 }
 
 /** How deep a world point is inside a body's skin, metres (negative: outside), and the segment of the skin nearest it.
- * Exact within `near` of the skin (NEAR unless given); a point farther out reads -near. The body's bones must be posed (matrixWorld current).
- * `except` leaves some segments out of the read (a figure's own arm, read against itself): what is left must still be
- * most of a closed skin, or inside and outside cannot be told. */
-export function skinDepth(skin, p, except = null, near = NEAR) {
-  const best = nearestSkin(skin, p, near, except) ?? (inCore(skin, p, except) ? nearestSkin(skin, p, FAR, except) : null);
-  const read = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
-  return deeperInCore(skin, p, except, read);
-}
-
-/** Where a body's own parts overlap (an arm lying against its side), the nearest skin may be the other part's, which
- * says outside while the point is deep in this one; a point well inside a part's core is inside that part by at least
- * the distance to the part's own skin. */
-function deeperInCore(skin, p, except, read) {
-  let out = read;
-  for (const piece of skin.pieces) {
-    if (!piece.core || except?.has(piece.segment)) continue;
-    const inverse = inverseOf(piece);
-    if (piece.centre.distanceTo(p) > piece.sphere.radius) continue;
-    local.copy(p).applyMatrix4(inverse);
-    if (piece.core.line.closestPointToPoint(local, true, closest).distanceTo(local) > piece.core.radius * TRUST) continue;
-    const own = nearestIn(piece, local, FAR);
-    if (own?.inside && own.gap > out.depth) out = {depth: own.gap, segment: piece.segment};
-  }
-  return out;
+ * The distance is to the nearest skin triangle, exact within `near` (NEAR unless given; a point farther out reads -near).
+ * Inside or outside: `inside` (skin-inside.js insideTest, exact by ray parity) when given, else the nearest triangle's
+ * face, which is wrong where two parts of the body overlap (an arm against the chest; B-37 phase 1). The body's bones must
+ * be posed (matrixWorld current). `except` leaves some segments out of the read (a figure's own arm, read against itself);
+ * give `inside` the same exception. */
+export function skinDepth(skin, p, except = null, near = NEAR, inside = null) {
+  const isIn = inside ? inside(p) : null, best = nearestSkin(skin, p, near, except) ?? (isIn ? nearestSkin(skin, p, FAR, except) : null);
+  if (!best) return {depth: -near, segment: null};
+  return {depth: (isIn ?? best.inside) ? best.gap : -best.gap, segment: best.segment};
 }
