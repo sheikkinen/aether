@@ -76,8 +76,31 @@ export function askedLine(names, rigs, shapes, asked) {
   return {line: `overlap: ${names[worst.from]}'s ${segmentName(worst.p.segment)} is ${cm} cm under ${near}'s skin (past an asked contact)`, depth: worst.skin * 100};
 }
 
+/** Each named segment of one figure at its deepest under another figure's skin: [{segment, depth (metres, 0 when
+ * clear), near (the capsule id it is under, or null)}]. Each segment is read on its own, its own CHECKED deepest points
+ * by capsule, so a hand lying on a back never hides a forearm through the chest (B-33). */
+export function segmentPress(rigFrom, rigInto, segments, read = partnerRead(rigInto), fromShape = bodyShape(rigFrom)) {
+  const into = read.shape, points = fromShape.points;
+  return segments.map(segment => {
+    const hits = [];
+    for (const p of points) {
+      if (p.segment !== segment) continue;
+      for (const capsule of into.capsules) {
+        if (HANDS.has(capsule.id)) continue;
+        const depth = depthIn(capsule, p.at);
+        if (depth > CLEAR) hits.push({p, capsule, depth});
+      }
+    }
+    if (!hits.length) return {segment, depth: 0, near: null};
+    const dense = read.dense();
+    const worst = hits.sort((x, y) => y.depth - x.depth).slice(0, CHECKED).map(hit => ({near: hit.capsule.id, depth: skinDepth(dense, hit.capsule, hit.p.at)}))
+      .reduce((best, hit) => hit.depth > best.depth ? hit : best);
+    return {segment, depth: Math.max(0, worst.depth), near: worst.depth > 0 ? worst.near : null};
+  });
+}
+
 /** How far a figure's named segments press under another figure's skin at most (metres; 0 when clear): what the pair
- * words lower while they choose a way for a hand or a body. */
+ * words lower while they choose a way for a body (the deepest points of all the segments together). */
 export function skinPress(rigFrom, rigInto, segments) {
   const into = bodyShape(rigInto), points = bodyShape(rigFrom).points.filter(p => segments.includes(p.segment));
   const hits = [];
@@ -89,4 +112,29 @@ export function skinPress(rigFrom, rigInto, segments) {
   if (!hits.length) return 0;
   const dense = bodyShape(rigInto, DENSE);
   return Math.max(0, ...hits.sort((x, y) => y.depth - x.depth).slice(0, CHECKED).map(hit => skinDepth(dense, hit.capsule, hit.p.at)));
+}
+
+/** A figure's body read once for the arms laid on it while it stays still (B-33): its capsules and points, and its
+ * dense skin read only when first asked for. */
+export function partnerRead(rig) {
+  let dense = null;
+  return {shape: bodyShape(rig), dense: () => dense ??= bodyShape(rig, DENSE)};
+}
+
+/** How deep an arm (upper arm, forearm and hand, each read on its own) is under another figure's skin at most (metres):
+ * what laying a hand lowers (B-33). `read` (partnerRead) saves reading a still partner again for every try. */
+export function armPress(rigFrom, rigInto, segments, read = partnerRead(rigInto), fromShape = bodyShape(rigFrom)) {
+  return Math.max(0, ...segmentPress(rigFrom, rigInto, segments, read, fromShape).map(each => each.depth));
+}
+
+/** How deep the partner's arm points lie inside this figure's arm capsules at most (metres; 0 when clear): an arm
+ * crossing an arm, read the other way round from armPress, by capsule (an arm is round). */
+export function armCross(shapeMine, segments, read) {
+  const mine = shapeMine.capsules.filter(capsule => segments.includes(capsule.id) && !HANDS.has(capsule.id));
+  let deepestIn = 0;
+  for (const p of read.shape.points) {
+    if (!/^(upperArm|forearm)/.test(p.segment)) continue;
+    for (const capsule of mine) deepestIn = Math.max(deepestIn, depthIn(capsule, p.at));
+  }
+  return deepestIn;
 }

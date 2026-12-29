@@ -233,8 +233,11 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   reported as `overlap: Conan and Nefertiti: contact (asked), 2.8 cm into the skin at most near Conan's chest`, up to
   3 cm under the real skin; past that it reads `... is 4.1 cm under Conan's chest's skin (past an asked contact)` and
   `--strict` fails as for any overlap.
-- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s: use it to
-  try placements before a render.
+- **Arms under a pair word** (B-33) get their own line, each upper arm, forearm and hand read on its own against the
+  partner's skin: `arms: Conan and Nefertiti: clear (within 1.5 cm of the skin)`, or `arms: Nefertiti's left forearm
+  5.8 cm under Conan's skin near the chest; ...`, deepest first. `--strict` fails past 3 cm.
+- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
+  two-figure embrace on skinned bodies takes longer, up to a minute): use it to try placements before a render.
 
 ### Two figures (B-32)
 
@@ -243,7 +246,10 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 
 - `{embrace: [a, b]}`: face to face, trunks touching, a's hands round b's waist onto the back, b's round a's upper back
   (or neck). `how: from_behind`: a at b's back, arms round b's belly, b's hands on a's forearms. `arms: one`: right arms
-  only. Met when every hand lies on the partner within 3 cm and the trunks touch.
+  only. Met when every hand lies on the partner within 3 cm and the trunks touch. Each arm is laid round the partner,
+  not through it or through the partner's arms (B-33), and the embrace is held again after every later move (a pose
+  quality, `look_at`, a kiss, `on_ground`), so `{arch: b, strength: 0.5}` or `sag` inside an embrace is kept; in a kiss
+  inside an embrace, a figure with no `arch`, `twist` or `slump` of its own leans its trunk into the kiss.
 - `{kiss: [a, b]}`: lips together, noses clear, each head tilted its own right (`tilt: left` for left), so the heads
   go opposite ways as seen. With an embrace or a carry of the same two it only turns the heads (a carried figure may
   raise itself too). Met within 1.5 cm at the lips, the noses at least 1.5 cm apart, each head 8° over. A close-up on the lips is a

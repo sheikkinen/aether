@@ -72,7 +72,8 @@ const REACHED = 0.01;                     // metres: a hand this near its target
 
 /** The hinge leans a reach tries, in order: a bend word's, then less of it; with no word the default (null), and when
  * a palm is asked each word's lean too, since the upper arm's roll turns the palm as much as the forearm does. */
-function leansFor(root, word, palmed) {
+function leansFor(root, word, palmed, pole = null) {
+  if (pole) return [pole];   // B-33: a lean laid down by the caller, in the chest's frame (lay-hand.js sweeps them)
   if (word) return SHARES.map(share => bendPole(root, word).lerp(poleFor(root), 1 - share));
   return palmed ? [null, ...BEND_WORDS.map(each => bendPole(root, each))] : [null];
 }
@@ -86,7 +87,7 @@ export function reachFigure(world, c, end, target, refresh) {
   const word = bendWordFor(c, end.point), start = [root, hinge, wrist].map(joint => entry.joints[joint]?.slice());
   const palmed = palmWanted(world, c, end) !== null;
   let best = null;
-  for (const pole of leansFor(root, word, palmed)) {
+  for (const pole of leansFor(root, word, palmed, c.pole)) {
     [root, hinge, wrist].forEach((joint, i) => { if (start[i]) entry.joints[joint] = start[i].slice(); });
     refresh();
     for (let pass = 0; pass <= (palmed ? 3 : 0); pass++) {

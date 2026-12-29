@@ -9,6 +9,7 @@ import {gripLines} from './grips.js';
 import {mouthLines} from './mouth.js';
 import {heldHands, overlapLines} from './constraints/overlap.js';
 import {askedContacts, askedLine} from './constraints/asked.js';
+import {armLines} from './constraints/arm-contact.js';
 
 /** Aim each close-up written as a shot (B-25) at the figures as solved: its camera's position, target, fov and roll. */
 function aimCloseups(state, built) {
@@ -27,7 +28,8 @@ export function stageScene(state, built) {
   aimCloseups(state, built);
   if (solved) state.constraint_report.push(...readabilityLines(state, solved.moves));   // B-21: solved.report is the same list
   const list = state.constraints?.length ? resolvedConstraints(state) : [], held = heldHands(list), asked = askedContacts(list);   // B-32: asked contacts
-  const overlap = overlapLines(state.figures, built.rigs, held, asked, askedLine), after = [...gripLines(state.figures, built.rigs), ...mouthLines(state.figures, built.rigs), ...overlap.lines];   // B-25
+  const overlap = overlapLines(state.figures, built.rigs, held, asked, askedLine), arms = armLines(state.figures, built.rigs, asked);   // B-33: arms on their own line
+  const after = [...gripLines(state.figures, built.rigs), ...mouthLines(state.figures, built.rigs), ...overlap.lines, ...arms.lines];   // B-25
   if (after.length) (state.constraint_report ??= []).push(...after);
-  return {solved, bounds, lines: solved ? solved.report.slice() : after, overlap: overlap.deepest};
+  return {solved, bounds, lines: solved ? solved.report.slice() : after, overlap: Math.max(overlap.deepest, arms.deepest)};
 }

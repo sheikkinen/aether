@@ -1,7 +1,7 @@
 // The pair words (B-32): embrace, kiss and carry, each two figures and a few words. Each runs in the solve's phases as
 // its stages say (solve.js PHASES): placing the pair with the other placements, its arms with the limbs, its heads after
 // the looks; a stage a word has not got is skipped. A kiss in a pair an embrace already places does not place it again.
-import {embraceMiss, placeEmbrace, wrapArms} from './embrace.js';
+import {embraceMiss, placeEmbrace, wrapAgain, wrapArms} from './embrace.js';
 import {kissHeads, kissMiss, placeKiss} from './kiss.js';
 import {carryMiss, carryPair} from './carry.js';
 
@@ -22,3 +22,13 @@ export const pairStage = (world, c, token) => () => STAGES[c.kind][token](world,
 
 /** How far a pair constraint is from met. */
 export const PAIR_MEASURES = {embrace: embraceMiss, kiss: kissMiss, carry: carryMiss};
+
+/** The figures a constraint moves after the limbs: a pose quality's or a look's figure, a kiss's two. */
+const movedBy = c => (c.kind === 'kiss' ? [c.a, c.b] : [c.who]).filter(ref => ref?.kind === 'figure').map(ref => ref.index);
+
+/** After a later constraint moved its figures (`c`), hold every met embrace (in `kept`) of those figures again (B-33),
+ * so a quality, a kiss or a look is judged with the arms still round the partner. */
+export function holdEmbraces(world, kept, c) {
+  const moved = new Set(movedBy(c));
+  for (const embrace of kept.filter(other => other.kind === 'embrace' && other !== c && (moved.has(other.a.index) || moved.has(other.b.index)))) wrapAgain(world, embrace);
+}

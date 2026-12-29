@@ -41,10 +41,24 @@ export function placeEmbrace(world, c) {
   easePair(world, c.a, c.b);
 }
 
-/** Wrap the arms: each hand laid on its partner in turn. */
+/** Wrap the arms: each hand laid on its partner in turn, then each once more, so an arm laid first is laid again round
+ * the arms laid after it (B-33). */
 export function wrapArms(world, c) {
-  const jobs = handJobs(world, c);
-  for (const job of [...jobs.filter(each => each.hand.index === c.a.index), ...jobs.filter(each => each.hand.index !== c.a.index)]) layHand(world, job);
+  layAll(world, c, false);
+}
+
+/** Each hand of an embrace laid in turn (the first figure's first), twice: the second round lays again only a hand that
+ * the other arms moved off or pushed in; `again` skips the first round's hands that already lie well too. */
+function layAll(world, c, again) {
+  const jobs = handJobs(world, c), order = [...jobs.filter(each => each.hand.index === c.a.index), ...jobs.filter(each => each.hand.index !== c.a.index)];
+  for (let round = 0; round < 2; round++) for (const job of order) layHand(world, job, undefined, {again: again || round > 0});
+}
+
+/** Hold an embrace again after a later move (a pose quality, a kiss, a look; B-33), the way an attach is held again: the
+ * pair stepped together if the trunks came apart, then only the hands it took off the partner or pushed in laid again. */
+export function wrapAgain(world, c) {
+  if (-trunkDepth(world, c.a, c.b) * 100 > TRUNKS_GAP) { closePair(world, c.a, c.b); easePair(world, c.a, c.b); }   // an arch leaned a trunk away
+  layAll(world, c, true);
 }
 
 const SPOKEN = {rightHand: 'right hand', leftHand: 'left hand'};

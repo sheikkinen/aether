@@ -615,10 +615,19 @@ side (two different figures), and its own words, the first listed the default:
   limbs phase (each hand laid on the partner: a ray from a trunk axis point out to the skin, the hand put on the skin
   by `reachFigure` with each elbow word, the one whose hand lies within 3 cm with its arm least under the partner's
   skin kept; a's hands first). Met when every hand is within 3 cm of the partner's skin and the trunks within 2 cm.
+  B-33: the elbow words are followed by eight elbow leans swung round the shoulder-to-hand line (`lay-hand.js` SWING,
+  `hands.js` takes a caller's `pole`); a way is done when the hand lies within 3 cm and no part of the arm (upper arm,
+  forearm, hand, each read on its own: `asked.js segmentPress`) is over 1.5 cm under the partner's skin, no partner's
+  arm is inside it (`armCross`, by capsule) and it is no deeper in its own trunk than resting (`overlap.js ownDepth`).
+  All hands are laid twice (the second round only those the other arms moved). After a pose quality, `look_at`, a
+  kiss or `on_ground` moves a figure of a met embrace, the embrace is held again (`pairs.js holdEmbraces`: the pair
+  stepped together if the trunks came apart, then each hand not lying well laid again), before the solve checks the
+  met constraints, so a quality inside an embrace is kept.
 - `kiss` (`tilt: right | left`): placement as above unless an embrace or a carry of the same pair places them; after
   `look_at`, a coordinate search over both necks and heads (and a carried figure's spine and chest) lowers the lips'
   gap, noses closer than 2.5 cm, a tilt short of 16° its way, a tilt past 35° and the degrees turned. Met within
-  1.5 cm at the lips, noses 1.5 cm apart, each head 8° its way.
+  1.5 cm at the lips, noses 1.5 cm apart, each head 8° its way. Inside an embrace of the same pair, a figure with no
+  trunk quality (`twist`, `arch`, `slump`) of its own also bends spine and chest in the search (B-33).
 - `carry` (`how: cradle | over_shoulder`): in the placement phase a stands on the floor and takes the word's arms;
   b takes the word's pose, is turned so its two supports run along a's arms (or its trunk hangs 50° back from
   straight down over a's shoulder), slid where it presses least into a's trunk and upper arms, held, settled onto the
@@ -635,6 +644,13 @@ Asked contact (`dist/constraints/asked.js`): the segment pairs a word asks to to
 thighs; kiss: heads; carry: all) are judged against the real skin, read along the line from the segment's axis
 through the point (15000 surface points): within 3 cm one line `overlap: A and B: contact (asked), n cm into the skin
 at most near ...`; past it `... is n cm under B's <part>'s skin (past an asked contact)`, which `--strict` fails.
+
+Arm contact (B-33, `dist/constraints/arm-contact.js`): for each pair a pair word joins, one `arms:` line, every upper
+arm, forearm and hand of both figures read on its own against the partner's skin (its 60 deepest points by capsule,
+each measured along the line from the capsule's axis): the parts over 1.5 cm (judged to the millimetre, as printed),
+deepest first, with the partner's part they are under, or `arms: A and B: clear (within 1.5 cm of the skin)`. The
+asked-contact line reads the deepest points of all parts together, where hands lying on a back can hide a forearm
+through the chest; the arms line does not. `--strict` fails past 3 cm.
 
 The library in `pairs/` (CC0, made with these words): `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`,
 `carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss`, `conan-carries-yasmina`; each clean with `--strict`.

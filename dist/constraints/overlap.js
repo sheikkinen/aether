@@ -141,6 +141,13 @@ function pairLine(nameA, nameB, shapeA, shapeB, held = new Set(), asked = new Se
   return {line: `overlap: ${who}'s ${nameOf(worst.part)} is ${cm} cm inside ${whom} near the ${worst.into.name}`, depth: worst.depth * 100};
 }
 
+/** How far a figure's own forearm or hand (`segments`) passes into its own trunk past resting on it (metres; 0 when it
+ * rests or is clear): what laying a hand lowers besides the partner (B-33). */
+export function ownDepth(shape, segments) {
+  const worst = deepest(shape.points.filter(p => OWN_REACH.has(p.segment) && segments.includes(p.segment)), shape.capsules.filter(capsule => TRUNK.has(capsule.id)));
+  return Math.max(0, worst.depth - OWN_TOUCH);
+}
+
 /** A figure's forearms and hands passing into its own trunk: a line, else none (resting on it is not reported). */
 function selfLine(name, shape) {
   const worst = deepest(shape.points.filter(p => OWN_REACH.has(p.segment)), shape.capsules.filter(capsule => TRUNK.has(capsule.id)));
