@@ -1,6 +1,6 @@
 // The clearing pass (B-37 phase 4, the outside view's recommendation): after the pair words, the one penalty on the ball
 // bodies (body-overlap.js overlapTotal) is lowered by steps down its slope over the joints of the parts that overlap and
-// the figures' roots along the floor. Every constraint already met stays met, and every touch a pair word declares (a
+// the figures' roots. Every constraint already met stays met, and every touch a pair word declares (a
 // hand on its partner, two trunks, two heads, a body on the arms that carry it; pairs.js declaredTouches) is held at 0.
 // Then the real skin judges (skin-report.js); where it finds a part past the one limit, its deepest point is added as a
 // temporary pair of balls (one on each figure, bound as their nearest balls are) and the pass runs once more. The balls
@@ -15,31 +15,33 @@ import {skinLines} from './skin-report.js';
 import {declaredTouches} from './pairs.js';
 
 const TURNS = [4, 2, 1, 0.5, 0.25];           // degrees the steepest coordinate turns in one step, coarse to fine
-const SHIFT_PER_DEGREE = 0.0025;         // metres a root moves along the floor for each degree of the turn size
+const SHIFT_PER_DEGREE = 0.0025;         // metres a root moves for each degree of the turn size
 const ROUNDS = 40;                       // steps down the slope at most
 const PROBE = 0.25;                      // degrees each way to read a coordinate's slope
 const BETTER = 1e-5;                     // metres of penalty a try must take off to be kept
 const PARENT = Object.fromEntries(JOINTS.map(([id, , up]) => [id, up]));
 const MOVES = Object.groupBy(JOINTS.filter(([id]) => id !== 'root'), ([id]) => segmentOfJoint(id));
 
-/** The joints that move a part: its own and those up its chain to the root (the root left out: it moves as a whole). */
+/** The joints that move a part: its own and those up its chain to the root (the root's turn left out: tilting a whole
+ * body made the carries and the kiss worse; the root moves only by its position). */
 function jointsOf(part) {
-  const out = [];
-  for (let joint = MOVES[part]?.[0]?.[0]; joint && joint !== 'root'; joint = PARENT[joint]) out.push(joint);
-  return out;
+  const out = new Set();
+  for (const [own] of MOVES[part] ?? []) for (let joint = own; joint && joint !== 'root'; joint = PARENT[joint]) out.add(joint);
+  return [...out];
 }
 
-/** A temporary pair of balls at a judge's fault: a point ball on the part that went in and a ball as deep as the fault on
- * the part it went into, each bound as that figure's nearest ball of that part is. */
+/** A temporary pair of balls at a judge's fault: a point ball at the deepest point, bound as the nearest ball of its part
+ * is, and a ball round the nearest ball of the part it went into, as wide as reaches the fault's depth past the point. */
 function faultPair(bodies, fault) {
-  const bindAt = (index, segment, radius) => {   // {index, part, radius, bound, offset}
+  const nearestOf = (index, segment) => {
     const body = bodies[index], own = body.balls.map((ball, k) => [ball, body.at[k]]).filter(([ball]) => ball.segment === segment);
-    if (!own.length) return null;
-    const [nearest] = own.reduce((best, each) => (each[1].distanceTo(fault.at) < best[1].distanceTo(fault.at) ? each : best));
-    const offset = fault.at.clone().sub(placeBound(nearest.bound, new T.Vector3()));
-    return {index, part: segment, radius, bound: nearest.bound, offset: offset.applyQuaternion(nodeTurn(nearest.bound).invert())};
+    return own.length ? own.reduce((best, each) => (each[1].distanceTo(fault.at) < best[1].distanceTo(fault.at) ? each : best)) : null;
   };
-  const pair = [bindAt(fault.figures[0], fault.part, 0.001), bindAt(fault.figures[1], fault.segment, fault.depth)];
+  const going = nearestOf(fault.figures[0], fault.part), into = nearestOf(fault.figures[1], fault.segment);
+  if (!going || !into) return null;
+  const offset = fault.at.clone().sub(going[1]).applyQuaternion(nodeTurn(going[0].bound).invert());
+  const pair = [{index: fault.figures[0], part: fault.part, radius: 0.001, bound: going[0].bound, offset},   // the deepest point itself
+    {index: fault.figures[1], part: fault.segment, radius: into[1].distanceTo(fault.at) + fault.depth, bound: into[0].bound, offset: new T.Vector3()}];   // round the nearest ball it went into, reaching as far past the point as the point is deep: cleared only by moving the point out, away from that ball
   return pair.every(Boolean) ? pair : null;
 }
 
@@ -80,13 +82,14 @@ function overlappingParts(bodies, figures, extra) {
   return parts;
 }
 
-/** The coordinates the pass may change now: each joint of an overlapping part on each axis, and each root along the floor. */
+/** The coordinates the pass may change now: each joint of an overlapping part on each axis, and each root on each axis
+ * (a figure on the ground is kept there by its met on_ground). */
 function coordinates(bodies, figures, extra) {
   const out = [];
   for (const [index, parts] of overlappingParts(bodies, figures, extra)) {
     if (!parts.size) continue;
     for (const joint of new Set([...parts].flatMap(jointsOf))) for (const axis of [0, 1, 2]) out.push({index, joint, axis});
-    for (const axis of [0, 2]) out.push({index, root: axis});
+    for (const axis of [0, 1, 2]) out.push({index, root: axis});
   }
   return out;
 }
