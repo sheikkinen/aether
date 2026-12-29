@@ -45,19 +45,20 @@ await test('The parts that always touch are found by sampling: an upper arm with
 
 /** A skinned arm of two bones (upper arm, forearm) along +Y: a tube of rings, its skin blended across the elbow at y = 0.3. */
 function skinnedArm(T) {
-  const upper = new T.Bone(), fore = new T.Bone();
-  upper.name = 'UpperArm.L'; fore.name = 'Forearm.L'; fore.position.y = 0.3; upper.add(fore);
+  const upper = new T.Bone(), fore = new T.Bone(), hand = new T.Bone();
+  upper.name = 'UpperArm.L'; fore.name = 'Forearm.L'; hand.name = 'Hand.L'; fore.position.y = 0.3; hand.position.y = 0.3; upper.add(fore); fore.add(hand);
   const points = [], index = [], skinIndex = [], skinWeight = [], RINGS = 13, AROUND = 8;
   for (let ring = 0; ring < RINGS; ring++) for (let k = 0; k < AROUND; k++) {
     const y = ring * 0.05, turn = (k / AROUND) * Math.PI * 2, onFore = Math.min(1, Math.max(0, (y - 0.2) / 0.2));
     points.push(Math.cos(turn) * 0.04, y, Math.sin(turn) * 0.04); skinIndex.push(0, 1, 0, 0); skinWeight.push(1 - onFore, onFore, 0, 0);
     if (ring) { const a = (ring - 1) * AROUND + k, b = (ring - 1) * AROUND + (k + 1) % AROUND; index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND); }
   }
+  points.push(0, 0.32, 0.03); skinIndex.push(2, 0, 0, 0); skinWeight.push(1, 0, 0, 0);   // a vertex no triangle draws (a hidden copy), on the hand bone
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3)); geometry.setIndex(index);
   geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(skinIndex, 4)); geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(skinWeight, 4));
   const mesh = new T.SkinnedMesh(geometry, new T.MeshBasicMaterial()), actor = new T.Group();
-  mesh.add(upper); mesh.bind(new T.Skeleton([upper, fore])); actor.add(mesh); actor.updateMatrixWorld(true);
+  mesh.add(upper); mesh.bind(new T.Skeleton([upper, fore, hand])); actor.add(mesh); actor.updateMatrixWorld(true);
   return {rig: {actor, joints: {}}, fore};
 }
 
@@ -65,6 +66,7 @@ await test('A ball on a skinned body takes its own part\'s skin weights round it
   const T = await import('../dist/vendor/three.module.js'), {ballWeights, bindBall, placeBound, weightedSkin} = await import('../dist/constraints/ball-binding.js');
   const {rig, fore} = skinnedArm(T), elbow = new T.Vector3(0, 0.32, 0), weights = ballWeights(weightedSkin(rig), 'forearmL', elbow, 0.05);
   assert.ok(weights?.length === 2, 'the skin round the elbow rides both bones');
+  assert.ok(![...weightedSkin(rig).cells.values()].flat().some(vertex => vertex.segment === 'handL'), 'a vertex no triangle draws is not read');
   assert.ok(Math.abs(weights.reduce((sum, [, weight]) => sum + weight, 0) - 1) < 1e-9);
   const bound = bindBall(elbow, weights);
   assert.ok(placeBound(bound, new T.Vector3()).distanceTo(elbow) < 1e-6, 'bound where it was fitted');

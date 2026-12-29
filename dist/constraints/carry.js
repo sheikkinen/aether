@@ -208,3 +208,7 @@ export function carryMiss(world, c) {
   parts.push({text: `${names[0]} ${standing.toFixed(1)} cm off the floor`, over: standing > FLOOR}, {text: `${names[1]} ${lifted.toFixed(0)} cm up`, over: lifted < OFF});
   return {miss: Math.max(...rests.map(rest => rest.gap)), unit: 'cm', tolerance: REST, parts};
 }
+
+/** The parts a carry brings together, for the clearing pass to hold at 0: each support of the carried body on the
+ * carrier parts it rests on: [{a: [figure index, Set of segments], b: [figure index, Set of segments]}]. */
+export const carryTouches = (world, c) => CARRIED[c.how].rests.map(rest => ({a: [c.b.index, new Set(rest.parts)], b: [c.a.index, new Set(rest.on)]}));

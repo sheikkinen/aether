@@ -56,6 +56,17 @@ export function overlapBetween(a, b, {mine = () => true, theirs = () => true, ow
   return found;
 }
 
+/** The summed overlap (metres) of every ball pair of two placed bodies (of one body with itself when `own`: same-part
+ * and always-touching pairs left out, each pair once): the clearing pass's one penalty, max(0, r1 + r2 - d) per pair. */
+export function overlapTotal(a, b, own = false) {
+  let total = 0;
+  nearGroups(a, b, () => true, () => true, 0, (ga, gb) => {
+    if (own && (ga.segment >= gb.segment || !apartInOne(a, a.balls[ga.members[0]], b.balls[gb.members[0]]))) return;
+    for (const i of ga.members) for (const k of gb.members) total += Math.max(0, a.balls[i].radius + b.balls[k].radius - a.at[i].distanceTo(b.at[k]));
+  });
+  return total;
+}
+
 /** Whether two balls of one figure may not overlap: different parts that do not always touch. */
 export const apartInOne = (body, ball, other) => ball.segment !== other.segment && !body.touching.has(ball.segment < other.segment ? `${ball.segment}|${other.segment}` : `${other.segment}|${ball.segment}`);
 

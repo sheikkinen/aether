@@ -14,11 +14,14 @@ const ELBOWS = ['out', null, 'down', 'up', 'back'];
 const SWING = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.7, -0.7, 0], [-0.7, -0.7, 0]]
   .map(([x, y, z]) => new T.Vector3(x, y, z));   // elbow leans in the chest's frame, after the words (B-33)
 const TRIES = [...ELBOWS.map(elbow => ({elbow})), ...SWING.map(pole => ({elbow: null, pole}))];
-const LIFTS = [0, 0.015, 0.03, 0.045];
-const SAME = 0.1;   // cm of score: a hand laid again only when another move made it worse than this   // metres: a hand that presses in wherever it lies is tried a little off the skin
+const LIFTS = [0, 0.015, 0.03, 0.045];   // metres: a hand that presses in wherever it lies is tried a little off the skin
+const SAME = 0.1;   // cm of score: a hand laid again only when another move made it worse than this
 
 /** The arm segments of a hand point (overlap.js names): its upper arm, forearm and hand. */
 export const armOf = point => ['upperArm', 'forearm', 'hand'].map(part => part + (point.startsWith('left') ? 'L' : 'R'));
+
+/** How far a hand lies off its partner now (cm of ball gap, its nearest way). */
+export const handOff = (world, job) => Math.min(...job.ways.map(way => layScore(world, job, way.segments).gap));
 
 /** Lay one hand on its partner: each way and elbow word tried, keeping the first whose hand meets the partner with its
  * arm in nothing deeper than the one limit; else the lowest gap plus press. */
@@ -26,10 +29,10 @@ export function layHand(world, job, tries = TRIES, {again = false} = {}) {
   tries = tries.map(each => (each && typeof each === 'object' ? each : {elbow: each}));   // a list of elbow words (carry.js) is a list of tries
   const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints), key = `${job.hand.index}:${job.hand.point}:${job.on.index}`;
   const laid = (world.laidScores ??= new Map()), now = () => job.ways.map(way => layScore(world, job, way.segments)).reduce((best, each) => (each.score < best.score ? each : best));
-  const at = again ? now() : null;
-  if (at && !laid.has(key) && at.gap <= LIMIT * 100 + SAME) laid.set(key, at);   // laid before this world was made and still on: as it lies now
+  const lying = again ? now() : null, within = LIMIT * 100 + SAME;
+  if (lying && !laid.has(key) && lying.gap <= within && lying.press <= within) laid.set(key, lying);   // laid before this world was made and still well: as it lies now
   const kept = laid.get(key);
-  if (kept && at && at.gap <= Math.max(kept.gap, LIMIT * 100) + SAME && at.press <= kept.press + SAME) return;   // laid again: a hand no farther off and pressing no deeper than when laid stays
+  if (kept && lying && lying.gap <= Math.max(kept.gap, within) && lying.press <= Math.max(kept.press, LIMIT * 100) + SAME) return;   // laid again: a hand no farther off and pressing no deeper than when laid stays
   let best = null;
   for (const lift of LIFTS) {
     best = bestLay(world, job, tries, entry, saved, lift, best);

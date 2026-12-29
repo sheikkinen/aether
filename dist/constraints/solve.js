@@ -24,6 +24,7 @@ import {skinLines} from './skin-report.js';
 import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
+import {clearScene} from './clearing.js';
 import {holdEmbraces, PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face', 'pair_place'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands', 'pair_limbs'],
@@ -182,7 +183,9 @@ export function solveScene(state, built, {halo = false} = {}) {
       if (measure(world, c).met && !kept.includes(c)) kept.push(c);
     });
   }
-  const reported = reportScene(state, built, {halo, world}), skin = skinLines(state, world.rigs, list);
+  const paired = [...new Set(list.filter(c => PAIR_KINDS.includes(c.kind)).flatMap(c => [c.a, c.b]).filter(ref => ref?.kind === 'figure').map(ref => ref.index))];
+  const skin = paired.length ? clearScene(world, kept, paired) : skinLines(state, world.rigs, list);   // B-37: one clearing pass, then the judge
+  const reported = reportScene(state, built, {halo, world});
   reported.report.push(...skin.lines);   // B-37: the real skin judges a solved scene (the one 0.5 cm limit)
   return {...reported, moves, skinPast: skin.past};
 }

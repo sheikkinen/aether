@@ -69,8 +69,8 @@ const toA = new T.Vector3(), toB = new T.Vector3(), toC = new T.Vector3(), acros
 /** The solid angle a triangle fills seen from p (Van Oosterom and Strackee 1983), positive behind its outward face. */
 function solidAngle([pa, pb, pc], p) {
   toA.subVectors(pa, p); toB.subVectors(pb, p); toC.subVectors(pc, p);
-  const la = toA.length(), lb = toB.length(), lc = toC.length();
-  const top = toA.dot(across.crossVectors(toB, toC)), bottom = la * lb * lc + toA.dot(toB) * lc + toA.dot(toC) * lb + toB.dot(toC) * la;
+  const lenA = toA.length(), lenB = toB.length(), lenC = toC.length();
+  const top = toA.dot(across.crossVectors(toB, toC)), bottom = lenA * lenB * lenC + toA.dot(toB) * lenC + toA.dot(toC) * lenB + toB.dot(toC) * lenA;
   return 2 * Math.atan2(top, bottom);
 }
 
