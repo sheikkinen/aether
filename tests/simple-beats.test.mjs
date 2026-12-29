@@ -218,12 +218,12 @@ await test('A scene\'s beats are checked as scenes when it is read, the beat nam
 
 await test('render --beats writes every beat\'s passes and solved scene into its folder, and beats.json', async () => {
   const {run, folder} = await renderCli(BEATS, ['--beats', '--strict']);
-  // B-37: the default mannequin's stock standing pose has its hands 3 cm inside its own hip band (under the skirt); the
-  // one 0.5 cm limit fails --strict on it until the pose is fixed (B-37 phase 2). Every beat is still written.
+  // B-37/B-38: the default mannequin's stock standing pose has its forearms 2.2 cm into its own waist rings; the one
+  // 0.5 cm limit fails --strict on it until the pose is fixed (B-37 phase 2). The pair is clear; every beat is written.
   assert.equal(run.status, 1, run.stderr);
   const skin = run.stderr.split('\n').filter(line => line.startsWith('skin:'));
-  assert.ok(skin.length > 0 && skin.every(line => line.endsWith(': clear; trunks over 5 cm apart') || /^skin: (Hero|Queen)'s .*hips$/.test(line)), skin.join('\n'));
-  assert.ok(skin.filter(line => line.includes('into')).every(line => line.split('; ').every(fault => / into its own hips$/.test(fault))), skin.join('\n'));
+  assert.ok(skin.length > 0 && skin.every(line => line.endsWith(': clear; trunks over 5 cm apart') || /^skin: (Hero|Queen)'s /.test(line)), skin.join('\n'));
+  assert.ok(skin.filter(line => line.includes(' into ')).every(line => line.slice(6).split('; ').every(fault => / into its own (waist|hips|chest)$/.test(fault))), skin.join('\n'));
   const list = JSON.parse(await readFile(path.join(folder, 'out', 'beats.json'), 'utf8')).beats;
   assert.deepEqual(list.map(b => [b.name, b.narration, b.missed]), [['wide', true, 0], ['look', false, 0]]);
   assert.ok(list[0].passes.includes('wide/aether-rgb.png') && list[1].passes.includes('look/scene.yaml'));

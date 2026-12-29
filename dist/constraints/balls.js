@@ -2,7 +2,7 @@
 // searches to keep bodies apart cheaply (ball-contact.js). A ball's radius is its centre's depth under the skin, so its
 // surface touches the skin; balls overlap one another to fill each part. The real skin stays the judge (skin-report.js).
 import * as T from '../vendor/three.module.js';
-import {pieceFrame, skinDepth, skinFor} from './skin-distance.js';
+import {pieceFrame, skinClearance, skinFor} from './skin-distance.js';
 import {partAxes} from './part-axes.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -67,10 +67,12 @@ export function fitBalls(rig, only = null) {
   rig.actor.updateMatrixWorld(true);
   const skin = skinFor(rig), balls = [], surface = skinPointsOf(skin);
   for (const tube of partAxes(rig).filter(axis => !only || only.has(axis.id))) {
-    const found = candidatesOf(tube).map(p => ({p, ...skinDepth(skin, p, null, DEEP)})).filter(each => each.segment === tube.id && each.depth >= SMALLEST);
+    const found = candidatesOf(tube).map(p => ({p, ...skinClearance(skin, p, DEEP)})).filter(each => each.segment === tube.id && each.depth >= SMALLEST);
     const kept = coverOf(found, surface.get(tube.id) ?? []);
-    const back = tube.node.matrixWorld.clone().invert();
-    for (const {p, depth} of kept) balls.push({segment: tube.id, node: tube.node, centre: p.clone().applyMatrix4(back), radius: depth});
+    for (const {p, depth, node: carrier} of kept) {
+      const node = carrier?.isBone ? carrier : tube.node;   // a shape's skin rides its joint, which has a name to find again
+      balls.push({segment: tube.id, node, centre: p.clone().applyMatrix4(node.matrixWorld.clone().invert()), radius: depth});   // B-38: on the bone its nearest skin rides (a finger's)
+    }
   }
   return balls;
 }

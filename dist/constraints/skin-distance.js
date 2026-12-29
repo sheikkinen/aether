@@ -65,6 +65,7 @@ export function skinOf(rig) {
   rig.actor.updateMatrixWorld(true);
   const byNode = new Map();
   for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
+    if (!mesh.isSkinnedMesh && mesh.material?.side === T.DoubleSide) continue;   // B-38: an open shape (the mannequin's shoulder guards, hip band) has no inside to be in
     const g = mesh.geometry, count = g.attributes.position.count, index = g.index ? g.index.array : null;
     const at = Array.from({length: count}, (_, i) => (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(g.attributes.position, i)).applyMatrix4(mesh.matrixWorld));
     const total = index ? index.length : count;
@@ -117,7 +118,7 @@ function readCell(piece, list, p, best) {
     toward.subVectors(p, closest);
     const facing = toward.dot(normal.fromArray(piece.normals, k * 3)), lean = gap > 1e-9 ? Math.abs(facing) / gap : 1;
     if (best && gap > best.gap - 1e-5 && lean <= best.lean) continue;
-    best = {gap, inside: facing < 0, segment: piece.segment, lean};
+    best = {gap, inside: facing < 0, segment: piece.segment, node: piece.node, lean};
   }
   return best;
 }
@@ -151,6 +152,20 @@ function nearestSkin(skin, p, reach, except) {
 function inCore(skin, p, except) {
   return skin.pieces.some(piece => piece.core && !except?.has(piece.segment) && (inverseOf(piece), piece.centre.distanceTo(p) < piece.sphere.radius)
     && piece.core.line.closestPointToPoint(local.copy(p).applyMatrix4(inverseOf(piece)), true, closest).distanceTo(local) < piece.core.radius);
+}
+
+/** The plain distance from a world point to the nearest skin within `near`, signed by that triangle's face (positive
+ * inside), with its segment and the bone it rides on: {depth, segment, node}, or null when no skin is that near. No core
+ * reading: a ball fitted here never reaches past the skin (B-38). */
+export function skinClearance(skin, p, near = NEAR) {
+  const best = nearestSkin(skin, p, near, null);
+  let out = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment, node: best.node} : null;
+  for (const piece of skin.pieces) {   // a body of closed shapes (the mannequin): inside the deepest closed one, whatever lies nearer
+    if (piece.node.isBone || piece.node.material?.side === T.DoubleSide || piece.centre?.distanceTo(p) > piece.sphere.radius) continue;   // an open, two-sided shape has no inside
+    const own = nearestIn(piece, local.copy(p).applyMatrix4(inverseOf(piece)), near);
+    if (own?.inside && (!out || own.gap > out.depth)) out = {depth: own.gap, segment: piece.segment, node: piece.node};
+  }
+  return out;
 }
 
 /** How deep a world point is inside a body's skin, metres (negative: outside), and the segment of the skin nearest it.

@@ -29,7 +29,7 @@ await test('Figures apart have no red balls; arms side by side in each other are
   assert.ok(apart.every(figure => figure.marks.every(mark => mark === null)));
   const red = close.flatMap(figure => figure.body.balls.filter((_, a) => figure.marks[a] === 'other').map(ball => ball.segment));
   assert.ok(red.length > 0 && red.every(segment => ARM_PARTS.has(segment)), red.join(' '));
-  assert.match(ballLine(close), /^balls: A \d+, B \d+; [1-9]\d* into another \(red\), \d+ in its own trunk \(orange\)$/, ballLine(close));
+  assert.match(ballLine(close), /^balls: A \d+, B \d+; [1-9]\d* into another \(red, the second figure's magenta\), \d+ in its own trunk \(orange\)$/, ballLine(close));
 });
 
 await test('Showing the balls hides the bodies and adds one sphere per ball; restoring puts the bodies back', async () => {

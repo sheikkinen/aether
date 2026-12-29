@@ -185,11 +185,16 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
     await write('aether-closeups.png', laid.rgba);
     await write('aether-closeups-mask.png', laid.mask);
   }
-  if (ballsWanted) {   // B-38: the figures as their ball bodies, overlaps in red
-    const shown = showBalls(solveWorld(state, built), scene);
+  if (ballsWanted) {   // B-38: the figures as their ball bodies, overlaps in red; then each figure's balls alone
+    const world = solveWorld(state, built), shown = showBalls(world, scene);
     await write('aether-balls.png', colourPass(view, scene, camera));
     shown.restore();
     console.error(shown.line);
+    if (state.figures.length > 1) for (const [i, figure] of state.figures.entries()) {
+      const alone = showBalls(world, scene, i);
+      await write(`aether-balls-${figure.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`, colourPass(view, scene, camera));
+      alone.restore();
+    }
   }
   await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
@@ -216,7 +221,7 @@ try { picking = pickWords(process.argv.slice(2)); } catch (error) { reportError(
 const argv = picking.rest.filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or, in a solved scene, any part is over 0.5 cm into a skin (the skin: lines); else a body over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--balls: also aether-balls.png, each figure as its collision balls, a ball in another body red, a forearm or hand ball in its own trunk orange] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or, in a solved scene, any part is over 0.5 cm into a skin (the skin: lines); else a body over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--balls: also aether-balls.png, each figure as its collision balls, a ball in another body red (the second figure\'s magenta), a forearm or hand ball in its own trunk orange, and aether-balls-<figure>.png with one figure\'s balls alone] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
 else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
