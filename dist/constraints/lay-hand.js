@@ -7,7 +7,7 @@
 import * as T from '../vendor/three.module.js';
 import {reachFigure} from './hands.js';
 import {handGap, handSpot, pointOf} from './pair-place.js';
-import {SOFT} from './asked.js';
+import {LIMIT as SOFT} from './skin-distance.js';   // B-35: one limit for every part
 import {builtOf} from './points.js';
 import {ARMS, ownPress, pressInto} from './skin-contact.js';
 import {CLEAR} from './skin-report.js';

@@ -5,7 +5,7 @@
 import {JOINTS} from '../rig.js';
 import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 import {measure} from './measure.js';
-import {addMissed, askedBothWays, placedTubes, skinScore, tubesOf} from './solid-model.js';
+import {addMissed, placedTubes, skinScore, tubesOf} from './solid-model.js';
 import {forgetSkins} from './skin-contact.js';
 import {segmentName} from './overlap.js';
 
@@ -41,14 +41,13 @@ function setUp(world) {
   const carriers = tubes.map(list => new Map(list.map(tube => [tube.id, tube.joint])));
   const start = figures.map(figure => structuredClone(figure.joints ?? {}));
   const placed = rigs.map((rig, k) => placedTubes(rig, tubes[k]));
-  const asked = askedBothWays(world.list);
   const stray = () => figures.reduce((sum, figure, k) => sum + Object.entries(figure.joints ?? {}).reduce((own, [joint, angles]) => {
     const was = start[k][joint] ?? [0, 0, 0];
     return own + angles.reduce((acc, angle, axis) => acc + ((angle - was[axis]) / STRAY) ** 2, 0);
   }, 0), 0);
-  const score = () => { const overlap = skinScore(placed, rigs, asked); return {overlap, total: overlap.total + stray()}; };
+  const score = () => { const overlap = skinScore(placed, rigs); return {overlap, total: overlap.total + stray()}; };
   const repose = k => { world.refresh({kind: 'figure', index: k}); placed[k] = placedTubes(rigs[k], tubes[k]); };
-  const sharpen = () => { const added = addMissed(rigs, tubes, asked); rigs.forEach((rig, k) => { placed[k] = placedTubes(rig, tubes[k]); }); return added; };
+  const sharpen = () => { const added = addMissed(rigs, tubes); rigs.forEach((rig, k) => { placed[k] = placedTubes(rig, tubes[k]); }); return added; };
   return {figures, carriers, start, score, repose, sharpen};
 }
 
@@ -86,7 +85,7 @@ export function solidPass(world, kept) {
   let now = run.score(), rounds = 0;
   const before = now.overlap.worst, turnedAll = [];
   for (let check = 0; check <= CHECKS; check++) {   // after each search, the full check adds what it missed
-    if (check) { const added = run.sharpen(); if (process.env.SOLID_DEBUG) console.error('check', check, 'added', added); if (!added) break; now = run.score(); if (process.env.SOLID_DEBUG) console.error('worst', JSON.stringify(now.overlap.worst)); }
+    if (check) { if (!run.sharpen()) break; now = run.score(); }
     let step = check ? START_STEP / 2 : START_STEP;
     while (rounds < ROUNDS && step >= LAST_STEP && now.overlap.total > 0) {
       rounds++;
@@ -113,5 +112,5 @@ export function solidLine(result, figures) {
   const moved = result.turns ? `, ${result.turns} turns in ${result.rounds} rounds, largest ${largest.figure}'s ${largest.joint} ${largest.degrees.toFixed(0)}°` : '';
   if (!worst.pair || worst.depth < worst.pair.rule * 100 + 0.05) return `solid: clear${moved}`;   // within the rule; the pass aims a little inside
   const {i, j, part, into} = worst.pair;
-  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${worst.pair.rule > 0.01 ? ' (asked)' : ''}${moved}`;
+  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${moved}`;
 }

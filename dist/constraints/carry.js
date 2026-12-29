@@ -12,7 +12,7 @@ import {builtOf, entityBounds, entityYaw, figurePoint, jointPoint} from './point
 import {groundUnder} from './ground.js';
 import {placeOnGround} from './placement.js';
 import {armOf, layHand} from './lay-hand.js';
-import {SOFT} from './asked.js';
+import {LIMIT as SOFT} from './skin-distance.js';   // B-35: one limit for every part
 import {pressInto, restDepth} from './skin-contact.js';
 import {settleCarried} from './carry-settle.js';
 import {CARRIED, SUPPORTS} from './carry-shapes.js';

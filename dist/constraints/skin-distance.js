@@ -9,6 +9,8 @@ const V = () => new T.Vector3();
 const CELL = 0.02;          // metres: the grid's cell
 const RINGS = 8;            // cells: the farthest the search looks (16 cm); beyond, a point counts as that far out
 const FAR = CELL * RINGS;
+export const LIMIT = 0.005;  // metres: the one rule (B-35): no part deeper than this in any skin, the partner's or its own
+const TRUST = 0.7;          // a point within this share of a core's radius is inside that part, whatever lies nearer
 export const NEAR = 0.05;   // metres: read exactly this far out; a point farther from the skin is only 'clear', unless it lies in a core
 const PART_OF = Object.fromEntries(SEGMENT_IDS.map(id => [id, id]));
 
@@ -138,5 +140,23 @@ function inCore(skin, p, except) {
  * most of a closed skin, or inside and outside cannot be told. */
 export function skinDepth(skin, p, except = null, near = NEAR) {
   const best = nearestSkin(skin, p, near, except) ?? (inCore(skin, p, except) ? nearestSkin(skin, p, FAR, except) : null);
-  return best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
+  const read = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
+  return deeperInCore(skin, p, except, read);
+}
+
+/** Where a body's own parts overlap (an arm lying against its side), the nearest skin may be the other part's, which
+ * says outside while the point is deep in this one; a point well inside a part's core is inside that part by at least
+ * the distance to the part's own skin. */
+function deeperInCore(skin, p, except, read) {
+  let out = read;
+  for (const piece of skin.pieces) {
+    if (!piece.core || except?.has(piece.segment)) continue;
+    const inverse = inverseOf(piece);
+    if (piece.centre.distanceTo(p) > piece.sphere.radius) continue;
+    local.copy(p).applyMatrix4(inverse);
+    if (piece.core.line.closestPointToPoint(local, true, closest).distanceTo(local) > piece.core.radius * TRUST) continue;
+    const own = nearestIn(piece, local, FAR);
+    if (own?.inside && own.gap > out.depth) out = {depth: own.gap, segment: piece.segment};
+  }
+  return out;
 }

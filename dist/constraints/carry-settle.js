@@ -8,7 +8,7 @@ import {toDegrees, setJoint} from './limbs.js';
 import {SEGMENT_IDS} from './overlap.js';
 import {builtOf, entityBounds, jointPoint} from './points.js';
 import {groundUnder} from './ground.js';
-import {SOFT} from './asked.js';
+import {LIMIT as SOFT} from './skin-distance.js';   // B-35: one limit for every part
 import {pressInto} from './skin-contact.js';
 
 const ALL = new Set(SEGMENT_IDS);

@@ -7,7 +7,7 @@ import {placeFacing, shiftEntity} from './placement.js';
 import {gapOff, skinAlong, trunksInto} from './skin-contact.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const PRESS = 0.01;      // metres: two trunks placed together press this far into each other's skin
+export const PRESS = 0;         // metres: two trunks placed together meet at the skin (B-35: nothing presses in)
 export const HAND_HALF = 0.02;  // metres: a flat hand's middle lies this far off the skin it rests on
 const NEAR = 0.15, FAR = 0.9;   // metres between the two roots the placement searches
 
