@@ -113,10 +113,10 @@ function inverseOf(piece) {
 }
 
 /** The nearest skin to a world point within `reach` over the pieces read: {gap, inside, segment} or null. */
-function nearestSkin(skin, p, reach, only) {
+function nearestSkin(skin, p, reach, except) {
   let best = null;
   for (const piece of skin.pieces) {
-    if (only && !only.has(piece.segment)) continue;
+    if (except?.has(piece.segment)) continue;
     const limit = best ? best.gap : reach;
     const inverse = inverseOf(piece);
     if (piece.centre.distanceTo(p) - piece.sphere.radius > limit) continue;
@@ -127,15 +127,16 @@ function nearestSkin(skin, p, reach, only) {
 }
 
 /** Whether a world point lies in the core of a piece (inside its segment's tube): there it may be deep in the body. */
-function inCore(skin, p, only) {
-  return skin.pieces.some(piece => piece.core && (!only || only.has(piece.segment)) && (inverseOf(piece), piece.centre.distanceTo(p) < piece.sphere.radius)
+function inCore(skin, p, except) {
+  return skin.pieces.some(piece => piece.core && !except?.has(piece.segment) && (inverseOf(piece), piece.centre.distanceTo(p) < piece.sphere.radius)
     && piece.core.line.closestPointToPoint(local.copy(p).applyMatrix4(inverseOf(piece)), true, closest).distanceTo(local) < piece.core.radius);
 }
 
 /** How deep a world point is inside a body's skin, metres (negative: outside), and the segment of the skin nearest it.
  * Exact within `near` of the skin (NEAR unless given); a point farther out reads -near. The body's bones must be posed (matrixWorld current).
- * `only` limits the read to some segments. */
-export function skinDepth(skin, p, only = null, near = NEAR) {
-  const best = nearestSkin(skin, p, near, only) ?? (inCore(skin, p, only) ? nearestSkin(skin, p, FAR, only) : null);
+ * `except` leaves some segments out of the read (a figure's own arm, read against itself): what is left must still be
+ * most of a closed skin, or inside and outside cannot be told. */
+export function skinDepth(skin, p, except = null, near = NEAR) {
+  const best = nearestSkin(skin, p, near, except) ?? (inCore(skin, p, except) ? nearestSkin(skin, p, FAR, except) : null);
   return best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
 }

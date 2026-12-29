@@ -24,6 +24,7 @@ import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
 import {solidLine, solidPass} from './solid.js';
+import {skinLines} from './skin-report.js';
 import {holdEmbraces, PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face', 'pair_place'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands', 'pair_limbs'],
@@ -185,7 +186,7 @@ export function solveScene(state, built, {halo = false} = {}) {
   const solid = solidPass(world, kept);   // B-35: nothing through anything, every met constraint kept
   list.filter(c => c.kind === 'on_ground' && !measure(world, c).met).forEach(c => meetOne(world, c, kept.filter(other => other !== c), 'on_ground'));
   const reported = reportScene(state, built, {halo, world});
-  reported.report.push(solidLine(solid, state.figures));
+  reported.report.push(solidLine(solid, state.figures), ...skinLines(state, world.rigs, list));   // B-35: the real skin, what is
   return {...reported, moves, solid};
 }
 
