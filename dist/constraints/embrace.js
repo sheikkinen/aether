@@ -4,7 +4,7 @@
 // second's back, both facing the same way, and its arms go round the second's waist onto its belly; the second's hands
 // lie on the first's forearms. `arms: one`: each figure wraps its right arm only. Met when every hand lies on the
 // partner within 3 cm and the trunks are within a touch (2 cm); the line names each hand's gap and the trunks'.
-import {closePair, easePair, handGap, ownWay, pointOf, shapeOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
+import {closePair, handGap, ownWay, pointOf, shapeOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
 import {TRUNK} from './overlap.js';
 import {HAND_GAP, layHand} from './lay-hand.js';
 
@@ -38,7 +38,6 @@ function handJobs(world, c) {
 export function placeEmbrace(world, c) {
   turnPair(world, c.a, c.b, c.how === 'from_behind');
   closePair(world, c.a, c.b);
-  easePair(world, c.a, c.b);
 }
 
 /** Wrap the arms: each hand laid on its partner in turn, then each once more, so an arm laid first is laid again round
@@ -57,7 +56,7 @@ function layAll(world, c, again) {
 /** Hold an embrace again after a later move (a pose quality, a kiss, a look; B-33), the way an attach is held again: the
  * pair stepped together if the trunks came apart, then only the hands it took off the partner or pushed in laid again. */
 export function wrapAgain(world, c) {
-  if (-trunkDepth(world, c.a, c.b) * 100 > TRUNKS_GAP) { closePair(world, c.a, c.b); easePair(world, c.a, c.b); }   // an arch leaned a trunk away
+  if (-trunkDepth(world, c.a, c.b) * 100 > TRUNKS_GAP) closePair(world, c.a, c.b);   // an arch leaned a trunk away
   layAll(world, c, true);
 }
 

@@ -6,7 +6,9 @@ import {buildScene} from '../dist/build-scene.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {sceneOf} from './hand-fixtures.mjs';
 import {solveWorld} from '../dist/constraints/solve.js';
-import {fitBalls, storedBody} from '../dist/constraints/balls.js';
+import {ballKey, fitBalls, placeBalls, storedBody} from '../dist/constraints/balls.js';
+import {touchingParts} from '../dist/constraints/sampled-fit.js';
+import {placeFigure} from '../dist/scene.js';
 import {ballLine, ballMarks, showBalls} from '../dist/ball-view.js';
 
 await loadPosesFromDisk();
@@ -20,7 +22,11 @@ async function pairAt(gap) {
   const scene = sceneOf(['A', 'B']);
   scene.figures[1].position[0] = gap;
   const built = await buildScene(scene);
-  if (!fits.has('angel')) fits.set('angel', storedBody(fitBalls(built.rigs[0], ARM_PARTS)));
+  const key = ballKey(built.rigs[0], scene.figures[0]);
+  if (!fits.has(key)) {
+    const figure = scene.figures[0], refresh = () => placeFigure(built.rigs[0], figure, false), balls = fitBalls(built.rigs[0], ARM_PARTS);
+    fits.set(key, storedBody(balls, touchingParts(balls, () => placeBalls(balls), figure, refresh)));   // an arm with its own forearm is how it is built
+  }
   return {world: solveWorld(scene, built), built};
 }
 
@@ -29,7 +35,7 @@ await test('Figures apart have no red balls; arms side by side in each other are
   assert.ok(apart.every(figure => figure.marks.every(mark => mark === null)));
   const red = close.flatMap(figure => figure.body.balls.filter((_, a) => figure.marks[a] === 'other').map(ball => ball.segment));
   assert.ok(red.length > 0 && red.every(segment => ARM_PARTS.has(segment)), red.join(' '));
-  assert.match(ballLine(close), /^balls: A \d+, B \d+; [1-9]\d* into another \(red, the second figure's magenta\), \d+ in its own trunk \(orange\)$/, ballLine(close));
+  assert.match(ballLine(close), /^balls: A \d+, B \d+; [1-9]\d* into another \(red, the second figure's magenta\), \d+ in another part of its own body \(orange\)$/, ballLine(close));
 });
 
 await test('Showing the balls hides the bodies and adds one sphere per ball; restoring puts the bodies back', async () => {

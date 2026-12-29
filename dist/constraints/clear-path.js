@@ -1,10 +1,9 @@
 // Clear path (B-36): a hand laid on another body may reach it through the partner's arm when that arm hangs tight at
-// its side. After a hand is laid, its arm is read against the partner's arms on the ball bodies (ball-contact.js);
+// its side. After a hand is laid, its arm is read against the partner's arms on the ball bodies (body-overlap.js);
 // while it passes more than LIMIT into one, the partner's elbow on that side is lifted away from its own trunk, a step
 // at a time, and the hand laid again; the try with the least overlap is kept. The same for every hand laid.
-import {ballOverlap, placedBalls} from './ball-contact.js';
+import {LIMIT, overlapBetween, placedBody} from './body-overlap.js';
 import {jointPoint} from './points.js';
-import {LIMIT} from './skin-distance.js';
 import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 
 const STEP = 10, MOST = 40;   // degrees: how far the partner's elbow is lifted per try, and at most
@@ -12,8 +11,8 @@ const SIDES = {L: {shoulder: 'shoulderL', elbow: 'elbowL', parts: ['upperArmL', 
 
 /** How far (cm) the hand's arm passes into each of the partner's arms: {L, R}. */
 function throughArms(world, job, armParts) {
-  const into = ballOverlap(placedBalls(world, job.hand), placedBalls(world, job.on), ball => armParts.includes(ball.segment)).bySegment;
-  const deepest = side => Math.max(0, ...SIDES[side].parts.map(part => into.get(part) ?? 0)) * 100;
+  const [mine, theirs] = [job.hand, job.on].map(ref => placedBody(world, ref.index));
+  const deepest = side => overlapBetween(mine, theirs, {mine: ball => armParts.includes(ball.segment), theirs: ball => SIDES[side].parts.includes(ball.segment)}).depth * 100;
   return {L: deepest('L'), R: deepest('R')};
 }
 

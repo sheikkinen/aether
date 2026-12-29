@@ -17,8 +17,10 @@ export function weightedSkin(rig) {
   const cells = new Map();
   for (const {mesh} of bodyMeshes(rig, {worn: false})) {
     if (!mesh.isSkinnedMesh) continue;
-    const {skinIndex, skinWeight, position} = mesh.geometry.attributes;
+    const {skinIndex, skinWeight, position} = mesh.geometry.attributes, index = mesh.geometry.index;
+    const used = index ? new Set(index.array) : null;   // only vertices the mesh's own triangles draw: a hidden second arm's copies are left out
     for (let i = 0; i < position.count; i++) {
+      if (used && !used.has(i)) continue;
       const p = mesh.getVertexPosition(i, new T.Vector3()).applyMatrix4(mesh.matrixWorld), bones = [];
       for (let k = 0; k < 4; k++) if (skinWeight.getComponent(i, k) > 0) bones.push([mesh.skeleton.bones[skinIndex.getComponent(i, k)], skinWeight.getComponent(i, k)]);
       const key = keyOf(p);

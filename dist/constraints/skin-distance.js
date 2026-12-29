@@ -132,11 +132,11 @@ function inverseOf(piece) {
 }
 
 /** The nearest skin to a world point within `reach` over the pieces read: {gap, inside, segment} or null. */
-function nearestSkin(skin, p, reach, except) {
+function nearestSkin(skin, p, reach, except, only = null) {
   let best = null;
   const order = [];   // the nearest pieces first, so the reach shrinks to the first skin found
   for (const piece of skin.pieces) {
-    if (except?.has(piece.segment)) continue;
+    if (except?.has(piece.segment) || (only && piece.segment !== only)) continue;
     inverseOf(piece);
     const near = piece.centre.distanceTo(p) - piece.sphere.radius;
     if (near <= reach) order.push([near, piece]);
@@ -153,35 +153,25 @@ function nearestSkin(skin, p, reach, except) {
 
 /** The plain distance from a world point to the nearest skin within `near`, signed by that triangle's face (positive
  * inside), with its segment and the bone it rides on: {depth, segment, node}, or null when no skin is that near. A ball fitted
- * here never reaches past the skin (B-38). */
-export function skinClearance(skin, p, near = NEAR) {
-  const best = nearestSkin(skin, p, near, null);
+ * here never reaches past the skin (B-38). With `only`, one segment's skin alone is read. */
+export function skinClearance(skin, p, near = NEAR, only = null) {
+  const best = nearestSkin(skin, p, near, null, only);
   let out = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment, node: best.node} : null;
   for (const piece of skin.pieces) {   // a body of closed shapes (the mannequin): inside the deepest closed one, whatever lies nearer
-    if (piece.node.isBone || piece.node.material?.side === T.DoubleSide || piece.centre?.distanceTo(p) > piece.sphere.radius) continue;   // an open, two-sided shape has no inside
+    if ((only && piece.segment !== only) || piece.node.isBone || piece.node.material?.side === T.DoubleSide || piece.centre?.distanceTo(p) > piece.sphere.radius) continue;   // an open, two-sided shape has no inside
     const own = nearestIn(piece, local.copy(p).applyMatrix4(inverseOf(piece)), near);
     if (own?.inside && (!out || own.gap > out.depth)) out = {depth: own.gap, segment: piece.segment, node: piece.node};
   }
   return out;
 }
 
-/** How far a world point is inside one segment's own skin, metres (negative: outside, by that skin's nearest face), or
- * -near when none of it is that near: a ball's room in its own part, whatever other parts press round it. */
-export function ownClearance(skin, p, segment, near = NEAR) {
-  let best = null;
-  for (const piece of skin.pieces) {
-    if (piece.segment !== segment) continue;
-    const inverse = inverseOf(piece);   // first: it moves the piece's centre to the pose
-    if (piece.centre.distanceTo(p) - piece.sphere.radius > (best ? best.gap : near)) continue;
-    const found = nearestIn(piece, local.copy(p).applyMatrix4(inverse), best ? best.gap : near);
-    if (found && (!best || found.gap < best.gap)) best = found;
-  }
-  return best ? (best.inside ? best.gap : -best.gap) : -near;
-}
+/** How far a world point is inside one segment's own skin (metres; negative: outside), or -near when none of it is that
+ * near: a ball's room in its own part, whatever other parts press round it (skinClearance on that segment alone). */
+export const ownClearance = (skin, p, segment, near = NEAR) => skinClearance(skin, p, near, segment)?.depth ?? -near;
 
 /** How deep a world point is inside a body's skin, metres (negative: outside), and the segment of the skin nearest it.
  * The distance is to the nearest skin triangle, exact within `near` (NEAR unless given; a point farther out reads -near).
- * Inside or outside: `inside` (skin-inside.js insideTest, exact by ray parity) when given, else the nearest triangle's
+ * Inside or outside: `inside` (skin-inside.js insideTest, the generalized winding number) when given, else the nearest triangle's
  * face, which is wrong where two parts of the body overlap (an arm against the chest; B-37 phase 1). The body's bones must
  * be posed (matrixWorld current). `except` leaves some segments out of the read (a figure's own arm, read against itself);
  * give `inside` the same exception. */

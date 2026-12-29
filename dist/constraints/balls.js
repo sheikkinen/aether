@@ -1,12 +1,13 @@
 // Ball bodies (B-36): each figure's body as balls fitted inside its real skin, each bound like that skin (ball-binding.js), for the
-// searches to keep bodies apart cheaply (ball-contact.js). A ball's radius is its centre's depth under the skin, so its
+// searches to keep bodies apart cheaply (body-overlap.js). A ball's radius is its centre's depth under the skin, so its
 // surface touches the skin; balls overlap one another to fill each part. The hands and the head, where touch is asked
 // (a hand on a back, lips on lips), are fitted finer: the resolution is the fit's, not a rule per part (B-37). With the
 // balls go the pairs of parts that always touch; both are read over many poses (sampled-fit.js). The real skin stays the judge (skin-report.js).
 import * as T from '../vendor/three.module.js';
 import {ownClearance, pieceFrame, skinClearance, skinFor} from './skin-distance.js';
 import {partAxes} from './part-axes.js';
-import {throughPoses, touchingParts} from './sampled-fit.js';
+import {TRUNK, trunkByHeight} from './overlap.js';
+import {jointParts, throughPoses, touchingParts} from './sampled-fit.js';
 import {ballWeights, bindBall, placeBound, weightedSkin} from './ball-binding.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -15,11 +16,11 @@ const SMALLEST = 0.005;    // metres: the thinnest ball kept (a finger's)
 const COVERED = 0.95;      // the share of a segment's skin points the balls should reach
 const DEEP = 0.16;         // metres: how deep the skin is read when fitting
 const FINE = new Set(['handL', 'handR', 'head']);   // where touch is asked: fitted finer
-const RESOLUTION = {   // finest candidate spacing, the part's reach over this is the spacing, a skin point this near a ball's surface is reached, the most balls, skin points covered
-  plain: {finest: 0.008, divisions: 6, reached: 0.008, perPart: 40, surface: 150},
-  fine: {finest: 0.006, divisions: 12, reached: 0.004, perPart: 120, surface: 600},
+const RESOLUTION = {   // finest candidate spacing, the part's reach over this is the spacing, a skin point this near a ball's surface is reached, skin points covered
+  plain: {finest: 0.008, divisions: 6, reached: 0.008, surface: 150},
+  fine: {finest: 0.006, divisions: 12, reached: 0.004, surface: 600},
 };
-const STORED = 5;          // the stored fit's form: a fit stored in another form is fitted again
+const STORED = 9;          // the stored fit's form: a fit stored in another form is fitted again
 
 /** Candidate centres round one segment's axis, in the world: along it, and on a grid across it out to its reach, spaced
  * by the reach over the resolution's divisions. */
@@ -37,12 +38,12 @@ function candidatesOf(tube, {finest, divisions}) {
 }
 
 /** Pick balls for one segment, greedily: each time the candidate that brings the most of the segment's skin points not
- * yet reached to within `reached` of a ball's surface, until COVERED of them are reached or `perPart` balls are kept. */
-function coverOf(found, skinPoints, {reached: near, perPart}) {
+ * yet reached to within `reached` of a ball's surface, until COVERED of them are reached or no candidate reaches more. */
+function coverOf(found, skinPoints, {reached: near}) {
   const reaches = found.map(each => skinPoints.map((s, k) => Math.abs(each.p.distanceTo(s) - each.depth) <= near || each.p.distanceTo(s) < each.depth ? k : -1).filter(k => k >= 0));
   const reached = new Uint8Array(skinPoints.length), kept = [];
   let count = 0;
-  while (kept.length < perPart && count < skinPoints.length * COVERED) {
+  while (count < skinPoints.length * COVERED) {
     let best = -1, gain = 0;
     reaches.forEach((list, c) => { const g = list.reduce((sum, k) => sum + (reached[k] ? 0 : 1), 0); if (g > gain) { gain = g; best = c; } });
     if (best < 0) break;
@@ -86,8 +87,9 @@ export function fitBalls(rig, only = null, poses = null) {
     parts.push({tube, found});
   }
   if (poses) leastClearance(parts, skin, poses);
+  const nearestTrunk = trunkByHeight(rig);   // a shape's trunk ball takes the trunk part at its height (overlap.js)
   return parts.flatMap(({tube, found}) => coverOf(found.filter(each => each.depth >= SMALLEST), surface.get(tube.id) ?? [], resolutionOf(tube.id))
-    .map(({bound, depth}) => ({segment: tube.id, bound, radius: depth})));
+    .map(({p, bound, depth}) => ({segment: TRUNK.has(tube.id) && !bound[0].node.isBone ? nearestTrunk(p) : tube.id, bound, radius: depth})));
 }
 
 /** Cut each candidate's depth to the least clearance it has in its own part's skin over the sampled poses. */
@@ -114,12 +116,15 @@ export function storedBody(balls, touching = []) {
 
 const fitted = new Map();   // character → {balls (bones by name, centres as arrays), touching}, fitted once in the rest pose
 
+/** The name a ball fit is kept under: the character at its size (radii are metres: another height is fitted again). */
+export const ballKey = (rig, figure) => `${figure.character ?? figure.name}@${rig.actor.scale.x.toFixed(3)}`;
+
 /** A figure's ball body: its balls, fitted once per character in its rest pose (every joint at zero), and the pairs of
  * its parts that always touch: {balls: [{segment, bound, radius}], touching: Set of "a|b"}. */
 export function bodyOf(rig, figure, refresh) {
-  const key = figure.character ?? figure.name;
-  const store = globalThis.aetherBallStore, kept = store?.get(key);   // set by the node renderer: a fit kept between runs (character data, like a skin)
-  if (!fitted.has(key) && kept?.form === STORED) fitted.set(key, kept);
+  const key = ballKey(rig, figure);
+  const store = globalThis.aetherBallStore;   // set by the node renderer: a fit kept between runs (character data, like a skin)
+  if (!fitted.has(key)) { const kept = store?.get(key); if (kept?.form === STORED) fitted.set(key, kept); }
   if (!fitted.has(key)) {
     const was = figure.joints;
     figure.joints = {};
@@ -127,13 +132,16 @@ export function bodyOf(rig, figure, refresh) {
     const balls = fitBalls(rig, null, {figure, refresh});
     figure.joints = was;
     refresh();
-    fitted.set(key, storedBody(balls, touchingParts(balls, () => placeBalls(balls), figure, refresh)));
+    fitted.set(key, storedBody(balls, [...new Set([...jointParts(balls), ...touchingParts(balls, () => placeBalls(balls), figure, refresh)])].sort()));
     store?.set(key, fitted.get(key));
   }
+  if (rig.ballBody?.fit === fitted.get(key)) return rig.ballBody.body;   // read once per rig and fit
   const byName = new Map(), fit = fitted.get(key);
   rig.actor.traverse(node => { if (node.name && !byName.has(node.name)) byName.set(node.name, node); });
-  return {balls: fit.balls.map(({segment, bound, radius}) => ({segment, radius,
+  const body = {balls: fit.balls.map(({segment, bound, radius}) => ({segment, radius,
     bound: bound.map(({bone, centre, weight}) => ({node: byName.get(bone), centre: new T.Vector3(...centre), weight}))})), touching: new Set(fit.touching)};
+  rig.ballBody = {fit, body};
+  return body;
 }
 
 /** A figure's balls (bodyOf's), for the callers that need no more. */

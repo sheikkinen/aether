@@ -1,15 +1,12 @@
 // Laying a hand on another body (B-32), for the embrace and the carry: a hand job is whose hand, on whom, and the ways
 // to try, each a ray from a point inside the partner out to its skin (where the hand goes) over some of its segments.
 // Each way and elbow word is tried, then (B-33) the elbow swung round the shoulder-to-hand line; the first whose hand
-// lies on the skin with no part of its arm (each read on its own) deeper in the partner than ARM_SOFT, and no partner's
-// arm through it, is kept, else the one with the lowest gap plus press.
+// meets the partner with no part of its arm deeper than the one limit in the partner or in its own body is kept, else
+// the one with the lowest gap plus press. Both are read on the ball bodies with one distance (body-overlap.js, B-37).
 import * as T from '../vendor/three.module.js';
 import {reachFigure} from './hands.js';
-import {handGap, handSpot, pointOf} from './pair-place.js';
-import {armCross, armPress, partnerRead} from './asked.js';
-import {builtOf} from './points.js';
-import {ARM_SOFT} from './arm-contact.js';
-import {bodyShape, ownDepth} from './overlap.js';
+import {handSpot} from './pair-place.js';
+import {gapBetween, LIMIT, partsOverlap, placedBody} from './body-overlap.js';
 
 export const HAND_GAP = 3;   // cm: a hand this near the partner's skin lies on it
 
@@ -17,24 +14,30 @@ const ELBOWS = ['out', null, 'down', 'up', 'back'];
 const SWING = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.7, -0.7, 0], [-0.7, -0.7, 0]]
   .map(([x, y, z]) => new T.Vector3(x, y, z));   // elbow leans in the chest's frame, after the words (B-33)
 const TRIES = [...ELBOWS.map(elbow => ({elbow})), ...SWING.map(pole => ({elbow: null, pole}))];
-const LIFTS = [0, 0.015, 0.03, 0.045];   // metres: a hand that presses in wherever it lies is tried a little off the skin
+const LIFTS = [0, 0.015, 0.03, 0.045];
+const SAME = 0.1;   // cm of score: a hand laid again only when another move made it worse than this   // metres: a hand that presses in wherever it lies is tried a little off the skin
 
 /** The arm segments of a hand point (overlap.js names): its upper arm, forearm and hand. */
 export const armOf = point => ['upperArm', 'forearm', 'hand'].map(part => part + (point.startsWith('left') ? 'L' : 'R'));
 
-/** Lay one hand on its partner: each way and elbow word tried, keeping the first whose hand lies within HAND_GAP with
- * its arm no deeper than the skin's give in the partner; else the lowest gap plus press. */
+/** Lay one hand on its partner: each way and elbow word tried, keeping the first whose hand meets the partner with its
+ * arm in nothing deeper than the one limit; else the lowest gap plus press. */
 export function layHand(world, job, tries = TRIES, {again = false} = {}) {
   tries = tries.map(each => (each && typeof each === 'object' ? each : {elbow: each}));   // a list of elbow words (carry.js) is a list of tries
-  const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints), read = partnerRead(builtOf(world, job.on));
-  if (again && job.ways.some(way => layScore(world, {...job, read}, way.segments).done)) return;   // laid again: a hand lying well stays
+  const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints), key = `${job.hand.index}:${job.hand.point}:${job.on.index}`;
+  const laid = (world.laidScores ??= new Map()), now = () => job.ways.map(way => layScore(world, job, way.segments)).reduce((best, each) => (each.score < best.score ? each : best));
+  const at = again ? now() : null;
+  if (at && !laid.has(key) && at.gap <= LIMIT * 100 + SAME) laid.set(key, at);   // laid before this world was made and still on: as it lies now
+  const kept = laid.get(key);
+  if (kept && at && at.gap <= Math.max(kept.gap, LIMIT * 100) + SAME && at.press <= kept.press + SAME) return;   // laid again: a hand no farther off and pressing no deeper than when laid stays
   let best = null;
   for (const lift of LIFTS) {
-    best = bestLay(world, {...job, read}, tries, entry, saved, lift, best);
+    best = bestLay(world, job, tries, entry, saved, lift, best);
     if (best?.done) break;
   }
   if (best) entry.joints = best.joints;
   world.refresh(job.hand);
+  laid.set(key, now());
 }
 
 /** The best of each way and elbow word for one lift of the hand off the skin (metres), against the best so far. */
@@ -64,11 +67,11 @@ function bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, segme
   return best;
 }
 
-/** How well a hand lies as it is: its gap off the partner's segments plus three times its arm's depth past ARM_SOFT
- * (the partner's skin, the partner's arms through it, its own trunk), and whether it is done (on the skin, arm clear). */
+/** How well a hand lies as it is, in cm: its gap to the partner's segments plus three times its arm's overlap past the
+ * one limit (into the partner, the partner's arms, its own body), and whether it is done (both within the limit). */
 function layScore(world, job, segments) {
-  const [mine, theirs] = [job.hand, job.on].map(ref => builtOf(world, ref)), arm = armOf(job.hand.point);
-  const gap = handGap(job.read.dense(), pointOf(world, job.hand, job.hand.point), segments) * 100, own = bodyShape(mine);
-  const press = Math.max(armPress(mine, theirs, arm, job.read, own), armCross(own, arm, job.read), ownDepth(own, arm)) * 100;
-  return {score: gap + Math.max(0, press - ARM_SOFT * 100) * 3, done: gap <= HAND_GAP && press <= ARM_SOFT * 100};
+  const arm = armOf(job.hand.point), hand = placedBody(world, job.hand.index), partner = placedBody(world, job.on.index);
+  const gap = Math.max(0, gapBetween(hand, partner, ball => ball.segment === arm[2], ball => segments.has(ball.segment))) * 100;
+  const press = partsOverlap(world, job.hand.index, arm).depth * 100, limit = LIMIT * 100;
+  return {score: gap + Math.max(0, press - limit) * 3, done: gap <= limit && press <= limit, gap, press};
 }

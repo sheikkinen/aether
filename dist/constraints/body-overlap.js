@@ -1,0 +1,83 @@
+// One overlap measure (B-37 phase 3), on the figures' ball bodies (balls.js): for two balls, how far they go into each
+// other is r1 + r2 - d. That one distance answers both questions the pair words ask: a body must not pass into another,
+// or into itself, deeper than the one limit (overlap above LIMIT), and a declared touch (a hand on a back, lips on lips)
+// wants its two parts' balls to meet (the gap between them, -overlap, brought to about 0). Inside one figure, balls of the
+// same part and of parts that always touch (sampled-fit.js) are left out: that overlap is how a body is built. Contact and
+// passing-through as two ends of one distance, after Müller et al. 2021
+// (docs/research/aether-b37/best-practices-outside-view.md). The real skin stays the judge of the result (skin-report.js).
+import {bodyOf, placeBalls} from './balls.js';
+
+export const LIMIT = 0.005;   // metres: the one limit, the same everywhere (the operator's half centimetre)
+
+/** A figure's ball body placed as it is posed now: {balls, touching, at}. */
+export function placedBody(world, index) {
+  const figure = world.state.figures[index];
+  const body = bodyOf(world.rigs[index], figure, () => world.refresh({kind: 'figure', index}));
+  return {...body, at: placeBalls(body.balls)};
+}
+
+/** A placed body's balls grouped by part, each group with a sphere round all its balls, so two parts far apart are
+ * passed over at once: [{segment, members: [ball index], centre, reach}] (kept on the placed body). */
+function groupsOf(body) {
+  if (body.groups) return body.groups;
+  const bySegment = new Map();
+  body.balls.forEach((ball, k) => { if (!bySegment.has(ball.segment)) bySegment.set(ball.segment, []); bySegment.get(ball.segment).push(k); });
+  body.groups = [...bySegment].map(([segment, members]) => {
+    const centre = members.reduce((sum, k) => sum.add(body.at[k]), body.at[members[0]].clone().multiplyScalar(0)).divideScalar(members.length);
+    return {segment, members, centre, reach: Math.max(...members.map(k => centre.distanceTo(body.at[k]) + body.balls[k].radius))};
+  });
+  return body.groups;
+}
+
+/** Each pair of groups of two placed bodies that `mine` and `theirs` allow and whose spheres come within `near` of each
+ * other, as `visit(group of a, group of b)`; `near` may be a function, read again for each pair. */
+function nearGroups(a, b, mine, theirs, near, visit) {
+  for (const ga of groupsOf(a)) {
+    if (!mine(a.balls[ga.members[0]])) continue;
+    for (const gb of groupsOf(b)) {
+      if (!theirs(b.balls[gb.members[0]])) continue;
+      if (ga.centre.distanceTo(gb.centre) - ga.reach - gb.reach < (typeof near === 'function' ? near() : near)) visit(ga, gb);
+    }
+  }
+}
+
+/** The deepest overlap (metres; 0 when clear) of the balls `mine` allows of one placed body into the balls `theirs` allows
+ * of another (or of itself, when `own`: same-part and always-touching pairs left out), and where: {depth, from, into}.
+ * The filters are read per part. */
+export function overlapBetween(a, b, {mine = () => true, theirs = () => true, own = false} = {}) {
+  let found = {depth: 0, from: null, into: null};
+  nearGroups(a, b, mine, theirs, 0, (ga, gb) => {
+    if (own && !apartInOne(a, a.balls[ga.members[0]], b.balls[gb.members[0]])) return;
+    for (const i of ga.members) for (const k of gb.members) {
+      const depth = a.balls[i].radius + b.balls[k].radius - a.at[i].distanceTo(b.at[k]);
+      if (depth > found.depth) found = {depth, from: ga.segment, into: gb.segment};
+    }
+  });
+  return found;
+}
+
+/** Whether two balls of one figure may not overlap: different parts that do not always touch. */
+export const apartInOne = (body, ball, other) => ball.segment !== other.segment && !body.touching.has(ball.segment < other.segment ? `${ball.segment}|${other.segment}` : `${other.segment}|${ball.segment}`);
+
+/** The gap (metres; negative: overlap) between the balls `mine` allows of one placed body and those `theirs` allows of
+ * another: a declared touch is met when it is about 0. The filters are read per part. */
+export function gapBetween(a, b, mine = () => true, theirs = () => true) {
+  let gap = Infinity;
+  nearGroups(a, b, mine, theirs, () => gap, (ga, gb) => {
+    for (const i of ga.members) for (const k of gb.members) gap = Math.min(gap, a.at[i].distanceTo(b.at[k]) - a.balls[i].radius - b.balls[k].radius);
+  });
+  return gap;
+}
+
+/** How deep the parts `parts` (segment names) of figure `index` go, at most, into every other figure and into the rest of
+ * their own body (metres; 0 when clear): {depth, from, into, figure (the index gone into)}. */
+export function partsOverlap(world, index, parts) {
+  const mineBody = placedBody(world, index), mine = ball => parts.includes(ball.segment);
+  let worst = {...overlapBetween(mineBody, mineBody, {mine, own: true}), figure: index};
+  world.state.figures.forEach((_, other) => {
+    if (other === index) return;
+    const found = overlapBetween(mineBody, placedBody(world, other), {mine});
+    if (found.depth > worst.depth) worst = {...found, figure: other};
+  });
+  return worst;
+}

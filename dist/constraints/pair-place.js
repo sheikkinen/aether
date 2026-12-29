@@ -1,15 +1,13 @@
 // Two figures placed for a kiss, an embrace or a carry (B-32): turned to face each other (or one behind the other) and
-// brought together until their trunks touch, measured the way the overlap lines measure bodies (overlap.js: surface
-// points against capsules), so a placement the solve calls touching is one the report calls a touch. Also the body's
-// surface along a ray (where a hand lies on a back) and how far a hand is from lying on a trunk.
+// brought together until their trunks touch, read on the ball bodies with the one distance (body-overlap.js, B-37). Also
+// the body's surface along a ray (where a hand lies on a back) and how far a hand is from lying on a trunk.
 import * as T from '../vendor/three.module.js';
-import {bodyShape, deepest, TRUNK} from './overlap.js';
+import {bodyShape, TRUNK} from './overlap.js';
 import {builtOf, entityRoot, entityYaw, figurePoint, jointPoint} from './points.js';
 import {placeFacing, shiftEntity} from './placement.js';
-import {skinPress, SOFT} from './asked.js';
+import {gapBetween, placedBody} from './body-overlap.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const PRESS = 0.01;      // metres: two trunks placed together press this far into each other
 export const HAND_HALF = 0.02;  // metres: a flat hand's middle lies this far off the skin it rests on
 const NEAR = 0.15, FAR = 0.9;   // metres between the two roots the placement searches
 const DENSE = 15000;            // surface points read per body for where a hand lies (the overlap lines read 3000)
@@ -20,12 +18,10 @@ export const shapeOf = (world, ref) => bodyShape(builtOf(world, ref), DENSE);
 /** A figure's front on the floor, a unit vector. */
 export const frontOf = (world, ref) => V(0, 0, 1).applyAxisAngle(V(0, 1, 0), entityYaw(world, ref));
 
-/** How deep the two figures' trunks go into each other (metres; negative: the gap between them). */
+/** How deep the two figures' trunks go into each other (metres; negative: the gap between them), on their balls. */
 export function trunkDepth(world, a, b) {
-  const [sa, sb] = [a, b].map(ref => bodyShape(builtOf(world, ref))), trunkPoints = shape => shape.points.filter(p => TRUNK.has(p.segment));
-  const trunkCapsules = shape => shape.capsules.filter(capsule => TRUNK.has(capsule.id));
-  const inB = deepest(trunkPoints(sa), trunkCapsules(sb)), inA = deepest(trunkPoints(sb), trunkCapsules(sa));
-  return Math.max(inB.depth, inA.depth);
+  const trunk = ball => TRUNK.has(ball.segment);
+  return -gapBetween(placedBody(world, a.index), placedBody(world, b.index), trunk, trunk);
 }
 
 /** Turn the pair: the first toward the second, the second toward the first (`behind`: away from it, the first at its back). */
@@ -35,9 +31,9 @@ export function turnPair(world, a, b, behind = false) {
   placeFacing(world, {who: b, toward: behind ? {kind: 'world', at: away.toArray()} : a});
 }
 
-/** Move the second figure along the line between the roots until the trunks press PRESS into each other (bisection on
- * the distance; the trunks' depth falls as the distance grows). */
-export function closePair(world, a, b, press = PRESS) {
+/** Move the second figure along the line between the roots until the trunks just touch (bisection on the distance; the
+ * trunks' depth falls as the distance grows). */
+export function closePair(world, a, b) {
   const line = () => entityRoot(world, b).sub(entityRoot(world, a)).setY(0);
   const way = line().lengthSq() > 1e-8 ? line().normalize() : frontOf(world, a);
   const put = distance => { const now = line(), goal = way.clone().multiplyScalar(distance); shiftEntity(world, b, goal.x - now.x, goal.z - now.z); };
@@ -45,21 +41,9 @@ export function closePair(world, a, b, press = PRESS) {
   for (let step = 0; step < 14; step++) {
     const middle = (lo + hi) / 2;
     put(middle);
-    if (trunkDepth(world, a, b) > press) lo = middle; else hi = middle;
+    if (trunkDepth(world, a, b) > 0) lo = middle; else hi = middle;
   }
   put(hi);
-}
-
-/** Step the second figure back along the line between the roots, 5 mm at a time, until the two trunks press no deeper
- * under each other's skin than the skin gives (half of SOFT): a body whose capsules sit inside its skin (the mannequin)
- * would otherwise be placed too close. */
-export function easePair(world, a, b) {
-  const [ra, rb] = [a, b].map(ref => builtOf(world, ref)), trunk = [...TRUNK];
-  for (let step = 0; step < 12; step++) {
-    if (Math.max(skinPress(ra, rb, trunk), skinPress(rb, ra, trunk)) <= SOFT / 2) return;
-    const way = entityRoot(world, b).sub(entityRoot(world, a)).setY(0).normalize().multiplyScalar(0.005);
-    shiftEntity(world, b, way.x, way.z);
-  }
 }
 
 /** Where a body's surface (`shape`, shapeOf) is along a ray from `from` (a world point inside it) out `way`: the surface

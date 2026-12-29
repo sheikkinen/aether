@@ -30,6 +30,8 @@ const SEGMENTS = [
 ].map(([id, from, to, carries, name]) => ({id, from, to, carries, name}));
 export const SEGMENT_IDS = Object.freeze(SEGMENTS.map(segment => segment.id));
 const BY_JOINT = Object.fromEntries(SEGMENTS.flatMap(segment => segment.carries.map(joint => [joint, segment.id])));
+/** The segment whose surface a joint carries (`shoulderL` → `upperArmL`), or undefined. */
+export const segmentOfJoint = joint => BY_JOINT[joint];
 export const TRUNK = new Set(['pelvis', 'belly', 'chest']);
 const OWN_REACH = new Set(['forearmL', 'forearmR', 'handL', 'handR']);
 const SKIN_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head', UpperArm: 'shoulder', Forearm: 'elbow', Hand: 'wrist',
@@ -74,6 +76,17 @@ export function skinSegment(mesh, i, fingers = true) {
   return BY_JOINT[boneJoint(mesh.skeleton.bones[skinIndex.getComponent(i, best)], fingers)] ?? null;
 }
 
+/** The trunk segment nearest a world point, by the trunk's axes as the rig is posed now: a body of shapes may hang its
+ * whole trunk on one joint (the mannequin's, Yasmine's), so its trunk is split by height. at → segment. */
+export function trunkByHeight(rig) {
+  const end = name => rig.joints[name] ? jointPoint(rig, name) : figurePoint(rig, name);
+  const trunk = SEGMENTS.filter(segment => TRUNK.has(segment.id)).map(segment => ({id: segment.id, axis: new T.Line3(jointPoint(rig, segment.from), end(segment.to))}));
+  return at => trunk.reduce((best, each) => {
+    const gap = each.axis.closestPointToPoint(at, true, V()).distanceTo(at);
+    return gap < best.gap ? {id: each.id, gap} : best;
+  }, {id: null, gap: Infinity}).id;
+}
+
 /** Which segment each sampled surface point of a body belongs to, read once per rig. */
 function bodySamples(rig, count = SAMPLES) {
   rig.overlapSamples ??= {};
@@ -107,12 +120,7 @@ export function bodyShape(rig, count = SAMPLES) {
   rig.actor.updateMatrixWorld(true);
   const points = bodySamples(rig, count).map(({mesh, i, segment}) => ({segment,
     at: (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld)}));
-  const end = name => rig.joints[name] ? jointPoint(rig, name) : figurePoint(rig, name), line = new T.Line3();
-  const trunk = SEGMENTS.filter(segment => TRUNK.has(segment.id)).map(segment => ({id: segment.id, axis: new T.Line3(jointPoint(rig, segment.from), end(segment.to))}));
-  const nearestTrunk = at => trunk.reduce((best, each) => {
-    const gap = each.axis.closestPointToPoint(at, true, V()).distanceTo(at);
-    return gap < best.gap ? {id: each.id, gap} : best;
-  }, {id: null, gap: Infinity}).id;
+  const end = name => rig.joints[name] ? jointPoint(rig, name) : figurePoint(rig, name), line = new T.Line3(), nearestTrunk = trunkByHeight(rig);
   bodySamples(rig, count).forEach(({mesh, segment}, k) => {   // a body of shapes may hang its whole trunk on one joint (Yasmine's
     if (!mesh.isSkinnedMesh && TRUNK.has(segment)) points[k].segment = nearestTrunk(points[k].at);   // shell): split it by height
   });
@@ -145,22 +153,15 @@ const nameOf = id => SEGMENTS.find(segment => segment.id === id)?.name ?? id;   
 /** A segment's name in a report line: `left forearm`, `waist`. */
 export const segmentName = nameOf;
 
-/** One pair's line: clear, a touch, or the deeper way in; `held` and `asked` name segment pairs not counted here. */
-function pairLine(nameA, nameB, shapeA, shapeB, held = new Set(), asked = new Set()) {
-  const apart = pair => held.has(pair) || asked.has(pair);
+/** One pair's line: clear, a touch, or the deeper way in; `held` names segment pairs not counted here. */
+function pairLine(nameA, nameB, shapeA, shapeB, held = new Set()) {
+  const apart = pair => held.has(pair);
   const ab = deepest(shapeA.points, shapeB.capsules, (own, other) => apart(`${own}|${other}`));
   const ba = deepest(shapeB.points, shapeA.capsules, (own, other) => apart(`${other}|${own}`));
   const [worst, who, whom] = ab.depth >= ba.depth ? [ab, nameA, nameB] : [ba, nameB, nameA], cm = (Math.max(0, worst.depth) * 100).toFixed(1);
   if (worst.depth < CLEAR) return {line: `overlap: ${nameA} and ${nameB}: ${held.size ? 'hands held, otherwise clear' : 'clear'}`, depth: 0};
   if (worst.depth <= TOUCH) return {line: `overlap: ${nameA} and ${nameB}: touch near ${whom}'s ${worst.into.name} (${cm} cm)`, depth: worst.depth * 100};
   return {line: `overlap: ${who}'s ${nameOf(worst.part)} is ${cm} cm inside ${whom} near the ${worst.into.name}`, depth: worst.depth * 100};
-}
-
-/** How far a figure's own forearm or hand (`segments`) passes into its own trunk past resting on it (metres; 0 when it
- * rests or is clear): what laying a hand lowers besides the partner (B-33). */
-export function ownDepth(shape, segments) {
-  const worst = deepest(shape.points.filter(p => OWN_REACH.has(p.segment) && segments.includes(p.segment)), shape.capsules.filter(capsule => TRUNK.has(capsule.id)));
-  return Math.max(0, worst.depth - OWN_TOUCH);
 }
 
 /** A figure's forearms and hands passing into its own trunk: a line, else none (resting on it is not reported). */
@@ -196,24 +197,13 @@ export function heldHands(list) {
   return held;
 }
 
-/** A pair's line with its asked contact (B-32, asked.js `askedLine`): a contact pressed past the skin's give, or a fault
- * elsewhere, whichever is deeper; else the asked contact when nothing else is deeper than a touch. */
-function withAsked(plain, contact) {
-  if (!contact) return plain;
-  if (contact.depth > 0 || plain.depth > TOUCH * 100) return contact.depth > plain.depth ? contact : plain;
-  return {line: contact.line, depth: plain.depth};
-}
-
 /** The overlap lines of a scene's figures (`rigs` built and posed): each pair, then each figure's own; with the deepest
- * overlap in cm, for --strict. `held` (heldHands) names the hands held on purpose; `asked` (B-32, asked.js
- * askedContacts) the segment pairs a pair word asks to touch, judged by `askedLine` against the skin. */
-export function overlapLines(figures, rigs, held = new Map(), asked = new Map(), askedLine = null) {
+ * overlap in cm, for --strict. `held` (heldHands) names the hands held on purpose. A solved scene's pairs and arms are
+ * judged on its skin: lines (skin-report.js), so with `solved` only the tails are read here (B-37). */
+export function overlapLines(figures, rigs, held = new Map(), {solved = false} = {}) {
   const shapes = rigs.map(rig => bodyShape(rig)), found = [];
-  figures.forEach((a, i) => figures.slice(i + 1).forEach((b, k) => {
-    const j = i + 1 + k, key = `${i}:${j}`, plain = pairLine(a.name, b.name, shapes[i], shapes[j], held.get(key), asked.get(key));
-    found.push(asked.has(key) && askedLine ? withAsked(plain, askedLine([a.name, b.name], [rigs[i], rigs[j]], [shapes[i], shapes[j]], asked.get(key))) : plain);
-  }));
-  figures.forEach((figure, i) => { for (const own of [selfLine(figure.name, shapes[i]), tailLine(figure.name, shapes[i])]) if (own) found.push(own); });
-  if (figures.length === 1 && !found.length) found.push({line: `overlap: ${figures[0].name}: clear`, depth: 0});   // B-27: a lone figure says so too
+  if (!solved) figures.forEach((a, i) => figures.slice(i + 1).forEach((b, k) => found.push(pairLine(a.name, b.name, shapes[i], shapes[i + 1 + k], held.get(`${i}:${i + 1 + k}`)))));
+  figures.forEach((figure, i) => { for (const own of [solved ? null : selfLine(figure.name, shapes[i]), tailLine(figure.name, shapes[i])]) if (own) found.push(own); });
+  if (figures.length === 1 && !found.length && !solved) found.push({line: `overlap: ${figures[0].name}: clear`, depth: 0});   // B-27: a lone figure says so too
   return {lines: found.map(entry => entry.line), deepest: Math.max(0, ...found.map(entry => entry.depth))};
 }

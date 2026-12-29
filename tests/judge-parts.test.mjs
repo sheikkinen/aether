@@ -10,9 +10,9 @@ import {jointPoint} from '../dist/constraints/points.js';
 import {LIMIT, NEAR, skinClearance, skinDepth, skinFor} from '../dist/constraints/skin-distance.js';
 import {insideTest} from '../dist/constraints/skin-inside.js';
 import {skinLines} from '../dist/constraints/skin-report.js';
-import {fitBalls, placeBalls, storedBody} from '../dist/constraints/balls.js';
+import {ballKey, fitBalls, placeBalls, storedBody} from '../dist/constraints/balls.js';
 import {bodyMeshes, skinSegment} from '../dist/constraints/overlap.js';
-import {ballOverlap, gapTo, placedBalls} from '../dist/constraints/ball-contact.js';
+import {gapBetween, overlapBetween, placedBody} from '../dist/constraints/body-overlap.js';
 import {clearPath} from '../dist/constraints/clear-path.js';
 
 await loadPosesFromDisk();
@@ -66,7 +66,7 @@ function verticesOf(rig, segments) {
 await test('The balls are as deep as the skin lets them be and reach most of it', async () => {
   const {built} = await pairAt(1.4), rig = built.rigs[0], balls = fitBalls(rig, ARM_PARTS), at = placeBalls(balls), skin = skinFor(rig);
   assert.ok(balls.length > 6);
-  fits.set('angel', storedBody(balls));   // centres in bone frames ride any pose
+  fits.set(ballKey(rig, {character: 'angel'}), storedBody(balls));   // centres in bone frames ride any pose
   for (const [k, ball] of balls.entries()) {   // each ball as deep as the skin lets it be (that balls stay inside a closed skin is
     // checked on the skinned characters by a probe: the mannequin's open domes have no true inside)
     assert.ok(Math.abs(skinClearance(skin, at[k], 0.16).depth - ball.radius) < 1e-6, `a ${ball.segment} ball's radius is its clearance`);
@@ -75,18 +75,21 @@ await test('The balls are as deep as the skin lets them be and reach most of it'
   assert.ok(reached.length / points.length > 0.85, `${reached.length} of ${points.length} arm vertices within 1 cm`);
 });
 
-await test('Ball contact: a point\'s gap to a body and how deep one body\'s balls go into another\'s', () => {
-  const body = (x, segment) => ({balls: [{segment, radius: 0.1}], at: [new T.Vector3(x, 0, 0)]});
-  assert.ok(Math.abs(gapTo(new T.Vector3(0.3, 0, 0), body(0, 'chest')) - 0.2) < 1e-9);
-  const {depth, bySegment} = ballOverlap(body(0, 'handL'), body(0.15, 'upperArmR'));
-  assert.ok(Math.abs(depth - 0.05) < 1e-9);
-  assert.ok(Math.abs(bySegment.get('upperArmR') - 0.05) < 1e-9);
-  assert.equal(ballOverlap(body(0, 'handL'), body(0.15, 'upperArmR'), ball => ball.segment !== 'handL').depth, 0);
+await test('One distance: two balls\' gap, how deep one body goes into another, and one body into itself', () => {
+  const body = (x, segment, touching = []) => ({balls: [{segment, radius: 0.1}], at: [new T.Vector3(x, 0, 0)], touching: new Set(touching)});
+  assert.ok(Math.abs(gapBetween(body(0, 'chest'), body(0.3, 'handL')) - 0.1) < 1e-9);
+  const found = overlapBetween(body(0, 'handL'), body(0.15, 'upperArmR'));
+  assert.ok(Math.abs(found.depth - 0.05) < 1e-9 && found.from === 'handL' && found.into === 'upperArmR');
+  assert.equal(overlapBetween(body(0, 'handL'), body(0.15, 'upperArmR'), {mine: ball => ball.segment !== 'handL'}).depth, 0);
+  const one = {balls: [{segment: 'handL', radius: 0.1}, {segment: 'pelvis', radius: 0.1}, {segment: 'forearmL', radius: 0.1}],
+    at: [new T.Vector3(0, 0, 0), new T.Vector3(0.15, 0, 0), new T.Vector3(-0.15, 0, 0)], touching: new Set(['forearmL|handL'])};
+  const own = overlapBetween(one, one, {own: true});
+  assert.ok(Math.abs(own.depth - 0.05) < 1e-9 && own.into === 'pelvis', 'a hand in its own hips counts; in its own forearm, which it always touches, not');
 });
 
 await test('Clear path lifts the partner\'s arm out of a laid arm, and leaves a clear arm alone', async () => {
   const {scene, built} = await pairAt(0.5), world = solveWorld(scene, built), job = {hand: {kind: 'figure', index: 0, point: 'leftHand'}, on: {kind: 'figure', index: 1}};
-  const arm = ['upperArmL', 'forearmL', 'handL'], through = () => ballOverlap(placedBalls(world, job.hand), placedBalls(world, job.on), ball => arm.includes(ball.segment), ball => /^(upperArm|forearm)[LR]$/.test(ball.segment)).depth;
+  const arm = ['upperArmL', 'forearmL', 'handL'], through = () => overlapBetween(placedBody(world, 0), placedBody(world, 1), {mine: ball => arm.includes(ball.segment), theirs: ball => /^(upperArm|forearm)[LR]$/.test(ball.segment)}).depth;
   const before = through();
   assert.ok(before > LIMIT, 'side by side, A\'s left arm lies in B\'s right arm');
   let laid = 0;

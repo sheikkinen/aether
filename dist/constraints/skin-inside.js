@@ -64,13 +64,13 @@ function groupsOf(triangles) {
   return bin(triangles.map((_, n) => n), LEVELS[0]).map(members => ({...groupOf(triangles, members), fine: bin(members, LEVELS[1]).map(each => groupOf(triangles, each))}));
 }
 
-const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), bc = new T.Vector3(), toward = new T.Vector3();
+const toA = new T.Vector3(), toB = new T.Vector3(), toC = new T.Vector3(), across = new T.Vector3(), toward = new T.Vector3();
 
 /** The solid angle a triangle fills seen from p (Van Oosterom and Strackee 1983), positive behind its outward face. */
 function solidAngle([pa, pb, pc], p) {
-  a.subVectors(pa, p); b.subVectors(pb, p); c.subVectors(pc, p);
-  const la = a.length(), lb = b.length(), lc = c.length();
-  const top = a.dot(bc.crossVectors(b, c)), bottom = la * lb * lc + a.dot(b) * lc + a.dot(c) * lb + b.dot(c) * la;
+  toA.subVectors(pa, p); toB.subVectors(pb, p); toC.subVectors(pc, p);
+  const la = toA.length(), lb = toB.length(), lc = toC.length();
+  const top = toA.dot(across.crossVectors(toB, toC)), bottom = la * lb * lc + toA.dot(toB) * lc + toA.dot(toC) * lb + toB.dot(toC) * la;
   return 2 * Math.atan2(top, bottom);
 }
 

@@ -1,13 +1,16 @@
 // What a ball body learns from many poses (B-37). Two things are read, never listed by hand:
 // - the parts that always touch (an upper arm and its shoulder, a thigh and the hips): a pair of parts whose balls
 //   overlap in more than ALWAYS of the library's poses and seeded random poses within the joint limits. Their overlap is how a body is built, not a fault, so one figure's own
-//   penalty leaves them out (as cuRobo and Herrmann et al. 2026 derive their self-collision exclusions);
+//   penalty leaves them out (as cuRobo and Herrmann et al. 2026 derive their self-collision exclusions); so are parts
+//   joined at a joint (jointParts: a part and the nearest part up its joint chain that has balls), which Herrmann et al.
+//   leave out too;
 // - each ball's radius (balls.js): the least clearance its centre has in its own part's skin over the library's poses
 //   (people's poses, as Herrmann et al. fit over recorded motion; random ones bend joints until the skin folds), so a ball
 //   at a joint stays inside the skin as the joint bends and the skin there pinches
 //   (docs/research/aether-b37/best-practices-outside-view.md).
 import {JOINTS, PRESETS} from '../rig.js';
 import {HUMAN_LIMITS} from '../joint-limits.js';
+import {segmentOfJoint} from './overlap.js';
 
 const ALWAYS = 0.9;     // the share of sampled poses a pair must overlap in to count as always touching
 const RANDOM = 32;      // seeded random poses, beside the library's
@@ -55,6 +58,20 @@ export function throughPoses(figure, refresh, visit, random = false) {
   }
   figure.joints = was;
   refresh();
+}
+
+/** The pairs of a figure's parts joined at a joint: each part with balls and the nearest part up its joint chain that has
+ * balls too (a mannequin's shoulder hangs off its chest joint, whose shapes are its waist's) ([`a|b`]). */
+export function jointParts(balls) {
+  const parent = Object.fromEntries(JOINTS.map(([id, , up]) => [id, up])), withBalls = new Set(balls.map(ball => ball.segment)), pairs = new Set();
+  for (const [joint] of JOINTS) {
+    const part = segmentOfJoint(joint);
+    if (!withBalls.has(part)) continue;
+    let up = parent[joint];
+    while (up && (segmentOfJoint(up) === part || !withBalls.has(segmentOfJoint(up)))) up = parent[up];
+    if (up) pairs.add([part, segmentOfJoint(up)].sort().join('|'));
+  }
+  return [...pairs].sort();
 }
 
 /** The pairs of a figure's parts that always touch: [`a|b`]. `place` gives the ball centres as posed now. */
