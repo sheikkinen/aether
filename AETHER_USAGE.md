@@ -751,6 +751,16 @@ The first version (`scene-golgotha.yaml`, before B-21) met all its relations and
 the qualities, the hill and the warning are what that picture asked for. Notes: game-engine
 `docs/research/golgotha/README.md`.
 
+**Lights (B-34).** `lights: {key: {from, strength, colour}, fill: {from, strength, colour}, ambient: {strength,
+colour}}`, every part optional (`dist/lights.js`). `from` is a world direction: words `left` (-x), `right` (+x),
+`above` (+y), `below` (-y), `front` (+z), `behind` (-z) joined by `-` or spaces, or `[x, y, z]` not all 0. `strength` is
+0 to 4 and multiplies that light (1: as before). `colour` is `'#rrggbb'` or `white`, `warm` (`#ffe6be`), `cool`
+(`#b6d5ff`), `fire` (`#ff9a3c`), `moon` (`#9fb4ff`). The CPU renderer shades a face `ambient + key·max(0, n·key) +
+fill·max(0, n·fill)` per channel, from the weights .51, .46 and .23 times strength times colour; with no lights, or
+every value at its default, it is the same pixels as before B-34. The studio's WebGL view sets its sky lamp from
+ambient and its first two lamps from key and fill. An unknown light, word, colour or key is refused with the list of
+allowed ones; the scene keeps the lights as written when saved; the report prints one `lights:` line.
+
 ## 4. Coordinate system and FK
 
 Three.js right-handed coordinates. Unrotated mannequin:
@@ -919,7 +929,7 @@ If composition is wrong, diagnose in this order:
 
 ## 8. Render passes and conditioning
 
-**RGB**: stylized procedural geometry shaded by the software rasterizer. The material appearance is secondary; encode geometry accurately. CPU RGB differs from WebGL RGB.
+**RGB**: stylized procedural geometry shaded by the software rasterizer, lit by the scene's `lights:` (B-34) when it has them. The material appearance is secondary; encode geometry accurately. CPU RGB differs from WebGL RGB.
 
 **Depth**: 8-bit RGB grayscale image with black background, near white and far dark. It represents linear camera-space forward depth, normalized per scene/camera. In the CLI, the range is calculated by projecting world AABB corners into view space:
 

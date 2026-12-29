@@ -5,7 +5,7 @@ import {ANIMAL_LIST, ANIMALS, animalReady, MAX_ANIMALS} from '../animals.js';
 import {wearsArms, wearsWings} from '../props.js';
 import {MAX_FIGURES, MAX_HEIGHT, poseFigure, REACH, sceneBounds} from '../scene.js';
 import {$, editor, F, keepSelectionOnFigure, status} from './context.js';
-import {aimCamera, draw, updateProjection, viewPreset} from './view.js';
+import {aimCamera, applyLights, draw, updateProjection, viewPreset} from './view.js';
 import {applyAll, lookOf, whenTexturesLoad} from './figures.js';
 import {range} from './range.js';
 import {motionPanel} from './motion-panel.js';
@@ -56,6 +56,7 @@ function lookNote() {
 export function refresh() {
   const state = editor.state;
   applyAll();
+  applyLights(state.lights);   // B-34
   showMissingFiles();
   $('character').value = F().character;
   angelControls();

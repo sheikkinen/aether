@@ -6,6 +6,7 @@ import {POSE_EDGES, posePoints} from '../rig.js';
 import {sceneBounds} from '../scene.js';
 import {$, editor, F, V} from './context.js';
 import {rollCamera} from '../camera/roll.js';
+import {lightStudio} from '../lights.js';
 
 export let canvas = $('render');
 export const poseCanvas = $('poseCanvas');
@@ -33,11 +34,21 @@ renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
 
 export const scene = new T.Scene();
-scene.add(new T.HemisphereLight(0xe0ebff, 0x596473, 2.1));
+const hemisphere = new T.HemisphereLight(0xe0ebff, 0x596473, 2.1), lamps = [];
+scene.add(hemisphere);
 for (const [color, power, position] of [[0xffe6be, 3.8, [2, 4, 3]], [0xb6d5ff, 2.2, [-3, 2, -3]], [0xd0e6ff, 1.3, [0, 3, -4]]]) {
   const light = new T.DirectionalLight(color, power);
   light.position.set(...position);
   scene.add(light);
+  lamps.push(light);
+}
+const lampOf = lamp => ({intensity: lamp.intensity, color: lamp.color.clone(), position: lamp.position.clone()});
+const STUDIO_LAMPS = {hemisphere: {intensity: hemisphere.intensity, color: hemisphere.color.clone()}, key: lampOf(lamps[0]), fill: lampOf(lamps[1])};
+
+/** Light the viewport by the scene's lights (B-34): the first two lamps are key and fill, the sky lamp the ambient. */
+export function applyLights(lights) {
+  lightStudio({hemisphere, keyLamp: lamps[0], fillLamp: lamps[1]}, lights, STUDIO_LAMPS);
+  scene.userData.lights = lights ?? null;   // the CPU renderer, when WebGL is missing
 }
 const floor = new T.GridHelper(12, 48, 0x546579, 0x2d3b4c);
 floor.position.y = -.018;
