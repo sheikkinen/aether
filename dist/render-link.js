@@ -32,8 +32,8 @@ export async function sceneFromHash(hash) {
   let [, kind, value] = /^(yaml|z)=([\s\S]*)$/.exec(rest);
   const trailing = /&beats$/.test(value);   // "...&beats" after the scene is read as the flag too
   if (trailing) value = value.slice(0, -'&beats'.length);
-  const beats = flags.includes('beats') || trailing, named = flags.find(flag => flag.startsWith('closeup='));
-  const asked = named ? {closeup: percentDecoded(named.slice('closeup='.length))} : {};
+  const beats = flags.includes('beats') || trailing, balls = flags.includes('balls'), named = flags.find(flag => flag.startsWith('closeup='));
+  const asked = {...(named ? {closeup: percentDecoded(named.slice('closeup='.length))} : {}), ...(balls ? {balls} : {})};
   if (kind === 'yaml') return {yaml: percentDecoded(value), beats, ...asked};
   try {
     return {yaml: new TextDecoder().decode(await streamed(fromBase64url(percentDecoded(value)), DecompressionStream)), beats, ...asked};
