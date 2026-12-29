@@ -134,12 +134,18 @@ function inverseOf(piece) {
 /** The nearest skin to a world point within `reach` over the pieces read: {gap, inside, segment} or null. */
 function nearestSkin(skin, p, reach, except) {
   let best = null;
+  const order = [];   // the nearest pieces first, so the reach shrinks to the first skin found
   for (const piece of skin.pieces) {
     if (except?.has(piece.segment)) continue;
+    inverseOf(piece);
+    const near = piece.centre.distanceTo(p) - piece.sphere.radius;
+    if (near <= reach) order.push([near, piece]);
+  }
+  order.sort((x, y) => x[0] - y[0]);
+  for (const [near, piece] of order) {
     const limit = best ? best.gap : reach;
-    const inverse = inverseOf(piece);
-    if (piece.centre.distanceTo(p) - piece.sphere.radius > limit) continue;
-    const found = nearestIn(piece, local.copy(p).applyMatrix4(inverse), limit);
+    if (near > limit) break;
+    const found = nearestIn(piece, local.copy(p).applyMatrix4(piece.inverse), limit);
     if (found && (!best || found.gap < best.gap)) best = found;
   }
   return best;
@@ -157,6 +163,20 @@ export function skinClearance(skin, p, near = NEAR) {
     if (own?.inside && (!out || own.gap > out.depth)) out = {depth: own.gap, segment: piece.segment, node: piece.node};
   }
   return out;
+}
+
+/** How far a world point is inside one segment's own skin, metres (negative: outside, by that skin's nearest face), or
+ * -near when none of it is that near: a ball's room in its own part, whatever other parts press round it. */
+export function ownClearance(skin, p, segment, near = NEAR) {
+  let best = null;
+  for (const piece of skin.pieces) {
+    if (piece.segment !== segment) continue;
+    const inverse = inverseOf(piece);   // first: it moves the piece's centre to the pose
+    if (piece.centre.distanceTo(p) - piece.sphere.radius > (best ? best.gap : near)) continue;
+    const found = nearestIn(piece, local.copy(p).applyMatrix4(inverse), best ? best.gap : near);
+    if (found && (!best || found.gap < best.gap)) best = found;
+  }
+  return best ? (best.inside ? best.gap : -best.gap) : -near;
 }
 
 /** How deep a world point is inside a body's skin, metres (negative: outside), and the segment of the skin nearest it.

@@ -6,7 +6,7 @@ import {buildScene} from '../dist/build-scene.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {sceneOf} from './hand-fixtures.mjs';
 import {solveWorld} from '../dist/constraints/solve.js';
-import {fitBalls} from '../dist/constraints/balls.js';
+import {fitBalls, storedBody} from '../dist/constraints/balls.js';
 import {ballLine, ballMarks, showBalls} from '../dist/ball-view.js';
 
 await loadPosesFromDisk();
@@ -20,7 +20,7 @@ async function pairAt(gap) {
   const scene = sceneOf(['A', 'B']);
   scene.figures[1].position[0] = gap;
   const built = await buildScene(scene);
-  if (!fits.has('angel')) fits.set('angel', fitBalls(built.rigs[0], ARM_PARTS).map(({segment, node, centre, radius}) => ({segment, bone: node.name, centre: centre.toArray(), radius})));
+  if (!fits.has('angel')) fits.set('angel', storedBody(fitBalls(built.rigs[0], ARM_PARTS)));
   return {world: solveWorld(scene, built), built};
 }
 

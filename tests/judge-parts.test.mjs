@@ -10,7 +10,7 @@ import {jointPoint} from '../dist/constraints/points.js';
 import {LIMIT, NEAR, skinClearance, skinDepth, skinFor} from '../dist/constraints/skin-distance.js';
 import {insideTest} from '../dist/constraints/skin-inside.js';
 import {skinLines} from '../dist/constraints/skin-report.js';
-import {fitBalls, placeBalls} from '../dist/constraints/balls.js';
+import {fitBalls, placeBalls, storedBody} from '../dist/constraints/balls.js';
 import {bodyMeshes, skinSegment} from '../dist/constraints/overlap.js';
 import {ballOverlap, gapTo, placedBalls} from '../dist/constraints/ball-contact.js';
 import {clearPath} from '../dist/constraints/clear-path.js';
@@ -66,7 +66,7 @@ function verticesOf(rig, segments) {
 await test('The balls are as deep as the skin lets them be and reach most of it', async () => {
   const {built} = await pairAt(1.4), rig = built.rigs[0], balls = fitBalls(rig, ARM_PARTS), at = placeBalls(balls), skin = skinFor(rig);
   assert.ok(balls.length > 6);
-  fits.set('angel', balls.map(({segment, node, centre, radius}) => ({segment, bone: node.name, centre: centre.toArray(), radius})));   // centres in bone frames ride any pose
+  fits.set('angel', storedBody(balls));   // centres in bone frames ride any pose
   for (const [k, ball] of balls.entries()) {   // each ball as deep as the skin lets it be (that balls stay inside a closed skin is
     // checked on the skinned characters by a probe: the mannequin's open domes have no true inside)
     assert.ok(Math.abs(skinClearance(skin, at[k], 0.16).depth - ball.radius) < 1e-6, `a ${ball.segment} ball's radius is its clearance`);
