@@ -14,7 +14,7 @@ import {groundUnder} from './ground.js';
 import {placeOnGround} from './placement.js';
 import {armOf, layHand} from './lay-hand.js';
 import {SOFT} from './asked.js';
-import {pressInto} from './skin-contact.js';
+import {pressInto, restDepth} from './skin-contact.js';
 import {CARRIED, SUPPORTS} from './carry-shapes.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -87,9 +87,10 @@ function handJobs(world, who, on, list, axes) {
     from: () => way.from(world, on), way: () => way.way(world, on, axes)}))}));
 }
 
-/** Lay the carrier's hands on the carried body (each of the word's holds). */
-function holdBody(world, c, shape, only = () => true) {
-  for (const job of handJobs(world, c.a, c.b, shape.holds, carrierAxes(world, c.a))) if (only(world, job)) layHand(world, job, HOLD_ELBOWS);
+/** Lay the carrier's hands on the carried body (each of the word's holds). Before the body is settled onto the arms
+ * (`settles`), an arm in the carried body is not held against a try: the body is lifted onto it next. */
+function holdBody(world, c, shape, only = () => true, settles = true) {
+  for (const job of handJobs(world, c.a, c.b, shape.holds, carrierAxes(world, c.a))) if (only(world, job)) layHand(world, {...job, settles}, HOLD_ELBOWS);
 }
 
 /** Whether a hand job's arm presses under the carried body's skin past its give. */
@@ -97,11 +98,10 @@ const pressing = (world, job) => pressInto(builtOf(world, job.hand), builtOf(wor
 
 const SUPPORT_READ = 0.16;   // metres: how far off the carrier a support's gap is read exactly
 
-/** How deep each support goes into the carrier's skin (metres; negative: the gap): the carried part's deepest surface
- * point, where the carrier's skin nearest it is one of the supporting segments. */
+/** How near each support comes to resting on the carrier (metres; negative: the gap; skin-contact.js restDepth). */
 function supportDepths(world, c) {
   const [carrier, carried] = [c.a, c.b].map(ref => builtOf(world, ref));
-  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: pressInto(carried, carrier, new Set(rest.parts), new Set(rest.on), SUPPORT_READ).depth}));
+  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: restDepth(carried, carrier, new Set(rest.parts), new Set(rest.on), SUPPORT_READ)}));
 }
 
 /** How far each support is from resting on the carrier (cm), past touching. */
@@ -169,7 +169,7 @@ export function carryPair(world, c) {
   restOnBoth(world, c);
   if (shape.backOff) backOff(world, c);
   settleOnArms(world, c);
-  holdBody(world, c, shape, pressing);          // a hand the body came to rest on is laid again, off the skin if need be
+  holdBody(world, c, shape, pressing, false);   // a hand the body came to rest on is laid again, off the skin if need be
   for (const limp of shape.limp) reachFigure(world, {elbow: 'out', palm: null, fingers: null}, {...c.b, point: limp.hand}, limp.at(world, c.b), () => world.refresh(c.b));
   hugCarrier(world, c);
 }

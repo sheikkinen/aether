@@ -33,6 +33,21 @@ export function pressInto(fromRig, intoRig, segments, onto = null, near = NEAR) 
   return worst;
 }
 
+const ALL_SEGMENTS = new Set(['pelvis', 'belly', 'chest', 'head', ...['L', 'R'].flatMap(s => ['upperArm', 'forearm', 'hand', 'thigh', 'shin', 'foot'].map(p => p + s))]);
+
+/** How near a body's parts come to resting on some of another body's parts, metres (negative: the gap): a point inside
+ * the other body at all presses by its depth there; a point outside is as far off as the supporting parts' skin. */
+export function restDepth(fromRig, intoRig, segments, onto, near = NEAR) {
+  const skin = skinFor(intoRig), others = new Set([...ALL_SEGMENTS].filter(id => !onto.has(id)));
+  let best = -near;
+  for (const p of pointsOf(fromRig, segments)) {
+    const whole = skinDepth(skin, p.at, null, near).depth;
+    const depth = whole > 0 ? whole : -Math.abs(skinDepth(skin, p.at, others, near).depth);   // the supports alone are an open skin: only the distance counts
+    best = Math.max(best, depth);
+  }
+  return best;
+}
+
 /** How deep a figure's own arm parts go into its own trunk, metres: read against its skin without its arms. */
 export function ownPress(rig, segments) {
   const skin = skinFor(rig);
