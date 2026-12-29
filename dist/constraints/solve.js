@@ -25,6 +25,7 @@ import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying
 import {holdGrips, holdHands} from './hold.js';
 import {solidLine, solidPass} from './solid.js';
 import {skinLines} from './skin-report.js';
+import {forgetSkins} from './skin-contact.js';
 import {holdEmbraces, PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face', 'pair_place'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands', 'pair_limbs'],
@@ -173,6 +174,7 @@ export function solveScene(state, built, {halo = false} = {}) {
   holdGrips(state, list);   // B-25: the holding hands take their grip before anything moves
   state.figures.forEach((figure, index) => world.refresh({kind: 'figure', index}));
   for (const phase of PHASES) {
+    forgetSkins(world);   // B-35: each phase reads the skins as posed when it starts
     if (phase[0] === 'fit') fitBodies(world, list);   // B-20: held bodies placed and settled before their limbs
     list.forEach((c, i) => {
       const token = phase.find(each => phasesOf(c).includes(each));

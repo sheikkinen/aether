@@ -8,12 +8,13 @@
 import * as T from '../vendor/three.module.js';
 import {reachFigure} from './hands.js';
 import {setJoint, toDegrees} from './limbs.js';
-import {bodyShape, depthIn, SEGMENT_IDS, TRUNK} from './overlap.js';
+import {SEGMENT_IDS, TRUNK} from './overlap.js';
 import {builtOf, entityBounds, entityYaw, figurePoint, jointPoint} from './points.js';
 import {groundUnder} from './ground.js';
 import {placeOnGround} from './placement.js';
 import {armOf, layHand} from './lay-hand.js';
-import {skinPress, SOFT} from './asked.js';
+import {SOFT} from './asked.js';
+import {pressInto} from './skin-contact.js';
 import {CARRIED, SUPPORTS} from './carry-shapes.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -58,13 +59,12 @@ function hangCarried(world, c, shape) {
 }
 
 const UPPER_ARMS = new Set(['upperArmL', 'upperArmR']);
+const ALL = new Set(SEGMENT_IDS);
 
-/** How deep the carried body goes into the carrier's trunk and upper arms (metres): every one of its surface points
- * against those capsules. */
-function bodyIntoTrunk(world, c) {
-  const carried = bodyShape(builtOf(world, c.b)).points, trunk = bodyShape(builtOf(world, c.a)).capsules.filter(capsule => TRUNK.has(capsule.id) || UPPER_ARMS.has(capsule.id));
-  return Math.max(...carried.map(p => Math.max(...trunk.map(capsule => depthIn(capsule, p.at)))));
-}
+const TRUNK_AND_UPPER_ARMS = new Set([...TRUNK, ...UPPER_ARMS]);
+
+/** How deep the carried body goes into the carrier's skin at its trunk and upper arms (metres). */
+const bodyIntoTrunk = (world, c) => pressInto(builtOf(world, c.b), builtOf(world, c.a), ALL, TRUNK_AND_UPPER_ARMS).depth;
 
 /** Slide the carried figure along the carrier's front, within the word's `fit` (metres), to where it presses least into
  * the carrier's trunk (the nearest such place to where it hangs). */
@@ -93,16 +93,15 @@ function holdBody(world, c, shape, only = () => true) {
 }
 
 /** Whether a hand job's arm presses under the carried body's skin past its give. */
-const pressing = (world, job) => skinPress(builtOf(world, job.hand), builtOf(world, job.on), armOf(job.hand.point)) > SOFT / 2;
+const pressing = (world, job) => pressInto(builtOf(world, job.hand), builtOf(world, job.on), new Set(armOf(job.hand.point))).depth > SOFT / 2;
 
-/** How deep each support goes into the carrier (metres; negative: the gap): the carried part's deepest surface point
- * in the carrier's supporting segments. */
+const SUPPORT_READ = 0.16;   // metres: how far off the carrier a support's gap is read exactly
+
+/** How deep each support goes into the carrier's skin (metres; negative: the gap): the carried part's deepest surface
+ * point, where the carrier's skin nearest it is one of the supporting segments. */
 function supportDepths(world, c) {
-  const carrier = bodyShape(builtOf(world, c.a)), carried = bodyShape(builtOf(world, c.b));
-  return CARRIED[c.how].rests.map(rest => {
-    const capsules = carrier.capsules.filter(capsule => rest.on.includes(capsule.id)), points = carried.points.filter(p => rest.parts.includes(p.segment));
-    return {name: rest.name, depth: Math.max(...points.map(p => Math.max(...capsules.map(capsule => depthIn(capsule, p.at)))))};
-  });
+  const [carrier, carried] = [c.a, c.b].map(ref => builtOf(world, ref));
+  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: pressInto(carried, carrier, new Set(rest.parts), new Set(rest.on), SUPPORT_READ).depth}));
 }
 
 /** How far each support is from resting on the carrier (cm), past touching. */
@@ -144,7 +143,7 @@ function restOnBoth(world, c) {
  * presses under the carrier's skin past the skin's give (a fuller body hanging down a back). */
 function backOff(world, c) {
   const entry = world.state.figures[c.b.index], {front} = carrierAxes(world, c.a), [ra, rb] = [c.a, c.b].map(ref => builtOf(world, ref));
-  for (let step = 0; step < 12 && skinPress(rb, ra, SEGMENT_IDS) > SOFT * 0.8; step++) {
+  for (let step = 0; step < 12 && pressInto(rb, ra, ALL).depth > SOFT * 0.8; step++) {
     entry.position = [entry.position[0] - front.x * 0.01, entry.position[1], entry.position[2] - front.z * 0.01];
     world.refresh(c.b);
     settleOnArms(world, c);

@@ -1,15 +1,16 @@
 // Laying a hand on another body (B-32), for the embrace and the carry: a hand job is whose hand, on whom, and the ways
 // to try, each a ray from a point inside the partner out to its skin (where the hand goes) over some of its segments.
 // Each way and elbow word is tried, then (B-33) the elbow swung round the shoulder-to-hand line; the first whose hand
-// lies on the skin with no part of its arm (each read on its own) deeper in the partner than ARM_SOFT, and no partner's
-// arm through it, is kept, else the one with the lowest gap plus press.
+// lies on the skin with no part of its arm deeper in the partner than an asked contact may press (SOFT), no partner's
+// arm through it and its own trunk clear, is kept, else the one with the lowest gap plus press. B-35: all of it read on
+// the real skin (skin-contact.js).
 import * as T from '../vendor/three.module.js';
 import {reachFigure} from './hands.js';
 import {handGap, handSpot, pointOf} from './pair-place.js';
-import {armCross, armPress, partnerRead} from './asked.js';
+import {SOFT} from './asked.js';
 import {builtOf} from './points.js';
-import {ARM_SOFT} from './arm-contact.js';
-import {bodyShape, ownDepth} from './overlap.js';
+import {ARMS, ownPress, pressInto} from './skin-contact.js';
+import {CLEAR} from './skin-report.js';
 
 export const HAND_GAP = 3;   // cm: a hand this near the partner's skin lies on it
 
@@ -26,11 +27,11 @@ export const armOf = point => ['upperArm', 'forearm', 'hand'].map(part => part +
  * its arm no deeper than the skin's give in the partner; else the lowest gap plus press. */
 export function layHand(world, job, tries = TRIES, {again = false} = {}) {
   tries = tries.map(each => (each && typeof each === 'object' ? each : {elbow: each}));   // a list of elbow words (carry.js) is a list of tries
-  const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints), read = partnerRead(builtOf(world, job.on));
-  if (again && job.ways.some(way => layScore(world, {...job, read}, way.segments).done)) return;   // laid again: a hand lying well stays
+  const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints);
+  if (again && layScore(world, job).done) return;   // laid again: a hand lying well stays
   let best = null;
   for (const lift of LIFTS) {
-    best = bestLay(world, {...job, read}, tries, entry, saved, lift, best);
+    best = bestLay(world, job, tries, entry, saved, lift, best);
     if (best?.done) break;
   }
   if (best) entry.joints = best.joints;
@@ -43,32 +44,35 @@ function bestLay(world, job, tries, entry, saved, lift, best) {
   for (const way of job.ways) {
     entry.joints = structuredClone(saved);
     refresh();
-    const out = way.way(), spot = handSpot(world, job.on, way.segments, way.from(), out, way.radius);   // the partner is still: one spot a way
+    const out = way.way(), spot = handSpot(world, job.on, way.from(), out);   // the partner is still: one spot a way
     if (!spot) continue;
-    best = bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, segments: way.segments, lift}, best);
+    best = bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, lift}, best);
     if (best?.done) return best;
   }
   return best;
 }
 
 /** The best elbow try for one way and lift, against the best so far. */
-function bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, segments, lift}, best) {
+function bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, lift}, best) {
   for (const {elbow, pole} of tries) {
     entry.joints = structuredClone(saved);
     refresh();
     reachFigure(world, {elbow, pole, palm: {direction: out.clone().negate()}, fingers: null}, job.hand, spot.clone().addScaledVector(out.clone().normalize(), lift), refresh);
-    const {score, done} = layScore(world, job, segments);
+    const {score, done} = layScore(world, job);
     if (!best || score < best.score) best = {score, done, joints: structuredClone(entry.joints)};
     if (done) return best;
   }
   return best;
 }
 
-/** How well a hand lies as it is: its gap off the partner's segments plus three times its arm's depth past ARM_SOFT
- * (the partner's skin, the partner's arms through it, its own trunk), and whether it is done (on the skin, arm clear). */
-function layScore(world, job, segments) {
-  const [mine, theirs] = [job.hand, job.on].map(ref => builtOf(world, ref)), arm = armOf(job.hand.point);
-  const gap = handGap(job.read.dense(), pointOf(world, job.hand, job.hand.point), segments) * 100, own = bodyShape(mine);
-  const press = Math.max(armPress(mine, theirs, arm, job.read, own), armCross(own, arm, job.read), ownDepth(own, arm)) * 100;
-  return {score: gap + Math.max(0, press - ARM_SOFT * 100) * 3, done: gap <= HAND_GAP && press <= ARM_SOFT * 100};
+/** How well a hand lies as it is: its gap off the partner's skin plus three times how far its arm goes past what it
+ * may (into the partner past SOFT, the partner's arms into it past SOFT, its forearm and hand into its own trunk past
+ * CLEAR), and whether it
+ * is done (on the skin, nothing past). */
+function layScore(world, job) {
+  const [mine, theirs] = [job.hand, job.on].map(ref => builtOf(world, ref)), arm = new Set(armOf(job.hand.point));
+  const reaching = new Set([...arm].filter(part => !part.startsWith('upperArm')));   // the upper arm grows from the trunk: only the forearm and hand are kept out of it
+  const gap = handGap(theirs, pointOf(world, job.hand, job.hand.point)) * 100;
+  const past = Math.max(pressInto(mine, theirs, arm).depth - SOFT, pressInto(theirs, mine, ARMS, arm).depth - SOFT, ownPress(mine, reaching) - CLEAR) * 100;
+  return {score: gap + Math.max(0, past) * 3, done: gap <= HAND_GAP && past <= 0};
 }

@@ -24,7 +24,6 @@ const STEPS = [8, 4, 2, 1, 0.5, 0.25];   // degrees each joint is tried either w
 /** Whether a scene's list holds an embrace or a carry on the same two figures (which places them for the kiss). */
 const embraced = (list, c) => list.some(other => (other.kind === 'embrace' || other.kind === 'carry') && new Set([other.a.index, other.b.index, c.a.index, c.b.index]).size === 2);
 
-const FACE = new Set(['head']);
 const sunk = new WeakMap();   // rig -> point name -> how far its point lies under the face (metres), read once
 
 /** A lips or nose point on the face's surface: a body with no skin to read it from (a hand-built head) gives a point
@@ -35,7 +34,7 @@ function facePoint(world, ref, name) {
   const head = jointPoint(rig, 'head'), out = point.clone().sub(head);
   const depths = sunk.get(rig) ?? sunk.set(rig, {}).get(rig);
   if (depths[name] === undefined) {
-    const surface = surfaceAlong(shapeOf(world, ref), FACE, head, out, 0.04);
+    const surface = surfaceAlong(shapeOf(world, ref), head, out);
     depths[name] = surface ? Math.max(0, surface.distanceTo(head) - out.length()) : 0;
   }
   return point.addScaledVector(out.normalize(), depths[name]);
