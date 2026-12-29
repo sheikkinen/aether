@@ -1,0 +1,141 @@
+// How far a point is from a body's skin (B-35): the one measure. Read from the skin's own triangles: the distance to the
+// nearest one, inside when the point lies behind it (its outward face). Each triangle rides on the bone its skin follows,
+// kept in that bone's frame, so the measure needs no new skin after a joint turns; each bone's triangles sit in a grid
+// of small cells, so only the few nearby are read.
+import * as T from '../vendor/three.module.js';
+import {bodyMeshes, bodyShape, skinSegment, SEGMENT_IDS} from './overlap.js';
+
+const V = () => new T.Vector3();
+const CELL = 0.02;          // metres: the grid's cell
+const RINGS = 8;            // cells: the farthest the search looks (16 cm); beyond, a point counts as that far out
+const FAR = CELL * RINGS;
+export const NEAR = 0.05;   // metres: read exactly this far out; a point farther from the skin is only 'clear', unless it lies in a core
+const PART_OF = Object.fromEntries(SEGMENT_IDS.map(id => [id, id]));
+
+/** The node a skin vertex follows rigidly: its heaviest bone on a skin, the mesh itself for a shape. */
+function carrierOf(mesh, i) {
+  if (!mesh.isSkinnedMesh) return mesh;
+  const {skinIndex, skinWeight} = mesh.geometry.attributes;
+  let best = 0;
+  for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
+  return mesh.skeleton.bones[skinIndex.getComponent(i, best)];
+}
+
+const cellKey = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+const cellOf = value => Math.floor(value / CELL);
+
+/** One carrier's triangles in its own frame, their outward normals and grid. A carrier is one bone, so one segment. */
+function pieceOf(node, triangles, capsule) {
+  const back = node.matrixWorld.clone().invert(), corners = new Float32Array(triangles.length * 9), normals = new Float32Array(triangles.length * 3);
+  const grid = new Map(), centre = V(), box = new T.Box3(), tri = new T.Triangle();
+  triangles.forEach(({points}, k) => {
+    const [a, b, c] = points.map(p => p.clone().applyMatrix4(back));
+    a.toArray(corners, k * 9); b.toArray(corners, k * 9 + 3); c.toArray(corners, k * 9 + 6);
+    tri.set(a, b, c).getNormal(centre).toArray(normals, k * 3);
+    box.setFromPoints([a, b, c]);
+    for (let x = cellOf(box.min.x); x <= cellOf(box.max.x); x++) for (let y = cellOf(box.min.y); y <= cellOf(box.max.y); y++)
+      for (let z = cellOf(box.min.z); z <= cellOf(box.max.z); z++) {
+        const key = cellKey(x, y, z);
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(k);
+      }
+  });
+  const core = capsule ? {line: new T.Line3(capsule.a.clone().applyMatrix4(back), capsule.b.clone().applyMatrix4(back)), radius: capsule.radius} : null;
+  const bounds = new T.Box3().setFromArray(corners), sphere = bounds.getBoundingSphere(new T.Sphere());
+  return {node, segment: triangles[0].segment, core, corners, normals, grid, sphere, seen: new Uint32Array(triangles.length), stamp: 0, inverse: new T.Matrix4(), posedAs: new T.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)};
+}
+
+/** A figure's skin, read once as posed now: its triangles grouped by the node each one follows. */
+export function skinOf(rig) {
+  rig.actor.updateMatrixWorld(true);
+  const byNode = new Map();
+  for (const {mesh, segment} of bodyMeshes(rig)) {
+    const g = mesh.geometry, count = g.attributes.position.count, index = g.index ? g.index.array : null;
+    const at = Array.from({length: count}, (_, i) => (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(g.attributes.position, i)).applyMatrix4(mesh.matrixWorld));
+    const total = index ? index.length : count;
+    for (let k = 0; k < total; k += 3) {
+      const ids = index ? [index[k], index[k + 1], index[k + 2]] : [k, k + 1, k + 2], part = segment ?? skinSegment(mesh, ids[0]);
+      if (!part) continue;   // a second arm's triangle
+      const node = carrierOf(mesh, ids[0]);
+      if (!byNode.has(node)) byNode.set(node, []);
+      byNode.get(node).push({points: ids.map(i => at[i]), segment: PART_OF[part]});
+    }
+  }
+  const capsules = new Map(bodyShape(rig).capsules.filter(capsule => capsule.radius > 0).map(capsule => [capsule.id, capsule]));
+  return {pieces: [...byNode].map(([node, triangles]) => pieceOf(node, triangles, capsules.get(triangles[0].segment)))};
+}
+
+const tri = new T.Triangle(), a = V(), b = V(), c = V(), closest = V(), local = V(), toward = V(), normal = V();
+
+/** The nearest triangle of one piece to a local point, no farther than `limit`: {gap, inside, segment} or null. */
+function nearestIn(piece, p, limit) {
+  piece.stamp = (piece.stamp + 1) >>> 0;
+  const [cx, cy, cz] = [cellOf(p.x), cellOf(p.y), cellOf(p.z)];
+  let best = null;
+  for (let ring = 0; ring <= RINGS; ring++) {
+    if (best && best.gap <= (ring - 1) * CELL) break;
+    if ((ring - 1) * CELL > limit) break;
+    for (let x = -ring; x <= ring; x++) for (let y = -ring; y <= ring; y++) {
+      const edge = Math.abs(x) === ring || Math.abs(y) === ring, step = edge ? 1 : 2 * ring;   // inside the shell: only its two faces
+      for (let z = -ring; z <= ring; z += Math.max(1, step)) {
+        const list = piece.grid.get(cellKey(cx + x, cy + y, cz + z));
+        if (list) best = readCell(piece, list, p, best);
+      }
+    }
+  }
+  return best && best.gap <= limit ? best : null;
+}
+
+/** The nearest of one cell's triangles not yet read, against the best so far; a tie goes to the face looking at p. */
+function readCell(piece, list, p, best) {
+  for (const k of list) {
+    if (piece.seen[k] === piece.stamp) continue;
+    piece.seen[k] = piece.stamp;
+    tri.set(a.fromArray(piece.corners, k * 9), b.fromArray(piece.corners, k * 9 + 3), c.fromArray(piece.corners, k * 9 + 6));
+    const gap = tri.closestPointToPoint(p, closest).distanceTo(p);
+    if (best && gap > best.gap + 1e-5) continue;
+    toward.subVectors(p, closest);
+    const facing = toward.dot(normal.fromArray(piece.normals, k * 3)), lean = gap > 1e-9 ? Math.abs(facing) / gap : 1;
+    if (best && gap > best.gap - 1e-5 && lean <= best.lean) continue;
+    best = {gap, inside: facing < 0, segment: piece.segment, lean};
+  }
+  return best;
+}
+
+/** The piece's inverse frame and world centre, worked out again only when its node has moved. */
+function inverseOf(piece) {
+  if (!piece.posedAs.equals(piece.node.matrixWorld)) {
+    piece.posedAs.copy(piece.node.matrixWorld);
+    piece.inverse.copy(piece.node.matrixWorld).invert();
+    piece.centre = piece.sphere.center.clone().applyMatrix4(piece.node.matrixWorld);
+  }
+  return piece.inverse;
+}
+
+/** The nearest skin to a world point within `reach` over the pieces read: {gap, inside, segment} or null. */
+function nearestSkin(skin, p, reach, only) {
+  let best = null;
+  for (const piece of skin.pieces) {
+    if (only && !only.has(piece.segment)) continue;
+    const limit = best ? best.gap : reach;
+    const inverse = inverseOf(piece);
+    if (piece.centre.distanceTo(p) - piece.sphere.radius > limit) continue;
+    const found = nearestIn(piece, local.copy(p).applyMatrix4(inverse), limit);
+    if (found && (!best || found.gap < best.gap)) best = found;
+  }
+  return best;
+}
+
+/** Whether a world point lies in the core of a piece (inside its segment's tube): there it may be deep in the body. */
+function inCore(skin, p, only) {
+  return skin.pieces.some(piece => piece.core && (!only || only.has(piece.segment)) && (inverseOf(piece), piece.centre.distanceTo(p) < piece.sphere.radius)
+    && piece.core.line.closestPointToPoint(local.copy(p).applyMatrix4(inverseOf(piece)), true, closest).distanceTo(local) < piece.core.radius);
+}
+
+/** How deep a world point is inside a body's skin, metres (negative: outside), and the segment of the skin nearest it.
+ * Exact within `near` of the skin (NEAR unless given); a point farther out reads -near. The body's bones must be posed (matrixWorld current).
+ * `only` limits the read to some segments. */
+export function skinDepth(skin, p, only = null, near = NEAR) {
+  const best = nearestSkin(skin, p, near, only) ?? (inCore(skin, p, only) ? nearestSkin(skin, p, FAR, only) : null);
+  return best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
+}
