@@ -1,7 +1,8 @@
 // The report on the real skin (B-35): for each pair of figures, how deep each body part goes into the other's skin, read
 // from the skin's own triangles (skin-distance.js), and how near their trunks are. The one rule: parts a pair word asks
 // to touch may press up to SOFT; all others keep CLEAR. A figure's forearms and hands against its own trunk keep
-// CLEAR too. These lines only say what is; nothing here moves a figure.
+// CLEAR too, unless the scene lays that hand on its own body (a reach to its own anchor): then SOFT. These lines only say what is; nothing here moves a figure.
+import {firmContacts, ownAsked} from './solid-model.js';
 import {bodyShape, segmentName, TRUNK} from './overlap.js';
 import {askedContacts, SOFT} from './asked.js';
 import {skinDepth, skinOf} from './skin-distance.js';
@@ -45,7 +46,7 @@ const faultWords = fault => `${fault.from}'s ${segmentName(fault.part)} ${cm(fau
  * far the worst part goes past what it may (cm; 0 when every part keeps the rule): {lines, past}. */
 export function skinLines(state, rigs, list) {
   const count = state.figures.length, names = state.figures.map(figure => figure.name);
-  const skins = rigs.slice(0, count).map(skinOf), points = rigs.slice(0, count).map(pointsOf), asked = askedContacts(list), lines = [];
+  const skins = rigs.slice(0, count).map(skinOf), points = rigs.slice(0, count).map(pointsOf), asked = firmContacts(list), lines = [];
   let past = 0;
   const worse = faults => { for (const fault of faults) past = Math.max(past, (fault.depth - fault.allowed) * 100); };
   for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
@@ -65,8 +66,9 @@ export function skinLines(state, rigs, list) {
   }
   for (let k = 0; k < count; k++) {
     const own = points[k].filter(p => OWN_REACH.has(p.segment));
-    const faults = [...deepestBySegment(own, skins[k], ARMS)].filter(([, {depth, into}]) => depth > CLEAR && TRUNK.has(into))
-      .map(([part, {depth, into: segment}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR}));
+    const laid = ownAsked(list).get(k) ?? new Set(), allow = part => laid.has(part) ? SOFT : CLEAR;   // a hand the scene lays on its own body
+    const faults = [...deepestBySegment(own, skins[k], ARMS)].filter(([part, {depth, into}]) => depth > allow(part) && TRUNK.has(into))
+      .map(([part, {depth, into: segment}]) => ({from: names[k], part, own: true, segment, depth, allowed: allow(part)}));
     worse(faults);
     if (faults.length) lines.push(`skin: ${faults.sort((x, y) => y.depth - x.depth).map(faultWords).join('; ')}`);
   }

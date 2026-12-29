@@ -14,7 +14,7 @@ const ORDER = Object.fromEntries(JOINTS.map(([id], i) => [id, i]));
 const TRUNK_JOINTS = new Set(['spine', 'chest']);   // tried after the limbs: a trunk turn moves both arms
 const START_STEP = 8, LAST_STEP = 0.5;              // degrees
 export const ROUNDS = 40;                           // the cap: rounds, so the result never depends on the machine
-const CHECKS = 2;                                   // full checks after the search, each followed by a shorter search
+const CHECKS = 4;                                   // full checks after the search, each followed by a shorter search
 const STRAY = 20;                                   // degrees from where the phases left a joint that cost as much as 1 cm² of overlap
 
 /** The joints that move a segment of a figure: the one carrying it and those above it, root left out; limbs first. */
@@ -69,17 +69,6 @@ function nudge(run, [k, joint], step, now) {
   return best;
 }
 
-/** Undo a round's turns from the last back until every met constraint is met again; each turn undone marks its joint
- * held (it moves something a constraint needs), so it is never turned again. */
-function undoBreaking(run, world, kept, turned, held) {
-  for (const {k, joint, was} of turned.slice().reverse()) {
-    if (kept.every(c => measure(world, c).met)) return;
-    run.figures[k].joints[joint] = was;
-    run.repose(k);
-    held.add(`${k}:${joint}`);
-  }
-}
-
 /** The largest change the pass made to one joint: {figure, joint, degrees}. */
 function largestTurn(run) {
   let largest = {figure: null, joint: null, degrees: 0};
@@ -92,22 +81,26 @@ function largestTurn(run) {
 
 /** Run the pass on a solved world; `kept` are the constraints met before it. Gives {line, rounds, turns, largest, worst}. */
 export function solidPass(world, kept) {
-  const run = setUp(world), held = new Set();
+  const run = setUp(world), blockedAt = new Map();   // per step, the joints whose turn broke a met constraint
   run.figures.forEach(figure => { figure.joints ??= {}; });
   let now = run.score(), rounds = 0;
   const before = now.overlap.worst, turnedAll = [];
   for (let check = 0; check <= CHECKS; check++) {   // after each search, the full check adds what it missed
-    if (check) { if (!run.sharpen()) break; now = run.score(); }
+    if (check) { const added = run.sharpen(); if (process.env.SOLID_DEBUG) console.error('check', check, 'added', added); if (!added) break; now = run.score(); if (process.env.SOLID_DEBUG) console.error('worst', JSON.stringify(now.overlap.worst)); }
     let step = check ? START_STEP / 2 : START_STEP;
     while (rounds < ROUNDS && step >= LAST_STEP && now.overlap.total > 0) {
       rounds++;
       const start = now.total, turned = [];
-      for (const target of candidates(now.overlap.over, run.carriers).filter(([k, joint]) => !held.has(`${k}:${joint}`))) {
+      const blocked = blockedAt.get(step) ?? blockedAt.set(step, new Set()).get(step);
+      for (const target of candidates(now.overlap.over, run.carriers).filter(([k, joint]) => !blocked.has(`${k}:${joint}`))) {
         const was = (run.figures[target[0]].joints[target[1]] ?? [0, 0, 0]).slice(), after = nudge(run, target, step, now);
-        if (after.total < now.total) { now = after; turned.push({k: target[0], joint: target[1], was}); }
+        if (after.total >= now.total) continue;
+        if (kept.every(c => measure(world, c).met)) { now = after; turned.push({k: target[0], joint: target[1], was}); continue; }
+        run.figures[target[0]].joints[target[1]] = was;   // the turn left a met constraint unmet: back, and not at this step again
+        run.repose(target[0]);
+        blocked.add(`${target[0]}:${target[1]}`);
       }
-      if (turned.length && kept.some(c => !measure(world, c).met)) { undoBreaking(run, world, kept, turned, held); now = run.score(); }
-      turnedAll.push(...turned.filter(({k, joint}) => !held.has(`${k}:${joint}`)));
+      turnedAll.push(...turned);
       if (now.total >= start - 1e-6) step /= 2;
     }
   }
@@ -118,7 +111,7 @@ export function solidPass(world, kept) {
 export function solidLine(result, figures) {
   const who = k => figures[k].name ?? `figure${k + 1}`, {worst, largest} = result;
   const moved = result.turns ? `, ${result.turns} turns in ${result.rounds} rounds, largest ${largest.figure}'s ${largest.joint} ${largest.degrees.toFixed(0)}°` : '';
-  if (!worst.pair) return `solid: clear${moved}`;
+  if (!worst.pair || worst.depth < worst.pair.rule * 100 + 0.05) return `solid: clear${moved}`;   // within the rule; the pass aims a little inside
   const {i, j, part, into} = worst.pair;
-  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${worst.pair.allowed > 0.01 ? ' (asked)' : ''}${moved}`;
+  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${worst.pair.rule > 0.01 ? ' (asked)' : ''}${moved}`;
 }

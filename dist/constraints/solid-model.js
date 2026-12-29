@@ -11,12 +11,12 @@ import {ARMS, skinFor} from './skin-contact.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const CLEAR = 0.005;      // metres into the skin that still counts as clear
 const REACHING = ['forearmL', 'forearmR', 'handL', 'handR'];
-const READ = 0.04;               // metres: how far the pass reads the skin exactly; a point deeper than this is found only
+const READ = 0.07;               // metres: how far the pass reads the skin exactly; a point deeper than this is found only
                                  // inside a core, so it must cover SOFT and a margin
 const AIM = 0.003;                // metres: the pass aims this far inside the rule, for the skin between its sample points
 const NEAR_TUBES = 0.02;         // metres: two parts whose tubes are farther apart than their reach plus this cannot touch
 
-const SAMPLES_PER_PART = 48;   // surface points kept per segment, spread over it
+const SAMPLES_PER_PART = 120;  // surface points kept per segment, spread over it
 
 /** A figure's segments read from its skin as posed now: per segment its tube (radius, two ends) and a spread of its
  * surface points, all in the frame of the joint that carries it, so they follow the joint without the skin. */
@@ -53,14 +53,34 @@ function segmentGap(a1, b1, a2, b2) {
   return p1.distanceTo(p2);
 }
 
-/** The figure pairs' asked contacts, both ways: "i:j" (any order) to the set of "i's segment|j's segment". */
+/** The figure pairs' asked contacts, both ways: "i:j" (any order) to the set of "i's segment|j's segment"; and "own:i" to
+ * the hands figure i lays on its own body. */
+/** The asked contacts a body can give way in: a head is bone under thin skin, so a face never presses into anything,
+ * not even in a kiss (its lips meet at the surface); every pair with a head keeps CLEAR. */
+export function firmContacts(list) {
+  return new Map([...askedContacts(list)].map(([key, set]) => [key, new Set([...set].filter(pair => !pair.split('|').includes('head')))]));
+}
+
+/** The hands a scene lays on their own figure's body (a reach whose target is on the same figure): figure index to the
+ * set of its hand segments, which may press SOFT into its own trunk like any asked contact. */
+export function ownAsked(list) {
+  const out = new Map(), HAND = {leftHand: 'handL', rightHand: 'handR'};
+  for (const c of list.filter(each => each.kind === 'reach' && each.end?.kind === 'figure' && each.target?.kind === 'figure')) {
+    if (c.end.index !== c.target.index || !HAND[c.end.point]) continue;
+    if (!out.has(c.end.index)) out.set(c.end.index, new Set());
+    out.get(c.end.index).add(HAND[c.end.point]);
+  }
+  return out;
+}
+
 export function askedBothWays(list) {
   const out = new Map();
-  for (const [key, set] of askedContacts(list)) {
+  for (const [key, set] of firmContacts(list)) {
     const [i, j] = key.split(':');
     out.set(`${i}:${j}`, set);
     out.set(`${j}:${i}`, new Set([...set].map(pair => pair.split('|').reverse().join('|'))));
   }
+  for (const [index, hands] of ownAsked(list)) out.set(`own:${index}`, hands);
   return out;
 }
 
@@ -80,16 +100,16 @@ function pastAllowance(placed, rigs, asked) {
       if (!nearAny(tube, others)) continue;
       for (const p of tube.points) {
         const {depth, segment} = skinDepth(skin, p, null, READ);
-        const allowed = (touching.has(`${part}|${segment}`) ? SOFT : CLEAR) - AIM;
-        if (segment && depth > allowed) note({i, j, part, into: segment, allowed}, depth);
+        const rule = touching.has(`${part}|${segment}`) ? SOFT : CLEAR, allowed = rule - AIM;
+        if (segment && depth > allowed) note({i, j, part, into: segment, allowed, rule}, depth);
       }
     }
   }));
   placed.forEach((tubes, i) => {
     const skin = skinFor(rigs[i]);
     for (const part of REACHING) for (const p of tubes.get(part)?.points ?? []) {
-      const {depth, segment} = skinDepth(skin, p, ARMS, READ);
-      if (TRUNK.has(segment) && depth > CLEAR - AIM) note({i, j: i, part, into: segment, allowed: CLEAR - AIM}, depth);
+      const {depth, segment} = skinDepth(skin, p, ARMS, READ), rule = asked.get(`own:${i}`)?.has(part) ? SOFT : CLEAR;
+      if (TRUNK.has(segment) && depth > rule - AIM) note({i, j: i, part, into: segment, allowed: rule - AIM, rule}, depth);
     }
   });
   return found;
@@ -123,7 +143,8 @@ export function addMissed(rigs, tubes, asked) {
         const tube = byPart.get(p.segment);
         if (!tube || (i === j && !REACHING.includes(p.segment))) continue;
         const {depth, segment} = i === j ? skinDepth(skin, p.at, ARMS, READ) : skinDepth(skin, p.at, null, READ);
-        const allowed = i === j ? (TRUNK.has(segment) ? CLEAR : Infinity) : touching.has(`${p.segment}|${segment}`) ? SOFT : CLEAR;
+        const own = asked.get(`own:${i}`)?.has(p.segment) ? SOFT : CLEAR;
+        const allowed = i === j ? (TRUNK.has(segment) ? own : Infinity) : touching.has(`${p.segment}|${segment}`) ? SOFT : CLEAR;
         if (!segment || depth <= allowed) continue;
         tube.points.push(p.at.clone().applyMatrix4(tube.node.matrixWorld.clone().invert()));
         added++;
