@@ -11,6 +11,7 @@ import {stageScene} from './stage.js';
 import {colourPass, depthPass, posePass, softwareView} from './passes.js';
 import {errorLines, sceneFromHash} from './render-link.js';
 import {loadForScene, loadServedLocals, texturesFor} from './page-files.js';
+import {pageAether} from './api-page.js';
 
 const $ = id => document.getElementById(id);
 const PASSES = [['rgb', 'Colour'], ['depth', 'Depth'], ['pose', 'Pose']];
@@ -116,5 +117,6 @@ async function main() {
   document.title = 'Aether render: ' + $('status').textContent.replace('Status: ', '');
 }
 
+window.aether = pageAether();   // B-34: the handle for outside code (dist/api.js)
 window.addEventListener('hashchange', () => location.reload());
 main();
