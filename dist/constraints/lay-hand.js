@@ -6,6 +6,7 @@
 // the real skin (skin-contact.js).
 import * as T from '../vendor/three.module.js';
 import {reachFigure} from './hands.js';
+import {clearPath} from './clear-path.js';
 import {handGap, handSpot, pointOf} from './pair-place.js';
 import {LIMIT as SOFT} from './skin-distance.js';   // B-35: one limit for every part
 import {builtOf} from './points.js';
@@ -26,7 +27,7 @@ export const armOf = point => ['upperArm', 'forearm', 'hand'].map(part => part +
 
 /** Lay one hand on its partner: each way and elbow word tried, keeping the first whose hand lies within HAND_GAP with
  * its arm no deeper than the skin's give in the partner; else the lowest gap plus press. */
-export function layHand(world, job, tries = TRIES, {again = false} = {}) {
+export function layHand(world, job, tries = TRIES, {again = false, cleared = false} = {}) {
   tries = tries.map(each => (each && typeof each === 'object' ? each : {elbow: each}));   // a list of elbow words (carry.js) is a list of tries
   const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints);
   if (again && layScore(world, job).done) return;   // laid again: a hand lying well stays
@@ -37,6 +38,7 @@ export function layHand(world, job, tries = TRIES, {again = false} = {}) {
   }
   if (best) entry.joints = best.joints;
   world.refresh(job.hand);
+  if (!cleared && !again) clearPath(world, job, armOf(job.hand.point), () => layHand(world, job, tries, {cleared: true}));   // B-36: on the first laying only; a hand laid again keeps the room made
 }
 
 /** The best of each way and elbow word for one lift of the hand off the skin (metres), against the best so far. */

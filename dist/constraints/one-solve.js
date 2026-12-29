@@ -111,7 +111,6 @@ function setUp(world, list) {
   const lowestBall = k => Math.min(...balls[k].map((ball, b) => at[k][b].y - ball.radius));
   const floorOffset = new Map(grounded.map(k => [k, lowestBall(k) - lowestReal(world.rigs[k])]));
   const contacts = contactsOf(rigs, balls, at);
-  moveApart(world, figures, balls, at);
   const ballCount = balls.reduce((sum, each) => sum + each.length, 0);
   const size = contacts.length + terms.length + partCounts.reduce((sum, n) => sum + n, 0) + grounded.length + 2 * ballCount + unknowns.length;
   const labels = [...contacts.map(touch => `place ${touch.i} ${touch.point}`), ...terms.flatMap((c, t) => [c.kind, ...Array.from({length: partCounts[t]}, (_, q) => `${c.kind} part ${q}`)]),

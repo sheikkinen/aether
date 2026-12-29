@@ -7,6 +7,7 @@
 import {closePair, handGap, ownWay, pointOf, shapeOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
 import {TRUNK} from './overlap.js';
 import {HAND_GAP, layHand} from './lay-hand.js';
+import {LIMIT} from './skin-distance.js';
 
 const TRUNKS_GAP = 2;   // cm: trunks this far apart, or closer, touch
 const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behind: on the belly, then further to the side
@@ -56,7 +57,8 @@ function layAll(world, c, again) {
 /** Hold an embrace again after a later move (a pose quality, a kiss, a look; B-33), the way an attach is held again: the
  * pair stepped together if the trunks came apart, then only the hands it took off the partner or pushed in laid again. */
 export function wrapAgain(world, c) {
-  if (-trunkDepth(world, c.a, c.b) * 100 > TRUNKS_GAP) closePair(world, c.a, c.b);   // an arch leaned a trunk away
+  const depth = trunkDepth(world, c.a, c.b);
+  if (-depth * 100 > TRUNKS_GAP || depth > LIMIT) closePair(world, c.a, c.b);   // an arch leaned a trunk away, or a lean pressed it in (B-36)
   layAll(world, c, true);
 }
 
