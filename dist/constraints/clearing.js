@@ -1,13 +1,14 @@
 // The clearing pass (B-37 phase 4, the outside view's recommendation): after the pair words, the one penalty on the ball
 // bodies (body-overlap.js overlapTotal) is lowered by steps down its slope over the joints of the parts that overlap and
-// the figures' roots. Every constraint already met stays met, and every touch a pair word declares (a
-// hand on its partner, two trunks, two heads, a body on the arms that carry it; pairs.js declaredTouches) is held at 0.
-// Then the real skin judges (skin-report.js); where it finds a part past the one limit, its deepest point is added as a
-// temporary pair of balls (one on each figure, bound as their nearest balls are) and the pass runs once more. The balls
-// stand in for the skin and miss some of it; the judge's point is what they missed.
+// the figures' roots. Every constraint already met stays met, a foot on the floor within the one limit of it, and every
+// touch a pair word declares (a hand on its partner, two trunks, two heads, a body on the arms that carry it;
+// pairs.js declaredTouches) is held at 0. Then the real skin judges (skin-report.js); where it finds a part past the
+// one limit, its deepest point is added as a temporary pair of balls and the pass runs once more. The balls stand in
+// for the skin and miss some of it; the judge's point is what they missed. Pushing that point away from the nearest
+// ball it went into can, on a thin part, drive it through to the far side: the judge reads it again after.
 import * as T from '../vendor/three.module.js';
 import {JOINTS} from '../rig.js';
-import {gapBetween, overlapTotal, placedBody} from './body-overlap.js';
+import {gapBetween, LIMIT, overlapTotal, placedBody} from './body-overlap.js';
 import {measure} from './measure.js';
 import {segmentOfJoint} from './overlap.js';
 import {placeBound} from './ball-binding.js';
@@ -42,7 +43,7 @@ function faultPair(bodies, fault) {
   const offset = fault.at.clone().sub(going[1]).applyQuaternion(nodeTurn(going[0].bound).invert());
   const pair = [{index: fault.figures[0], part: fault.part, radius: 0.001, bound: going[0].bound, offset},   // the deepest point itself
     {index: fault.figures[1], part: fault.segment, radius: into[1].distanceTo(fault.at) + fault.depth, bound: into[0].bound, offset: new T.Vector3()}];   // round the nearest ball it went into, reaching as far past the point as the point is deep: cleared only by moving the point out, away from that ball
-  return pair.every(Boolean) ? pair : null;
+  return pair;
 }
 
 /** The turn of the bone carrying most of a bound ball, as posed now. */
@@ -94,7 +95,7 @@ function coordinates(bodies, figures, extra) {
   return out;
 }
 
-/** A coordinate's value now (degrees; a root's along-the-floor offset in its turn-size units) and a setter. */
+/** A coordinate's value now (degrees; a root's offset in its turn-size units) and a setter. */
 function access(world, {index, joint, axis, root}) {
   const figure = world.state.figures[index];
   if (root !== undefined) return {get: () => figure.position[root] / SHIFT_PER_DEGREE, set: value => { figure.position[root] = value * SHIFT_PER_DEGREE; }};
@@ -122,8 +123,12 @@ function slope(world, coords, values, penalize) {
 }
 
 /** Lower the penalty by steps down its slope over all the coordinates at once, each step the largest turn (coarse to
- * fine) that lowers it with every kept constraint still met; returns the penalty left. */
+ * fine) that lowers it with every kept constraint still met and every foot within the one limit of the floor it stood
+ * on; returns the penalty left. */
 function lower(world, kept, figures, extra, touches) {
+  const start = new Map(kept.map(c => [c, measure(world, c)]));
+  const holds = () => kept.every(c => { const now = measure(world, c);   // met; a foot on the floor is a touch, held within the one limit of where it was
+    return now.met && (c.kind !== 'on_ground' || now.miss <= start.get(c).miss + LIMIT * 100); });
   const penalize = () => penalty(world, figures, extra, touches).total;
   let now = penalty(world, figures, extra, touches);
   for (let round = 0; round < ROUNDS && now.total > 0; round++) {
@@ -134,7 +139,7 @@ function lower(world, kept, figures, extra, touches) {
     for (const turn of TURNS) {
       setAll(world, coords, values.map((value, k) => value - (grad[k] / steepest) * turn));
       const after = penalize();
-      if (after < now.total - BETTER && kept.every(c => measure(world, c).met)) { moved = true; break; }
+      if (after < now.total - BETTER && holds()) { moved = true; break; }
     }
     if (!moved) { setAll(world, coords, values); break; }
     now = penalty(world, figures, extra, touches);

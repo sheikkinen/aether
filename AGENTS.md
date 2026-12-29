@@ -234,7 +234,7 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   0.5 cm. A pair word names the parts it brings together (an embrace: each hand on its partner and the two trunks; a
   kiss: the two heads; a carry: the carried body on the parts that bear it), and those touches aim at 0. After the
   pair words, one clearing pass turns the joints of the parts that overlap, and moves the roots, to lower the summed
-  overlap, keeping every met constraint met and every declared touch at 0. Then the real skin judges (`skin:` lines);
+  overlap, keeping every met constraint met, a foot on the floor within 0.5 cm of it, and every declared touch at 0. Then the real skin judges (`skin:` lines);
   where a part is past the limit, its deepest point goes back to the pass once as a pair of extra balls. One figure's
   parts that always touch (an upper arm and its chest) are found by sampling poses, not listed.
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
@@ -249,8 +249,8 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
   into another figure's ball in red, a ball in another part of its own body in orange, and a report line `balls: ...`.
   A character's balls are fitted on its first run (under a minute) and kept in the system temp folder
-  (`aether-balls/`), finer on the hands and head. They sit about 1 cm inside the skin, so balls apart can still be skin
-  touching: the `skin:` lines judge.
+  (`aether-balls/`), finer on the hands and head. They reach to within about 1 cm of the skin, so balls apart can still be
+  skin touching: the `skin:` lines judge.
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
   two-figure pair word on skinned bodies takes longer, 20 s to about a minute, with the clearing pass): use it to try placements before a render.
 
@@ -417,7 +417,7 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 | `how is one of cradle, over_shoulder` | use one of the words listed (the first is the default) |
 | `warning: resolution ... will not open in the studio` | use one of 1280x720, 1024x1024, 1536x1024, 1024x1536, 1920x1080 |
 
-Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); nothing stops a hand inside a body, but the `overlap:` and `skin:` lines say so. A scene file name and every
+Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); in a scene without a pair word nothing stops a hand inside a body, but the `overlap:` and `skin:` lines say so. A scene file name and every
 file it names (backgrounds, `local:` bodies) are relative to the scene's folder.
 
 ## 10. Recipes
