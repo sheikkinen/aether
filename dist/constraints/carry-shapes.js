@@ -31,8 +31,7 @@ export const SUPPORTS = Object.freeze({
 });
 
 /** Each carry: `joints` the carried pose; `arms` where the carrier's hands go first; `along` and `facing` the carried
- * line and front in the carrier's frame; `first` where the first support goes; `fit` how far it may slide along the
- * carrier's front to keep clear of it; `rests` what rests on what; `holds` the carrier's hands on the carried body and
+ * line and front in the carrier's frame; `first` where the first support goes; `rests` what rests on what; `holds` the carrier's hands on the carried body and
  * `hugs` the carried hands on the carrier (each a hand and its ways: a ray's segments, start and way out); `limp` a
  * carried hand laid by its own side. */
 const BACK = 50 * Math.PI / 180;   // over the shoulder: how far the carried trunk leans back from straight down
@@ -47,7 +46,6 @@ export const CARRIED = Object.freeze({
     along: (world, a, axes) => forearm(world, a, 'R').sub(forearm(world, a, 'L')).normalize().addScaledVector(axes.up, -0.15),   // upper back to knees: left arm to right
     facing: axes => axes.up.clone().addScaledVector(axes.front, -0.5),            // chest up and toward the carrier
     first: (world, a, axes) => forearm(world, a, 'L').addScaledVector(axes.up, 0.16),
-    fit: [0, 0.2],
     rests: [{name: 'back on left forearm', parts: ['chest', 'belly'], on: ['forearmL', 'handL']},
       {name: 'knees on right forearm', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR', 'handR']}],
     holds: [
@@ -70,8 +68,6 @@ export const CARRIED = Object.freeze({
     along: (world, a, axes) => axes.up.clone().negate().multiplyScalar(Math.cos(BACK)).addScaledVector(axes.front, -Math.sin(BACK)),   // pelvis to chest, back from straight down
     facing: axes => axes.front.clone(),                                           // the carried front toward the carrier's back
     first: (world, a, axes) => jointPoint(builtOf(world, a), 'shoulderR').addScaledVector(axes.left, -0.07).addScaledVector(axes.up, 0.16),
-    fit: [-0.08, 0.2],
-    backOff: true,                                                               // a fuller body slides back down his back
     rests: [{name: 'belly on right shoulder', parts: ['pelvis', 'belly'], on: ['upperArmR', 'chest']}],
     holds: [{hand: 'rightHand', ways: ['R', 'L'].flatMap(side => [0.6, 0.45].map(share => ({segments: new Set(['thigh' + side]), radius: 0.04,   // over the back of a thigh
       from: (world, b) => limbAxis(world, b, 'hip' + side, 'knee' + side, share), way: (world, b, axes) => axes.front.clone()})))}],
