@@ -1,19 +1,18 @@
-// Solid bodies, the model (B-35): each figure's 18 segments as tubes whose radius is read once from its skin, carried
-// rigidly by the joint each hangs on, so a test after a joint turn needs no skin. Which pairs of segments may touch
-// comes from what the scene asks (pair words: their own measure judges those), the rest must stay clear; a figure's
-// forearms and hands are kept out of its own trunk. The pass enforces what the report checks, no more. Depth is the report's: a segment's surface points inside another's tube.
+// Solid bodies, the model (B-35): each figure's segments carry a spread of their surface points (and a tube, used only to
+// skip parts far apart), all in the frame of the bone each rides on, so they follow a joint turn without new skin. The
+// score is the one rule on the real skin (skin-distance.js): a part a pair word asks to touch the other body may press
+// SOFT into it, every other part keeps CLEAR; a figure's forearms and hands keep CLEAR of its own trunk.
 import * as T from '../vendor/three.module.js';
 import {bodyShape, TRUNK} from './overlap.js';
-import {askedContacts} from './asked.js';
+import {askedContacts, SOFT} from './asked.js';
+import {skinDepth} from './skin-distance.js';
+import {ARMS, skinFor} from './skin-contact.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const CLEAR = 0.005;      // metres two tubes may overlap and count as clear (the median radius is not the skin)
-const OWN_TRUNK = 0.04;          // a forearm or hand on its own trunk is a touch up to this (overlap.js OWN_TOUCH)
+export const CLEAR = 0.005;      // metres into the skin that still counts as clear
 const REACHING = ['forearmL', 'forearmR', 'handL', 'handR'];
-
-/** The pairs of one figure's own segments to keep apart: what the report checks, forearms and hands against the
- * trunk (overlap.js selfLine). */
-const OWN_PAIRS = REACHING.flatMap(part => [...TRUNK].map(into => [part, into, OWN_TRUNK]));
+const READ = 0.01;               // metres: how far out the pass reads the skin exactly (it only needs what is past CLEAR)
+const NEAR_TUBES = 0.02;         // metres: two parts whose tubes are farther apart than their reach plus this cannot touch
 
 const SAMPLES_PER_PART = 48;   // surface points kept per segment, spread over it
 
@@ -52,47 +51,57 @@ function segmentGap(a1, b1, a2, b2) {
   return p1.distanceTo(p2);
 }
 
-const q = V(), line = new T.Line3();
-/** How deep one segment's surface points go into another's tube past what they may (metres; 0 when clear): the
- * report's own measure (overlap.js `deepest`), on points that follow their joint. */
-export function overlapPast(part, into, allowed) {
-  if (!part || !into) return 0;
-  if (segmentGap(part.a, part.b, into.a, into.b) > part.reach + into.radius - allowed) return 0;   // too far apart to touch
-  line.set(into.a, into.b);
-  let worst = 0;
-  for (const p of part.points) worst = Math.max(worst, into.radius - line.closestPointToPoint(p, true, q).distanceTo(p) - allowed);
-  return worst;
+/** The figure pairs' asked contacts, both ways: "i:j" (any order) to the set of "i's segment|j's segment". */
+export function askedBothWays(list) {
+  const out = new Map();
+  for (const [key, set] of askedContacts(list)) {
+    const [i, j] = key.split(':');
+    out.set(`${i}:${j}`, set);
+    out.set(`${j}:${i}`, new Set([...set].map(pair => pair.split('|').reverse().join('|'))));
+  }
+  return out;
 }
 
-/** Every pair to keep apart in a scene: {i, j, part, into, allowed}, figure i's part against figure j's (i may equal j
- * for a figure's own limbs). Pairs a pair word asks to touch are its own measure's, left out here. */
-export function solidPairs(count, list) {
-  const asked = askedContacts(list), pairs = [];
-  const ids = ['pelvis', 'belly', 'chest', 'head', ...['L', 'R'].flatMap(s => ['upperArm', 'forearm', 'hand', 'thigh', 'shin', 'foot'].map(p => p + s))];
-  for (let i = 0; i < count; i++) {
-    for (const [part, into, allowed] of OWN_PAIRS) pairs.push({i, j: i, part, into, allowed});
-    for (let j = i + 1; j < count; j++) {
-      const touching = asked.get(`${i}:${j}`) ?? new Set();
-      for (const part of ids) for (const into of ids) {   // i's part into j's segment, and j's part into i's segment
-        if (!touching.has(`${part}|${into}`)) pairs.push({i, j, part, into, allowed: CLEAR});
-        if (!touching.has(`${into}|${part}`)) pairs.push({i: j, j: i, part, into, allowed: CLEAR});
+/** Whether a part's tube comes near any of another figure's tubes. */
+const nearAny = (tube, others) => [...others.values()].some(other => segmentGap(tube.a, tube.b, other.a, other.b) <= tube.reach + other.reach + NEAR_TUBES);
+
+/** Each part past what it may, as worst depth per (figure, part, other figure, its segment): key to {pair, depth}. */
+function pastAllowance(placed, rigs, asked) {
+  const found = new Map(), note = (pair, depth) => {
+    const key = `${pair.i}|${pair.part}|${pair.j}|${pair.into}`;
+    if (!found.has(key) || found.get(key).depth < depth) found.set(key, {pair, depth});
+  };
+  placed.forEach((tubes, i) => placed.forEach((others, j) => {
+    if (i === j) return;
+    const skin = skinFor(rigs[j]), touching = asked.get(`${i}:${j}`) ?? new Set();
+    for (const [part, tube] of tubes) {
+      if (!nearAny(tube, others)) continue;
+      for (const p of tube.points) {
+        const {depth, segment} = skinDepth(skin, p, null, READ);
+        const allowed = touching.has(`${part}|${segment}`) ? SOFT : CLEAR;
+        if (segment && depth > allowed) note({i, j, part, into: segment, allowed}, depth);
       }
     }
-  }
-  return pairs;
+  }));
+  placed.forEach((tubes, i) => {
+    const skin = skinFor(rigs[i]);
+    for (const part of REACHING) for (const p of tubes.get(part)?.points ?? []) {
+      const {depth, segment} = skinDepth(skin, p, ARMS, READ);
+      if (TRUNK.has(segment) && depth > CLEAR) note({i, j: i, part, into: segment, allowed: CLEAR}, depth);
+    }
+  });
+  return found;
 }
 
-/** The deepest overlap past what it may among the pairs, with the pairs that overlap: {total (sum of squares, cm²),
- * worst: {pair, depth (cm)}, over: [pairs]}. */
-export function overlapScore(placed, pairs) {
+/** The scene's score by the one rule: {total (sum of squares past allowance, cm²), worst: {pair, depth (cm)}, over:
+ * [pairs]}. */
+export function skinScore(placed, rigs, asked) {
   let total = 0, worst = {pair: null, depth: 0};
   const over = [];
-  for (const pair of pairs) {
-    const depth = overlapPast(placed[pair.i].get(pair.part), placed[pair.j].get(pair.into), pair.allowed) * 100;
-    if (depth <= 0) continue;
-    total += depth * depth;
+  for (const {pair, depth} of pastAllowance(placed, rigs, asked).values()) {
+    total += ((depth - pair.allowed) * 100) ** 2;
     over.push(pair);
-    if (depth > worst.depth) worst = {pair, depth};
+    if (depth * 100 > worst.depth) worst = {pair, depth: depth * 100};
   }
   return {total, worst, over};
 }

@@ -41,10 +41,13 @@ const cm = metres => (metres * 100).toFixed(1);
 const faultWords = fault => `${fault.from}'s ${segmentName(fault.part)} ${cm(fault.depth)} cm into ${fault.own ? 'its own' : fault.into + "'s"} ${segmentName(fault.segment)}`
   + (fault.allowed > CLEAR ? ` (asked, ${cm(fault.allowed)} cm allowed)` : '');
 
-/** The skin lines of a solved scene: one per pair of figures, one per figure with its own arms in its trunk. */
+/** The skin lines of a solved scene, one per pair of figures and one per figure with its own arms in its trunk, and how
+ * far the worst part goes past what it may (cm; 0 when every part keeps the rule): {lines, past}. */
 export function skinLines(state, rigs, list) {
   const count = state.figures.length, names = state.figures.map(figure => figure.name);
   const skins = rigs.slice(0, count).map(skinOf), points = rigs.slice(0, count).map(pointsOf), asked = askedContacts(list), lines = [];
+  let past = 0;
+  const worse = faults => { for (const fault of faults) past = Math.max(past, (fault.depth - fault.allowed) * 100); };
   for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
     const touching = asked.get(`${i}:${j}`) ?? new Set(), faults = [];
     let trunks = -READ;
@@ -55,6 +58,7 @@ export function skinLines(state, rigs, list) {
         if (depth > allowed) faults.push({from: names[from], part, into: names[into], segment, depth, allowed});
       }
     }
+    worse(faults);
     faults.sort((x, y) => (y.depth - y.allowed) - (x.depth - x.allowed));
     const gap = trunks > 0 ? `trunks ${cm(trunks)} cm into each other` : trunks <= -READ ? 'trunks over 5 cm apart' : `trunks ${cm(-trunks)} cm apart`;
     lines.push(`skin: ${names[i]} and ${names[j]}: ${faults.length ? faults.slice(0, SHOWN).map(faultWords).join('; ') + (faults.length > SHOWN ? ` (+${faults.length - SHOWN} more)` : '') : 'clear'}; ${gap}`);
@@ -63,7 +67,8 @@ export function skinLines(state, rigs, list) {
     const own = points[k].filter(p => OWN_REACH.has(p.segment));
     const faults = [...deepestBySegment(own, skins[k], ARMS)].filter(([, {depth, into}]) => depth > CLEAR && TRUNK.has(into))
       .map(([part, {depth, into: segment}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR}));
+    worse(faults);
     if (faults.length) lines.push(`skin: ${faults.sort((x, y) => y.depth - x.depth).map(faultWords).join('; ')}`);
   }
-  return lines;
+  return {lines, past};
 }

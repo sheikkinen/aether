@@ -188,8 +188,9 @@ export function solveScene(state, built, {halo = false} = {}) {
   const solid = solidPass(world, kept);   // B-35: nothing through anything, every met constraint kept
   list.filter(c => c.kind === 'on_ground' && !measure(world, c).met).forEach(c => meetOne(world, c, kept.filter(other => other !== c), 'on_ground'));
   const reported = reportScene(state, built, {halo, world});
-  reported.report.push(solidLine(solid, state.figures), ...skinLines(state, world.rigs, list));   // B-35: the real skin, what is
-  return {...reported, moves, solid};
+  const skin = skinLines(state, world.rigs, list);
+  reported.report.push(solidLine(solid, state.figures), ...skin.lines);   // B-35: the real skin, what is
+  return {...reported, moves, solid, skinPast: skin.past};
 }
 
 /** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */

@@ -30,7 +30,8 @@ export function stageScene(state, built) {
   if (solved) state.constraint_report.push(...readabilityLines(state, solved.moves));   // B-21: solved.report is the same list
   const list = state.constraints?.length ? resolvedConstraints(state) : [], held = heldHands(list), asked = askedContacts(list);   // B-32: asked contacts
   const overlap = overlapLines(state.figures, built.rigs, held, asked, askedLine), arms = armLines(state.figures, built.rigs, asked);   // B-33: arms on their own line
-  const after = [...gripLines(state.figures, built.rigs), ...mouthLines(state.figures, built.rigs), ...overlap.lines, ...arms.lines, ...lightsLines(state.lights)];   // B-34: lights last   // B-25
+  const bodies = solved ? [] : [...overlap.lines, ...arms.lines];   // B-35: a solved scene says it on the real skin (its skin: lines)
+  const after = [...gripLines(state.figures, built.rigs), ...mouthLines(state.figures, built.rigs), ...bodies, ...lightsLines(state.lights)];   // B-34: lights last   // B-25
   if (after.length) (state.constraint_report ??= []).push(...after);
-  return {solved, bounds, lines: solved ? solved.report.slice() : after, overlap: Math.max(overlap.deepest, arms.deepest)};
+  return {solved, bounds, lines: solved ? solved.report.slice() : after, overlap: Math.max(overlap.deepest, arms.deepest), past: solved?.skinPast ?? null};
 }

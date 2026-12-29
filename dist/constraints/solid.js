@@ -1,11 +1,12 @@
 // Solid bodies, the pass (B-35): after the solve's phases, nudge the joints of the limbs that pass through something
-// they may not, one joint and one axis at a time in a fixed order, keeping a nudge only when it lowers the overlap
+// they may not by the one rule on the real skin (solid-model.js), one joint and one axis at a time in a fixed order, keeping a nudge only when it lowers the overlap
 // plus a cost for straying from the pose the phases left; halve the step when nothing helps. A round that leaves a met
 // constraint unmet is undone. Same scene, same result: no randomness, a cap in rounds, never in seconds.
 import {JOINTS} from '../rig.js';
 import {clampJoint, HUMAN_LIMITS} from '../joint-limits.js';
 import {measure} from './measure.js';
-import {overlapScore, placedTubes, solidPairs, tubesOf} from './solid-model.js';
+import {askedBothWays, placedTubes, skinScore, tubesOf} from './solid-model.js';
+import {forgetSkins} from './skin-contact.js';
 import {segmentName} from './overlap.js';
 
 const PARENT = Object.fromEntries(JOINTS.map(([id, , parent]) => [id, parent]));
@@ -34,16 +35,17 @@ function candidates(over, carriers) {
 
 /** The pass's state for one scene: tubes, pairs, the pose it started from, and how to score the scene now. */
 function setUp(world) {
+  forgetSkins(world);   // the skins as the phases left them; they ride on the bones through the pass
   const figures = world.state.figures, rigs = world.rigs.slice(0, figures.length), tubes = rigs.map(tubesOf);
   const carriers = tubes.map(list => new Map(list.map(tube => [tube.id, tube.joint])));
   const start = figures.map(figure => structuredClone(figure.joints ?? {}));
   const placed = rigs.map((rig, k) => placedTubes(rig, tubes[k]));
-  const pairs = solidPairs(figures.length, world.list);
+  const asked = askedBothWays(world.list);
   const stray = () => figures.reduce((sum, figure, k) => sum + Object.entries(figure.joints ?? {}).reduce((own, [joint, angles]) => {
     const was = start[k][joint] ?? [0, 0, 0];
     return own + angles.reduce((acc, angle, axis) => acc + ((angle - was[axis]) / STRAY) ** 2, 0);
   }, 0), 0);
-  const score = () => { const overlap = overlapScore(placed, pairs); return {overlap, total: overlap.total + stray()}; };
+  const score = () => { const overlap = skinScore(placed, rigs, asked); return {overlap, total: overlap.total + stray()}; };
   const repose = k => { world.refresh({kind: 'figure', index: k}); placed[k] = placedTubes(rigs[k], tubes[k]); };
   return {figures, carriers, start, score, repose};
 }
@@ -112,5 +114,5 @@ export function solidLine(result, figures) {
   const moved = result.turns ? `, ${result.turns} turns in ${result.rounds} rounds, largest ${largest.figure}'s ${largest.joint} ${largest.degrees.toFixed(0)}°` : '';
   if (!worst.pair) return `solid: clear${moved}`;
   const {i, j, part, into} = worst.pair;
-  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm (tubes)${moved}`;
+  return `solid: still over: ${who(i)}'s ${segmentName(part)} into ${i === j ? 'its own' : who(j) + "'s"} ${segmentName(into)} ${worst.depth.toFixed(1)} cm${worst.pair.allowed > 0.005 ? ' (asked)' : ''}${moved}`;
 }
