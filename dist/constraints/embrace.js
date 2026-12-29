@@ -71,7 +71,7 @@ export function embraceMiss(world, c) {
     return handGap(shapeFor(job.on), pointOf(world, job.hand, job.hand.point)) * 100;
   });
   const trunks = Math.max(0, -trunkDepth(world, c.a, c.b) * 100), worst = Math.max(...gaps);
-  const parts = jobs.map((job, i) => ({text: `${names[job.hand.index === c.a.index ? 0 : 1]}'s ${SPOKEN[job.hand.point]} ${gaps[i].toFixed(1)} cm`, over: gaps[i] > (c.within ?? HAND_GAP)}));
-  parts.push({text: `trunks ${trunks.toFixed(1)} cm apart`, over: trunks > TRUNKS_GAP});
+  const parts = jobs.map((job, i) => ({text: `${names[job.hand.index === c.a.index ? 0 : 1]}'s ${SPOKEN[job.hand.point]} ${gaps[i].toFixed(1)} cm`, over: gaps[i] > (c.within ?? HAND_GAP), pull: gaps[i] / (c.within ?? HAND_GAP)}));   // pull: B-36
+  parts.push({text: `trunks ${trunks.toFixed(1)} cm apart`, over: trunks > TRUNKS_GAP, pull: Math.max(0, trunks) / TRUNKS_GAP});
   return {miss: Number.isFinite(worst) ? worst : 999, unit: 'cm', tolerance: HAND_GAP, parts};
 }

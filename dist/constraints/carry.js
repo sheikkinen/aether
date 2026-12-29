@@ -111,7 +111,8 @@ export function hugCarrier(world, c) {
 export function carryMiss(world, c) {
   const rests = supportGaps(world, c), names = [c.a, c.b].map(ref => world.state.figures[ref.index].name);
   const standing = Math.abs(entityBounds(world, c.a).min.y - groundUnder(world, c.a)) * 100, lifted = (entityBounds(world, c.b).min.y - groundUnder(world, c.b)) * 100;
-  const parts = rests.map(rest => ({text: `${rest.name} ${rest.gap.toFixed(1)} cm`, over: rest.gap > (c.within ?? REST)}));
-  parts.push({text: `${names[0]} ${standing.toFixed(1)} cm off the floor`, over: standing > FLOOR}, {text: `${names[1]} ${lifted.toFixed(0)} cm up`, over: lifted < OFF});
+  const parts = rests.map(rest => ({text: `${rest.name} ${rest.gap.toFixed(1)} cm`, over: rest.gap > (c.within ?? REST), pull: rest.gap / (c.within ?? REST)}));   // pull: B-36
+  parts.push({text: `${names[0]} ${standing.toFixed(1)} cm off the floor`, over: standing > FLOOR, pull: standing / FLOOR},
+    {text: `${names[1]} ${lifted.toFixed(0)} cm up`, over: lifted < OFF, pull: Math.max(0, OFF - lifted) / OFF});
   return {miss: Math.max(...rests.map(rest => rest.gap)), unit: 'cm', tolerance: REST, parts};
 }

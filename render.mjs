@@ -29,6 +29,8 @@ import {pickWords, runPick} from './node/pick-cli.mjs';
 import {revisionOf} from './dist/pick.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 
 /** Throw the message unless ok. */
 function ensure(ok, message) {
@@ -189,6 +191,13 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
   files.push('keypoints.json', 'scene.yaml', 'revision.txt');
   return files;
 }
+
+/** B-36: each character's ball body is fitted once and kept here between runs (a cache: delete it to fit again). */
+const BALLS = path.join(os.tmpdir(), 'aether-balls');
+globalThis.aetherBallStore = {
+  get: key => { try { return JSON.parse(fs.readFileSync(path.join(BALLS, `${key}.json`), 'utf8')); } catch { return null; } },
+  set: (key, value) => { fs.mkdirSync(BALLS, {recursive: true}); fs.writeFileSync(path.join(BALLS, `${key}.json`), JSON.stringify(value)); },
+};
 
 const OPTIONS = ['--strict', '--debug', '--beats', '--solve-only'];
 let overlapFailed = null;   // B-25: --strict fails on an overlap deeper than 3 cm

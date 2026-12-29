@@ -24,6 +24,7 @@ import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
 import {solidLine, solidPass} from './solid.js';
+import {oneSolve, oneSolveLine} from './one-solve.js';
 import {skinLines} from './skin-report.js';
 import {forgetSkins} from './skin-contact.js';
 import {holdEmbraces, PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
@@ -185,11 +186,12 @@ export function solveScene(state, built, {halo = false} = {}) {
       if (measure(world, c).met && !kept.includes(c)) kept.push(c);
     });
   }
-  const solid = solidPass(world, kept);   // B-35: nothing through anything, every met constraint kept
+  const one = process.env.AETHER_ONE_SOLVE ? oneSolve(world, list) : null;   // B-36 test: one solve in place of the pass
+  const solid = one ? null : solidPass(world, kept);   // B-35: nothing through anything, every met constraint kept
   list.filter(c => c.kind === 'on_ground' && !measure(world, c).met).forEach(c => meetOne(world, c, kept.filter(other => other !== c), 'on_ground'));
   const reported = reportScene(state, built, {halo, world});
   const skin = skinLines(state, world.rigs, list);
-  reported.report.push(solidLine(solid, state.figures), ...skin.lines);   // B-35: the real skin, what is
+  reported.report.push(one ? oneSolveLine(one) : solidLine(solid, state.figures), ...skin.lines);   // B-35: the real skin, what is
   return {...reported, moves, solid, skinPast: skin.past};
 }
 

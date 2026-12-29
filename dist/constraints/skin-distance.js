@@ -141,7 +141,7 @@ function inCore(skin, p, except) {
 export function skinDepth(skin, p, except = null, near = NEAR) {
   const best = nearestSkin(skin, p, near, except) ?? (inCore(skin, p, except) ? nearestSkin(skin, p, FAR, except) : null);
   const read = best ? {depth: best.inside ? best.gap : -best.gap, segment: best.segment} : {depth: -near, segment: null};
-  return deeperInCore(skin, p, except, read);
+  return globalThis.process?.env?.SKIN_NO_CORE ? read : deeperInCore(skin, p, except, read);   // B-36 probe switch
 }
 
 /** Where a body's own parts overlap (an arm lying against its side), the nearest skin may be the other part's, which

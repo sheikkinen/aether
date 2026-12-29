@@ -113,10 +113,14 @@ export function kissHeads(world, c, list = []) {
   list.filter(other => other.kind === 'carry' && refs.some(ref => ref.index === other.b.index)).forEach(carry => hugCarrier(world, carry));
 }
 
+/** How far a value that must reach `least` is from it, in `least`s, with a fifth to spare (0 when there). */
+const atLeast = (value, least) => Math.max(0, 1.2 * least - value) / Math.abs(least);
+
 /** How far a kiss is from met: the lips' gap (cm), with the noses and both tilts as the line's parts. */
 export function kissMiss(world, c) {
   const {lips, noses, tilts} = kissState(world, c), sign = c.tilt === 'left' ? -1 : 1, names = [c.a, c.b].map(ref => world.state.figures[ref.index].name);
-  const parts = [{text: `lips ${lips.toFixed(1)} cm`, over: lips > (c.within ?? LIPS)}, {text: `noses ${noses.toFixed(1)} cm apart`, over: noses < NOSES}];
-  tilts.forEach((tilt, i) => parts.push({text: `${names[i]} tilts ${Math.abs(tilt).toFixed(0)}° ${tilt >= 0 ? 'right' : 'left'}`, over: sign * tilt < TILT}));
+  const parts = [{text: `lips ${lips.toFixed(1)} cm`, over: lips > (c.within ?? LIPS), pull: lips / (c.within ?? LIPS)},
+    {text: `noses ${noses.toFixed(1)} cm apart`, over: noses < NOSES, pull: atLeast(noses, NOSES)}];   // pull: B-36, how far from met
+  tilts.forEach((tilt, i) => parts.push({text: `${names[i]} tilts ${Math.abs(tilt).toFixed(0)}° ${tilt >= 0 ? 'right' : 'left'}`, over: sign * tilt < TILT, pull: atLeast(sign * tilt, TILT)}));
   return {miss: lips, unit: 'cm', tolerance: LIPS, parts};
 }
