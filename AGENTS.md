@@ -143,7 +143,7 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 | Kind | Form | What moves |
 |---|---|---|
 | `pose` | `{pose: who, base: kneeling}` | every joint, from a preset: standing, reclining, flight, carrying, fetus, kneeling, on-fours, jack-o, or `rest`; `kneeling` is upright on both knees, thighs and trunk straight up (lean it with `slump` or `arch`) |
-| `on_ground` | `{on_ground: who}`, `feet: both` | the height (also on the hill); with `feet: both` a raised leg too |
+| `on_ground` | `{on_ground: who}`, `feet: both` | the height (also on the hill); with `feet: both` a raised leg too. A standing figure is met when each supporting sole (not lifted more than 1.5 cm above the other) is within 1 mm of the ground; the line names each sole (`left sole 0.0 mm, right sole raised 41.8 mm`) |
 | `distance` | `{distance: [a, b], metres: 1.2}` | the second along the line between them, else the first; props never move |
 | `left_of` | `{left_of: [a, b]}`, `gap: 0.25` | a on the picture's left of b, as the camera sees it |
 | `face` | `{face: who, toward: point}` | the whole figure or animal turns about the vertical |
@@ -195,6 +195,7 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   - `grasp`: fingers half closed, as round a bar or a wrist.
   - `pinch`: fingers a little curled, index and thumb toward each other.
   - `interlaced`: fingers spread wide and bent, to lace between another hand's.
+  - `rest`: fingers together and softly bent, the hand lying on a body (an embrace's hands take it).
 
   A body without finger bones (the
   mannequin, the Angel, Yasmine) says `hands: <Name>: fist not shown (...)` in the report, unless it wears the hand
@@ -244,23 +245,33 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   skin is still in skin, with a wider one from the same start, and keeps the lowest pose with every word met and every
   figure's lowest foot within 0.5 cm of the floor. One figure's parts that always touch (an upper arm and its chest) are found by
   sampling poses, not listed.
+- **The contact solve** (978 round 3): after the clearing pass, short constrained solves (an augmented Lagrangian
+  round damped Gauss-Newton, `dist/constraints/pose-solver.js`, no library) move the paired figures in stages: the
+  lips (spine, chest, neck and head of both, the lip surfaces brought together with nose, cheek and chin kept out of
+  the other face), then the support (place and legs: each standing figure's supporting soles on the ground, a carried
+  body on its supports). Every stage holds every clearance and every met word within 1 mm of where it was; the skin
+  judge then reads the result and its points past the limit are followed in the next of up to three passes. A figure
+  alone whose arms are in its own body is solved the same way, arms only, leaving any arm a word placed. The pose
+  kept is the best judged: least skin of one body in another first, then no word lost that was met before, then least
+  of a figure in its own body, then fewest words missed. Last, a standing figure still above the floor is lowered onto
+  its sole with whatever it carries. The result does not depend on the machine's speed (no time limits).
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
   hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
   (each vertex, and between vertices round any corner found inside). The one rule: no
   part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on any depth over it. Today
-  (round 2 of review 978) five of the eight test scenes pass it; carry-shoulder, b33-stance05 and b33-embrace-only are
-  0.7 to 0.9 cm in. The default standing pose
-  has the hands in the thighs (the mannequin 3 cm in its hips, under the skirt; Conan 4.6 cm), read now that every
-  limb is judged against its own body.
+  (round 3 of review 978) all eight test scenes pass it. A part is read inside whether its points or only its
+  triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A figure standing
+  alone with its hands in its thighs (the default standing pose) has its arms moved out by the contact solve.
 - **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
   camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
   into another figure's ball in red, a ball in another part of its own body in orange, and a report line `balls: ...`.
   A character's balls are fitted on its first run (under a minute), standing at the origin so every scene fits the same
   body, and kept in the system temp folder (`aether-balls/`, numbers to a micrometre), finer on the hands and head. They reach to within about 1 cm of the skin, so balls apart can still be
   skin touching: the `skin:` lines judge.
-- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
-  two-figure pair word on skinned bodies takes longer, 40 s to about 6 minutes with the clearing pass and the skin judge): use it to try placements before a render.
+- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s when the
+  skin judge finds nothing past the limit (a figure in its own body is solved out, about 30 s; a
+  two-figure pair word on skinned bodies takes longer, about 1 to 7 minutes with the clearing pass, the contact solve and the skin judge): use it to try placements before a render.
 
 ### Two figures (B-32)
 
@@ -272,7 +283,12 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
   only. Met when every hand lies on the partner within 3 cm and the trunks touch. Each arm is laid round the partner,
   not through it or through the partner's arms (B-33), and the embrace is held again after every later move (a pose
   quality, `look_at`, a kiss, `on_ground`), so `{arch: b, strength: 0.5}` or `sag` inside an embrace is kept; in a kiss
-  inside an embrace, a figure with no `arch`, `twist` or `slump` of its own leans its trunk into the kiss.
+  inside an embrace, a figure with no `arch`, `twist` or `slump` of its own leans its trunk into the kiss. Face to face,
+  an embrace adds its own lean as if written after it: a slumps 0.25 over b, b arches 0.3 (not reported; a figure the
+  scene gives `slump`, `arch` or `sag` keeps its own), so the chests meet and the elbows go behind the back. The lean is
+  held while the words are met, left free in the clearing pass (the skin may need the backs straighter), and kept
+  within its tolerance in the contact solve (so a body is not tipped from the ankles instead). The hands
+  of an embrace take the grip `rest` (fingers together, softly bent) unless the figure names its own `hands:`.
 - `{kiss: [a, b]}`: lips together, noses clear, each head tilted its own right (`tilt: left` for left), so the heads
   go opposite ways as seen. With an embrace or a carry of the same two it only turns the heads (a carried figure may
   raise itself too). Met within 1.5 cm at the lips, the noses at least 1.5 cm apart, each head 8° over. A close-up on the lips is a
