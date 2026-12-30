@@ -81,3 +81,37 @@ await test('A wrong call is refused with the reason', async () => {
   await assert.rejects(aether.render({passes: ['normals']}), /unknown pass normals; the passes are rgb, depth, ink, mask, pose/);
   await assert.rejects(aether.render({closeup: 'hands'}), /No close-up named hands: the scene's are face/);
 });
+
+await test('A read that fails keeps the scene before it: its data, keypoints and pixels; a later read works', async () => {
+  const {aetherNode} = await import('../node/api-node.mjs');
+  const aether = await aetherNode({folder: 'tests'});
+  await aether.read(SCENE);
+  const before = await aether.render({passes: ['rgb']}), sceneBefore = aether.sceneText();
+  const lost = `figures:\n  - {character: "local:no-such-figure-b34.glb", name: C}\ncamera: {shot: "close-up, front, on c"}\nresolution: [96, 64]\n`;
+  await assert.rejects(aether.read(lost), /no-such-figure-b34\.glb is in none of/);
+  assert.equal(aether.scene.figures.length, 2, 'the old scene\'s figures');
+  assert.equal(aether.sceneText(), sceneBefore);
+  const after = await aether.render({passes: ['rgb']});
+  assert.deepEqual([after.width, after.height], [128, 128]);
+  assert.equal(after.keypoints.length, 2);
+  assert.deepEqual(after.pictures.rgb, before.pictures.rgb, 'the old scene renders pixel for pixel');
+  const one = `figures:\n  - {character: mannequin, name: D}\ncamera: {shot: "close-up, front, on d"}\nresolution: [96, 64]\n`;
+  await aether.read(one);
+  const next = await aether.render({passes: ['rgb']});
+  assert.deepEqual([next.width, next.height], [96, 64]);
+  assert.equal(next.keypoints.length, 1);
+});
+
+await test('A solve that fails leaves nothing half-staged: the next render solves again', async () => {
+  const aether = createAether(), seen = [];
+  await aether.read(SCENE);
+  await aether.solve();
+  const off = aether.on('built', () => { throw Error('a built hook failed'); });
+  await assert.rejects(aether.solve(), /a built hook failed/);
+  off();
+  assert.deepEqual(aether.report(), [], 'no report from the solve before');
+  aether.on('solved', () => seen.push('solved'));
+  const {keypoints} = await aether.render({passes: ['rgb']});
+  assert.deepEqual(seen, ['solved']);
+  assert.equal(keypoints.length, 2);
+});
