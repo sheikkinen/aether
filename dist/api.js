@@ -60,19 +60,23 @@ export function createAether(env = {}) {
     stages: STAGES,
     passes: PASS_NAMES,
 
-    /** Read and check a scene (YAML text or a parsed object); gives the scene as it would be saved. */
+    /** Read and check a scene (YAML text or a parsed object); gives the scene as it would be saved. A read that fails
+     * keeps the scene before it, built and solved as it was. */
     async read(scene) {
       const raw = typeof scene === 'string' ? load(scene) : structuredClone(scene);
       await env.prepare?.(raw);
-      state = readScene(raw, renderSize);
-      await env.after?.(state);
+      const checked = readScene(raw, renderSize);
+      await env.after?.(checked);
+      state = checked;
       built = staged = null;
       return sceneForFile(structuredClone(state));
     },
 
-    /** Build and solve the read scene: {missed, report}. The built hooks run before the solve, the solved hooks after. */
+    /** Build and solve the read scene: {missed, report}. The built hooks run before the solve, the solved hooks after.
+     * A solve that fails leaves nothing staged, so the next render solves again. */
     async solve() {
       needScene();
+      built = staged = null;
       built = await buildScene(state, {texturesFor: env.texturesFor ?? null});
       await run('built', {scene3d: built.scene, rigs: built.rigs, state});
       staged = stageScene(state, built);
