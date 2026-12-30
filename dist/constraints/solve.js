@@ -26,7 +26,22 @@ import {BEND_WORDS, bendPole, reachFigure} from './hands.js';
 import {bothHands, handsHeld, pressGap, pressedMiss, pressedWay} from './praying.js';
 import {holdGrips, holdHands} from './hold.js';
 import {clearScene} from './clearing.js';
+import {solvePose} from './pose-solve.js';
 import {holdEmbraces, PAIR_KINDS, pairPhases, pairStage} from './pairs.js';
+import {withLeans} from './embrace.js';
+
+/** After the words: the paired figures cleared of each other (round 2) and then solved for their contacts (the lips,
+ * the soles), else each figure the judge finds in its own body solved alone (978 round 3, R2-05); the judge's reading
+ * of the result. */
+function settleScene(world, list, kept, paired) {
+  if (paired.length) {
+    world.lowestFoot = true;   // the clearing pass keeps round 2's floor reading: held to the soles' 1 mm it kept worse poses (b33-embrace-only 28 mm)
+    try { clearScene(world, kept.filter(c => !c.lean), paired); } finally { world.lowestFoot = false; }   // an embrace's own lean is free here (the skin may need it straighter); the contact solve then holds it within its tolerance
+    return solvePose(world, list, kept, paired);
+  }
+  const judged = skinLines(world.state, world.rigs, list), own = [...new Set(judged.faults.filter(fault => fault.own).map(fault => fault.figures[0]))];
+  return own.length ? solvePose(world, list, kept, own) : judged;
+}
 
 const PHASES = [['pose'], ['on_ground', 'distance', 'left_of', 'face', 'pair_place'], ['sit_on'], ['fit'], ['reach', 'contact', 'attach', 'hold_hands', 'pair_limbs'],
   ['rest'], QUALITIES, ['look_at', 'pair_heads'], ['on_ground']];   // B-32: the pair words' stages (pairs.js)
@@ -41,7 +56,7 @@ const phasesOf = c => c.kind === 'attach' && c.how === 'rest' ? ['rest'] : PAIR_
 export function solveWorld(state, {rigs, animals = [], props = []}, halo = false) {
   const world = {state, rigs, animals, props};
   let list = null;
-  Object.defineProperty(world, 'list', {get: () => list ??= resolvedConstraints(state), set: value => { list = value; }});
+  Object.defineProperty(world, 'list', {get: () => list ??= withLeans(resolvedConstraints(state)), set: value => { list = value; }});   // 978: an embrace's lean solved as a word
   world.refresh = ({kind, index}) => {
     if (kind === 'figure') placeFigure(rigs[index], state.figures[index], halo);
     else if (kind === 'animal') placeAnimal(animals[index], state.animals[index]);
@@ -185,7 +200,7 @@ export function solveScene(state, built, {halo = false} = {}) {
     });
   }
   const paired = [...new Set(list.filter(c => PAIR_KINDS.includes(c.kind)).flatMap(c => [c.a, c.b]).filter(ref => ref?.kind === 'figure').map(ref => ref.index))];
-  const skin = paired.length ? clearScene(world, kept, paired) : skinLines(state, world.rigs, list);   // B-37: one clearing pass, then the judge
+  const skin = settleScene(world, list, kept, paired);   // 978 round 3: clearing, the contact solves, then the judge
   const reported = reportScene(state, built, {halo, world});
   reported.report.push(...skin.lines);   // B-37: the real skin judges a solved scene (the one 0.5 cm limit)
   return {...reported, moves, skinPast: skin.past};

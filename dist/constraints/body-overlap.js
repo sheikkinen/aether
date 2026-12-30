@@ -122,3 +122,18 @@ export function partsOverlap(world, index, parts) {
   });
   return worst;
 }
+
+/** The deepest ball overlap (metres; negative: the gap) of each pair of parts of two placed bodies that come within
+ * `near` (of one body with itself when `own`: same-part and always-touching pairs left out, each pair once), for the
+ * constrained solve (978 round 3): Map 'part of a|part of b' → depth. */
+export function partOverlaps(a, b, own = false, near = 0.02) {
+  const found = new Map();
+  nearGroups(a, b, () => true, () => true, near, (ga, gb) => {
+    if (own && (ga.segment >= gb.segment || !apartInOne(a, a.balls[ga.members[0]], b.balls[gb.members[0]]))) return;
+    const key = `${ga.segment}|${gb.segment}`;
+    let depth = found.get(key) ?? -Infinity;
+    for (const i of ga.members) for (const k of gb.members) depth = Math.max(depth, a.balls[i].radius + b.balls[k].radius - a.at[i].distanceTo(b.at[k]));
+    found.set(key, depth);
+  });
+  return found;
+}

@@ -13,6 +13,23 @@ const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behin
 const UPPER_SIDE = 1.2;  // and on the upper back
 const NECK = new Set(['head']);   // the neck's capsule runs neck to head (overlap.js)
 const BACK_SIDES = [1.8, 1.2, 3];   // how far round to the side a hand on a back lies (the ray's sideways share), in turn
+const LEANS = [['slump', 0.25], ['arch', 0.3]];   // 978: face to face the first leans in over the second, who arches a little
+const TRUNK_WORDS = new Set(['slump', 'arch', 'sag']);
+
+/** The words with each face-to-face embrace's lean added after it, as a scene would write it (978): the first figure
+ * slumps a little over the second, who arches a little, so the chests meet before the breasts hold the pair a body
+ * apart and the arms reach round with the elbows behind the back. A figure the scene gives a trunk word keeps its own.
+ * The added words are solved and held like the scene's while the words are met, but not reported (the report reads the
+ * scene's own list); the clearing pass leaves them free and the contact solve holds them within their tolerance. */
+export function withLeans(list) {
+  const own = new Set(list.filter(c => TRUNK_WORDS.has(c.kind)).map(c => c.who?.index));
+  return list.flatMap(c => {
+    if (c.kind !== 'embrace' || c.how === 'from_behind') return [c];
+    const leans = [c.a, c.b].flatMap((who, k) => (own.has(who.index) ? [] : [{kind: LEANS[k][0], who, strength: LEANS[k][1], side: null, offset: [0, 0, 0], lean: true}]));
+    leans.forEach(lean => own.add(lean.who.index));
+    return [c, ...leans];
+  });
+}
 
 /** One hand's job: whose hand, on whom, and the ways to try (each a ray from a trunk axis point, and its segments). */
 function handJobs(world, c) {

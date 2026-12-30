@@ -197,7 +197,7 @@ function lower(world, kept, figures, extra, touches, floor, slack) {
  * one limit of the floor ({lines, past, faults}). */
 export function clearScene(world, kept, figures) {
   const declared = declaredTouches(world, world.list), touches = [...declared, ...declared.map(touch => anchored(world, touch)).filter(Boolean)];
-  const judge = () => skinLines(world.state, world.rigs, world.list);
+  const judge = () => skinLines(world.state, world.rigs, world.list, {crossing: false});   // round 3: the crossing test fed this pass more points and it ended deeper (b33-embrace-only 6.8 mm against 4.6); the final judge keeps it
   const floor = new Map(kept.filter(c => c.kind === 'on_ground').map(c => [c, LIMIT * 100]));   // round 2: a foot stays within the one limit of the floor
   const allMet = () => kept.every(c => measure(world, c).met) && [...floor].every(([c, most]) => measure(world, c).miss <= most);
   const start = poseOf(world, figures);

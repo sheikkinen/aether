@@ -37,13 +37,13 @@ await test('A figure\'s hand pushed into its own trunk is reported (solved: on i
   assert.deepEqual(stageScene(resting, await buildScene(resting)).lines, ['overlap: A: clear']);   // B-27: a lone figure says it is clear
 });
 
-await test('A solved pair holding hands is judged on its skin: line alone (the fingerless hands are in each other, and it says so)', async () => {
+await test('A solved pair holding hands is judged on its skin: line alone (978 round 3: the fingerless hands are solved to touch, not left in each other)', async () => {
   const scene = sceneOf(['A', 'B'], [{hold_hands: ['a.leftHand', 'b.rightHand']}]);
   scene.figures[1].position[0] = 1.1;
   const {lines, solved} = stageScene(scene, await buildScene(scene));
   assert.equal(solved.missed, 0, lines.join('\n'));
   assert.match(lines[0], /^1\. hold_hands: .*: met/);
-  assert.ok(lines.some(line => /^skin: A and B: .*B's right hand \d+\.\d cm into A's left hand/.test(line)), lines.join('\n'));   // the deeper of the two hands is named first
+  assert.ok(lines.some(line => /^skin: A and B: clear/.test(line)), lines.join('\n'));   // round 2 left them 3.4 cm in each other
   assert.ok(!lines.some(line => /^overlap:/.test(line)), lines.join('\n'));
   assert.deepEqual(scene.constraint_report, lines, 'the scene file keeps the same lines');
 });

@@ -60,7 +60,7 @@ export function headTilt(world, ref) {
 }
 
 /** The kiss as it stands: lips apart (cm), noses apart (cm), and each head's tilt to its own right (degrees). */
-function kissState(world, c) {
+export function kissState(world, c) {
   const [la, lb, na, nb] = [[c.a, 'lips'], [c.b, 'lips'], [c.a, 'nose'], [c.b, 'nose']].map(([ref, point]) => facePoint(world, ref, point));
   return {lips: la.distanceTo(lb) * 100, noses: na.distanceTo(nb) * 100, tilts: [headTilt(world, c.a), headTilt(world, c.b)]};
 }
