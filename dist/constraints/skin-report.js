@@ -17,6 +17,7 @@ const LIMBS = [   // 978-R1-05: each limb's far parts read against the rest of i
   {reach: ['forearmL', 'handL'], limb: ['upperArmL', 'forearmL', 'handL']}, {reach: ['forearmR', 'handR'], limb: ['upperArmR', 'forearmR', 'handR']},
   {reach: ['shinL', 'footL'], limb: ['thighL', 'shinL', 'footL']}, {reach: ['shinR', 'footR'], limb: ['thighR', 'shinR', 'footR']},
 ].map(({reach, limb}) => ({reach: new Set(reach), limb: new Set(limb)}));
+const SPOTS = 6;                       // points past the limit kept per part, for the clearing pass
 const SHOWN = 3;                       // the deepest faults named per pair
 
 /** Each segment's deepest point of `points` in `skin` (`inside`: the exact inside test of that skin): segment → {depth, into}.
@@ -28,12 +29,35 @@ function deepestBySegment(points, skin, inside, except = null, outside = () => f
     if (!isIn && !outside(p.segment)) return false;
     const {depth, segment} = skinDepth(skin, p.at, except, READ, () => isIn);
     const was = out.get(p.segment);
-    if (segment && (!was || depth > was.depth)) out.set(p.segment, {depth, into: segment, at: p.at});
+    if (segment && (!was || depth > was.depth)) out.set(p.segment, {depth, into: segment, at: p.at, spots: was?.spots ?? []});
+    if (segment && depth > CLEAR) out.get(p.segment).spots.push({depth, into: segment, at: p.at, source: p.source, except});
     return isIn;
   };
   const inPoints = new Set(points.filter(read));
   for (const p of between(inPoints)) read(p);
+  for (const found of out.values()) found.spots = spread(found.spots);
   return out;
+}
+
+/** Where a judged point is now, as its body is posed: its vertices' skinned places mixed by their shares (`source`:
+ * [[mesh, vertex, share]]), so the clearing pass can follow a clipped point while the pose moves. */
+export function livePoint(source, out = new T.Vector3()) {
+  out.set(0, 0, 0);
+  for (const [mesh, i, share] of source) out.addScaledVector(mesh.getVertexPosition(i, VERTEX).applyMatrix4(mesh.matrixWorld), share);
+  return out;
+}
+const VERTEX = new T.Vector3();
+
+/** Up to SPOTS of a part's points past the limit, spread over the patch (the deepest first, then each the farthest
+ * from those taken): round 2 feeds them all back, so a whole clipped patch is pushed out, not only its deepest point. */
+function spread(spots) {
+  if (spots.length <= SPOTS) return spots;
+  const taken = [spots.reduce((best, spot) => (spot.depth > best.depth ? spot : best))];
+  while (taken.length < SPOTS) taken.push(spots.reduce((best, spot) => {
+    const far = Math.min(...taken.map(each => each.at.distanceTo(spot.at)));
+    return far > best.far ? {spot, far} : best;
+  }, {spot: null, far: -1}).spot);
+  return taken;
 }
 
 /** Points inside a triangle that has a corner already read inside (978-R1-05: the deepest point of a crossing can lie
@@ -41,10 +65,10 @@ function deepestBySegment(points, skin, inside, except = null, outside = () => f
 function between(inPoints) {
   const seen = new Set(), out = [];
   for (const p of inPoints) for (const tri of p.triangles) {
-    const [a, b, c] = tri.map(corner => corner.at);
-    for (const at of [a.clone().add(b).add(c).divideScalar(3), a.clone().lerp(b, 0.5), b.clone().lerp(c, 0.5), c.clone().lerp(a, 0.5)]) {
+    for (const mix of [[[0, 1 / 3], [1, 1 / 3], [2, 1 / 3]], [[0, 0.5], [1, 0.5]], [[1, 0.5], [2, 0.5]], [[2, 0.5], [0, 0.5]]]) {
+      const at = mix.reduce((sum, [k, share]) => sum.addScaledVector(tri[k].at, share), new T.Vector3());
       const key = `${at.x.toFixed(4)},${at.y.toFixed(4)},${at.z.toFixed(4)}`;
-      if (!seen.has(key)) seen.add(key), out.push({segment: p.segment, at});
+      if (!seen.has(key)) seen.add(key), out.push({segment: p.segment, at, source: mix.flatMap(([k, share]) => tri[k].source.map(([mesh, i, own]) => [mesh, i, own * share]))});
     }
   }
   return out;
@@ -62,7 +86,7 @@ function pointsOf(rig) {
       if (!own) continue;
       const at = (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(position, i)).applyMatrix4(mesh.matrixWorld);
       const key = `${at.x.toFixed(4)},${at.y.toFixed(4)},${at.z.toFixed(4)}`;
-      if (!seen.has(key)) { const point = {segment: own, at, triangles: []}; out.push(point); seen.set(key, point); }
+      if (!seen.has(key)) { const point = {segment: own, at, triangles: [], source: [[mesh, i, 1]]}; out.push(point); seen.set(key, point); }
       mine.set(i, seen.get(key));
     }
     const count = index ? index.count : position.count;
@@ -93,9 +117,9 @@ export function skinLines(state, rigs, list) {
     let trunks = -READ;
     for (const [from, into] of [[i, j], [j, i]]) {
       const near = new T.Box3().setFromPoints(points[into].map(p => p.at)).expandByScalar(READ);   // only these can be in it or near
-      for (const [part, {depth, into: segment, at}] of deepestBySegment(points[from].filter(p => near.containsPoint(p.at)), skins[into], insides[into], null, part => TRUNK.has(part))) {
+      for (const [part, {depth, into: segment, at, spots}] of deepestBySegment(points[from].filter(p => near.containsPoint(p.at)), skins[into], insides[into], null, part => TRUNK.has(part))) {
         if (TRUNK.has(part) && TRUNK.has(segment)) trunks = Math.max(trunks, depth);
-        if (depth > CLEAR) faults.push({from: names[from], part, into: names[into], segment, depth, allowed: CLEAR, at, figures: [from, into]});
+        if (depth > CLEAR) faults.push({from: names[from], part, into: names[into], segment, depth, allowed: CLEAR, at, spots, figures: [from, into]});
       }
     }
     worse(faults);
@@ -105,7 +129,7 @@ export function skinLines(state, rigs, list) {
   }
   for (let k = 0; k < count; k++) {
     const faults = LIMBS.flatMap(({reach, limb}) => [...deepestBySegment(points[k].filter(p => reach.has(p.segment)), skins[k], insideTest(rigs[k], limb), limb)]
-      .filter(([, {depth}]) => depth > CLEAR).map(([part, {depth, into: segment, at}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR, at, figures: [k, k]})));
+      .filter(([, {depth}]) => depth > CLEAR).map(([part, {depth, into: segment, at, spots}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR, at, spots, figures: [k, k]})));
     worse(faults);
     if (faults.length) lines.push(`skin: ${faults.sort((x, y) => y.depth - x.depth).map(faultWords).join('; ')}`);
   }

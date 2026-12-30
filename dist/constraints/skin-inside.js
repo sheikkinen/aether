@@ -8,7 +8,8 @@
 import * as T from '../vendor/three.module.js';
 import {bodyMeshes, skinSegment} from './overlap.js';
 
-const LEVELS = [0.08, 0.02];   // metres: the coarse and fine cells triangles are grouped in
+const LEVELS = [0.08, 0.02, 0.006];   // metres: the cells triangles are grouped in, coarse to fine (978 round 2: a third, finer level)
+const LEAF = 48;               // a cell of this many triangles or fewer is not split further
 const FAR = 2;                 // a group farther than this many times its own reach is taken as one area vector
 const posed = (mesh, i) => (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld);
 
@@ -50,7 +51,8 @@ function groupOf(triangles, members) {
   return {members, area, centre, reach};
 }
 
-/** Triangles grouped into coarse cells, each holding its fine cells: [{...group, fine: [group]}]. */
+/** Triangles grouped into cells at each of LEVELS, each cell holding its finer cells: [{...group, fine: [group]}]. A
+ * cell's finer cells are built the first time a point comes near it, so a judge of bodies far apart builds few. */
 function groupsOf(triangles) {
   const bin = (list, size) => {
     const cells = new Map();
@@ -61,7 +63,13 @@ function groupsOf(triangles) {
     }
     return [...cells.values()];
   };
-  return bin(triangles.map((_, n) => n), LEVELS[0]).map(members => ({...groupOf(triangles, members), fine: bin(members, LEVELS[1]).map(each => groupOf(triangles, each))}));
+  const nest = (members, level) => {
+    const group = groupOf(triangles, members);
+    if (level >= LEVELS.length || members.length <= LEAF) return {...group, fine: null};   // a small cell is summed triangle by triangle
+    let finer = null;
+    return Object.defineProperty(group, 'fine', {get: () => (finer ??= bin(members, LEVELS[level]).map(each => nest(each, level + 1)))});
+  };
+  return bin(triangles.map((_, n) => n), LEVELS[0]).map(members => nest(members, 1));
 }
 
 const toA = new T.Vector3(), toB = new T.Vector3(), toC = new T.Vector3(), across = new T.Vector3(), toward = new T.Vector3();
@@ -74,19 +82,22 @@ function solidAngle([pa, pb, pc], p) {
   return 2 * Math.atan2(top, bottom);
 }
 
-/** A group's solid angle from p: as one area vector when far, else its parts. */
-function groupAngle(triangles, group, p, parts) {
+/** A group's solid angle from p: as one area vector when far, else the sum of its finer cells' or its triangles'. */
+function groupAngle(triangles, group, p) {
   toward.subVectors(group.centre, p);
   const distance = toward.length();
   if (distance > FAR * group.reach) return group.area.dot(toward) / (distance * distance * distance);
-  return parts(group);
+  let angle = 0;
+  const fine = group.fine;
+  if (fine) for (const finer of fine) angle += groupAngle(triangles, finer, p);
+  else for (const n of group.members) angle += solidAngle(triangles[n], p);
+  return angle;
 }
 
 /** The generalized winding number of grouped triangles at p (1 inside a closed skin, 0 outside). */
 function windingAt(triangles, groups, p) {
   let angle = 0;
-  for (const coarse of groups) angle += groupAngle(triangles, coarse, p, group => group.fine.reduce((sum, fine) =>
-    sum + groupAngle(triangles, fine, p, each => each.members.reduce((total, n) => total + solidAngle(triangles[n], p), 0)), 0));
+  for (const coarse of groups) angle += groupAngle(triangles, coarse, p);
   return angle / (4 * Math.PI);
 }
 

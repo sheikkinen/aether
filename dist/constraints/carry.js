@@ -195,6 +195,13 @@ export function carryPair(world, c) {
   hugCarrier(world, c);
 }
 
+/** Hold a carry again after the clearing pass moved the pair (978 round 2): the carried body settled back onto its
+ * supports and turned down onto both, the poses kept; the whole carry is not placed afresh. */
+export function holdCarry(world, c) {
+  settleOnArms(world, c);
+  restOnBoth(world, c);
+}
+
 /** The carried figure's arm round the carrier, as the word says (again after a kiss has raised it). */
 export function hugCarrier(world, c) {
   for (const job of handJobs(world, c.b, c.a, CARRIED[c.how].hugs, carrierAxes(world, c.a))) layHand(world, job);

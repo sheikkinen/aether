@@ -236,26 +236,31 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   0.5 cm. A pair word names the parts it brings together (an embrace: each hand on its partner and the two trunks; a
   kiss: the two heads; a carry: the carried body on the parts that bear it), and those touches aim at 0. After the
   pair words, one clearing pass turns the joints of the parts that overlap, and moves the roots, to lower the summed
-  overlap, keeping every met constraint met, a foot on the floor within 0.5 cm of it, and every declared touch at 0. Then the real skin judges (`skin:` lines);
-  where a part is past the limit, its deepest point goes back to the pass once as a pair of extra balls. One figure's
-  parts that always touch (an upper arm and its chest) are found by sampling poses, not listed.
+  overlap and every declared touch's gap; a hand stays where its word laid it on the partner. Then the real skin judges
+  (`skin:` lines), and up to six spread points of each part past the limit are followed on the real skin in the next
+  pass (round 2 of review 978). A pair word may drift a little during a pass and is held again after it by its own
+  light hold (an embrace's hands, a kiss's head search that keeps the followed head points out, a carry settled back on
+  its supports); a figure whose feet left the floor is stood on it again. The pass is run with a narrow drift, then, if
+  skin is still in skin, with a wider one from the same start, and keeps the lowest pose with every word met and every
+  foot within 0.5 cm of the floor. One figure's parts that always touch (an upper arm and its chest) are found by
+  sampling poses, not listed.
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
   hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
   (each vertex, and between vertices round any corner found inside). The one rule: no
   part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on any depth over it. Today
-  the kiss passes it; the other test scenes' worst part goes 1 to 4.4 cm in (a cradle carry's hand under the thigh,
-  a kiss in an embrace's chests), where a pair word's own stage holds the bodies together. The default standing pose
+  (round 2 of review 978) five of the eight test scenes pass it; carry-shoulder, b33-stance05 and b33-embrace-only are
+  0.7 to 0.9 cm in. The default standing pose
   has the hands in the thighs (the mannequin 3 cm in its hips, under the skirt; Conan 4.6 cm), read now that every
   limb is judged against its own body.
 - **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
   camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
   into another figure's ball in red, a ball in another part of its own body in orange, and a report line `balls: ...`.
-  A character's balls are fitted on its first run (under a minute) and kept in the system temp folder
-  (`aether-balls/`), finer on the hands and head. They reach to within about 1 cm of the skin, so balls apart can still be
+  A character's balls are fitted on its first run (under a minute), standing at the origin so every scene fits the same
+  body, and kept in the system temp folder (`aether-balls/`, numbers to a micrometre), finer on the hands and head. They reach to within about 1 cm of the skin, so balls apart can still be
   skin touching: the `skin:` lines judge.
 - **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
-  two-figure pair word on skinned bodies takes longer, 20 s to about a minute, with the clearing pass): use it to try placements before a render.
+  two-figure pair word on skinned bodies takes longer, 40 s to about 6 minutes with the clearing pass and the skin judge): use it to try placements before a render.
 
 ### Two figures (B-32)
 
