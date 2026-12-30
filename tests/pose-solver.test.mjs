@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {choleskySolve, solveConstrained} from '../dist/constraints/pose-solver.js';
 
 /** A problem over plain numbers: `set` copies the unknowns into `at`. */
-function numbers(x, lower, upper, terms, extra = {}) {
-  const at = x.slice();
-  return {x, lower, upper, set: (values, only) => { if (only === undefined) values.forEach((each, i) => { at[i] = each; }); else at[only] = values[only]; }, terms: () => terms(at), ...extra};
+function numbers(start, lower, upper, terms, extra = {}) {
+  const at = start.slice();
+  return {start, lower, upper, set: (values, only) => { if (only === undefined) values.forEach((each, i) => { at[i] = each; }); else at[only] = values[only]; }, terms: () => terms(at), ...extra};
 }
 
 // Cholesky on a known system.
@@ -19,7 +19,7 @@ assert.equal(choleskySolve([[1, 2], [2, 1]], [1, 1]), null, 'an indefinite matri
     {key: 'line', kind: 'eq', value: () => at[0] + at[1] - 1},
     {key: 'x', kind: 'soft', value: () => at[0] - 2}, {key: 'y', kind: 'soft', value: () => at[1] - 2}]);
   const out = solveConstrained(problem);
-  assert.ok(Math.abs(out.x[0] - 0.5) < 1e-3 && Math.abs(out.x[1] - 0.5) < 1e-3, `equality met with the wish: ${out.x}`);
+  assert.ok(Math.abs(out.point[0] - 0.5) < 1e-3 && Math.abs(out.point[1] - 0.5) < 1e-3, `equality met with the wish: ${out.point}`);
   assert.ok(out.worst < 1e-4, 'the equality is held, not traded against the wish');
 }
 
@@ -29,13 +29,13 @@ assert.equal(choleskySolve([[1, 2], [2, 1]], [1, 1]), null, 'an indefinite matri
     {key: 'outside', kind: 'ineq', value: () => 1 - Math.hypot(at[0], at[1])},
     {key: 'x', kind: 'soft', value: () => at[0] - 0.2}, {key: 'y', kind: 'soft', value: () => at[1]}]);
   const out = solveConstrained(problem);
-  assert.ok(Math.abs(Math.hypot(out.x[0], out.x[1]) - 1) < 1e-3, `on the circle: ${out.x}`);
+  assert.ok(Math.abs(Math.hypot(out.point[0], out.point[1]) - 1) < 1e-3, `on the circle: ${out.point}`);
 }
 
 // Bounds: the wish lies outside the box, the answer stays on its edge.
 {
   const problem = numbers([0], [-1], [1], at => [{key: 'x', kind: 'soft', value: () => at[0] - 5}]);
-  assert.equal(solveConstrained(problem).x[0], 1, 'a bound is never crossed');
+  assert.equal(solveConstrained(problem).point[0], 1, 'a bound is never crossed');
 }
 
 // A two-link arm (unit links, angles in degrees) puts its tip on (1, 1) and keeps its elbow below y = 0.9.
@@ -45,9 +45,9 @@ assert.equal(choleskySolve([[1, 2], [2, 1]], [1, 1]), null, 'an indefinite matri
     {key: 'tipX', kind: 'eq', value: () => tip(at)[0] - 1}, {key: 'tipY', kind: 'eq', value: () => tip(at)[1] - 1},
     {key: 'elbow', kind: 'ineq', value: () => Math.sin(at[0] * rad) - 0.9},
     {key: 'still', kind: 'soft', weight: 1e-4, value: () => at[0] - 10}]);
-  const out = solveConstrained(problem), [x, y] = tip(out.x);
+  const out = solveConstrained(problem), [x, y] = tip(out.point);
   assert.ok(Math.hypot(x - 1, y - 1) < 1e-3, `tip on target: ${x}, ${y}`);
-  assert.ok(Math.sin(out.x[0] * rad) <= 0.9 + 1e-3, 'elbow kept low');
+  assert.ok(Math.sin(out.point[0] * rad) <= 0.9 + 1e-3, 'elbow kept low');
 }
 
 console.log('pose-solver: ok');

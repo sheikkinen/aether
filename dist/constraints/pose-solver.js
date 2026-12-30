@@ -13,7 +13,7 @@ const PENALTY = 10;        // the first penalty weight on a broken equality or i
 const GROWTH = 10;         // the penalty grows by this when a round did not shrink the worst break by a quarter
 const PENALTY_MAX = 1e7;
 const STEP = 1e-3;         // the damping's start, relative to the curvature
-const FD = 0.05;           // the finite-difference step, in each unknown's own unit, unless the problem gives its own (`difference`)
+const DIFFERENCE_STEP = 0.05;           // the finite-difference step, in each unknown's own unit, unless the problem gives its own (`difference`)
 const REUSE = 3;           // steps a Jacobian is carried by Broyden's update before it is read again in full
 
 /** Solve a dense symmetric positive definite system by Cholesky; null when it is not positive definite. */
@@ -61,42 +61,42 @@ function residualsOf(terms, multipliers, penalty, keep = null, reads = null) {
 const costOf = residuals => residuals.reduce((sum, each) => sum + each * each, 0) / 2;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
-/** The Jacobian of the residuals by forward differences, one unknown at a time (`set(x, j)` sets unknown j only). */
-function jacobianOf(problem, x, terms, multipliers, penalty, base) {
+/** The Jacobian of the residuals by forward differences, one unknown at a time (`set(point, j)` sets unknown j only). */
+function jacobianOf(problem, point, terms, multipliers, penalty, base) {
   const columns = [];
-  for (let j = 0; j < x.length; j++) {
-    const size = problem.difference ?? FD, step = x[j] + size <= problem.upper[j] ? size : -size, trial = x.slice();
+  for (let j = 0; j < point.length; j++) {
+    const size = problem.difference ?? DIFFERENCE_STEP, step = point[j] + size <= problem.upper[j] ? size : -size, trial = point.slice();
     trial[j] += step;
     problem.set(trial, j);
     const owner = problem.ownerOf?.(j), moved = residualsOf(terms, multipliers, penalty, base, term => owner === undefined || !term.who || term.who.includes(owner));
     columns.push(moved.map((each, i) => (each - base[i]) / step));
-    problem.set(x, j);
+    problem.set(point, j);
   }
   return columns;   // columns[j][i]: residual i against unknown j
 }
 
 /** The Jacobian for this step: read in full when the terms changed, after REUSE steps or a refused step, else the last
  * one carried by Broyden's rank-one update for the step just taken (Nocedal and Wright, ch. 11). */
-function jacobianFor(problem, x, terms, multipliers, penalty, base, state) {
+function jacobianFor(problem, point, terms, multipliers, penalty, base, state) {
   const keys = terms.map(term => term.key).join('\n'), last = state.last;
   if (last && last.keys === keys && last.age < REUSE) {
-    const move = x.map((each, j) => each - last.x[j]), length = move.reduce((sum, each) => sum + each * each, 0);
+    const move = point.map((each, j) => each - last.point[j]), length = move.reduce((sum, each) => sum + each * each, 0);
     if (length > 0) {
       const change = base.map((each, i) => each - last.base[i] - move.reduce((sum, step, j) => sum + last.columns[j][i] * step, 0));
       last.columns.forEach((column, j) => { for (let i = 0; i < column.length; i++) column[i] += change[i] * move[j] / length; });
     }
-    state.last = {...last, x: x.slice(), base, age: last.age + 1};
+    state.last = {...last, point: point.slice(), base, age: last.age + 1};
     return last.columns;
   }
-  const columns = jacobianOf(problem, x, terms, multipliers, penalty, base);
-  state.last = {keys, columns, x: x.slice(), base, age: 0};
+  const columns = jacobianOf(problem, point, terms, multipliers, penalty, base);
+  state.last = {keys, columns, point: point.slice(), base, age: 0};
   return columns;
 }
 
-/** One damped Gauss-Newton step from x, tried with growing damping until the cost falls; the new x or null. */
-function dampedStep(problem, x, terms, multipliers, penalty, state) {
-  const base = residualsOf(terms, multipliers, penalty), cost = costOf(base), columns = jacobianFor(problem, x, terms, multipliers, penalty, base, state);
-  const size = x.length, normal = Array.from({length: size}, () => new Array(size).fill(0)), gradient = new Array(size).fill(0);
+/** One damped Gauss-Newton step from point, tried with growing damping until the cost falls; the new point or null. */
+function dampedStep(problem, point, terms, multipliers, penalty, state) {
+  const base = residualsOf(terms, multipliers, penalty), cost = costOf(base), columns = jacobianFor(problem, point, terms, multipliers, penalty, base, state);
+  const size = point.length, normal = Array.from({length: size}, () => new Array(size).fill(0)), gradient = new Array(size).fill(0);
   for (let j = 0; j < size; j++) {
     for (let k = j; k < size; k++) {
       let sum = 0;
@@ -109,18 +109,18 @@ function dampedStep(problem, x, terms, multipliers, penalty, state) {
     const damped = normal.map((row, j) => row.map((each, k) => (j === k ? each * (1 + state.damping) + 1e-9 : each)));
     const move = choleskySolve(damped, gradient);
     if (move) {
-      const trial = x.map((each, j) => clamp(each + move[j], problem.lower[j], problem.upper[j]));
+      const trial = point.map((each, j) => clamp(each + move[j], problem.lower[j], problem.upper[j]));
       problem.set(trial);
       const tried = costOf(residualsOf(terms, multipliers, penalty));
       if (tried < cost - 1e-12) {
         state.damping = Math.max(1e-7, state.damping / 3);
-        return {x: trial, cost: tried, gain: cost - tried};
+        return {point: trial, cost: tried, gain: cost - tried};
       }
     }
     state.damping *= 4;
   }
-  problem.set(x);
-  if (state.last?.age) { state.last = null; return dampedStep(problem, x, terms, multipliers, penalty, state); }   // a carried Jacobian that found no step: read it in full once
+  problem.set(point);
+  if (state.last?.age) { state.last = null; return dampedStep(problem, point, terms, multipliers, penalty, state); }   // a carried Jacobian that found no step: read it in full once
   return null;
 }
 
@@ -153,24 +153,24 @@ function scoreOf(terms) {
 /** Whether a point's score beats another's: a smaller total break by more than `slack`, else a smaller soft cost. */
 const beats = (a, b, slack) => (Math.abs(a.total - b.total) > slack ? a.total < b.total : a.soft < b.soft);
 
-/** Solve: `problem` is {x, lower, upper, set(x, only?), terms(), done?(terms), rounds?, steps?, deadline?,
- * slack?}. Returns {x, worst, rounds, steps} with the unknowns set to the best point found: the smallest total break,
+/** Solve: `problem` is {start, lower, upper, set(values, only?), terms(), done?(terms), rounds?, steps?,
+ * slack?}. Returns {point, worst, rounds, steps} with the unknowns set to the best point found: the smallest total break,
  * and among totals within `slack` of each other the smallest soft cost. */
 export function solveConstrained(problem) {
-  let x = problem.x.slice(), penalty = PENALTY, steps = 0, rounds = 0;
-  const multipliers = new Map(), state = {damping: STEP}, deadline = problem.deadline ?? Infinity;
-  problem.set(x);
+  let point = problem.start.slice(), penalty = PENALTY, steps = 0, rounds = 0;
+  const multipliers = new Map(), state = {damping: STEP};
+  problem.set(point);
   const slack = problem.slack ?? 1e-6;
-  let best = {x: x.slice(), ...scoreOf(problem.terms())}, previous = best.worst;
-  for (; rounds < (problem.rounds ?? 12) && Date.now() < deadline; rounds++) {
-    for (let inner = 0; inner < (problem.steps ?? 12) && Date.now() < deadline; inner++, steps++) {
-      const terms = problem.terms(), stepped = dampedStep(problem, x, terms, multipliers, penalty, state);
+  let best = {point: point.slice(), ...scoreOf(problem.terms())}, previous = best.worst;
+  for (; rounds < (problem.rounds ?? 12); rounds++) {
+    for (let inner = 0; inner < (problem.steps ?? 12); inner++, steps++) {
+      const terms = problem.terms(), stepped = dampedStep(problem, point, terms, multipliers, penalty, state);
       if (!stepped) break;
-      x = stepped.x;
+      point = stepped.point;
       if (stepped.gain < 1e-9 * (1 + stepped.cost)) break;
     }
     const terms = problem.terms(), score = scoreOf(terms), worst = score.worst;
-    if (beats(score, best, slack)) best = {x: x.slice(), ...score};
+    if (beats(score, best, slack)) best = {point: point.slice(), ...score};
     if (problem.done?.(terms)) break;
     for (const term of terms) {
       if (term.kind === 'soft') continue;
@@ -182,6 +182,6 @@ export function solveConstrained(problem) {
     state.damping = STEP;
     previous = worst;
   }
-  problem.set(best.x);
-  return {x: best.x, worst: best.worst, rounds, steps, last: x};
+  problem.set(best.point);
+  return {point: best.point, worst: best.worst, rounds, steps, last: point};
 }

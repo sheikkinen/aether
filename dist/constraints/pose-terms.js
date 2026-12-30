@@ -22,7 +22,7 @@ import {PAIR_KINDS} from './pairs.js';
 import {declaredTouches} from './pairs.js';
 import {armOf} from './lay-hand.js';
 
-const MM = 1000;
+const MM_PER_METRE = 1000;
 const READ = 0.08;          // metres: how far out a contact point reads the partner's skin
 const BALL_NEAR = 0.02;     // metres: parts this near are watched for overlap
 const TILT = 8;             // degrees: the least tilt a kissing head shows
@@ -81,12 +81,12 @@ function write(world, unknown, value) {
  * inside or out, which deep in a body can face the wrong way (an open part's far side); so with the body's placed
  * balls, a point inside a ball, which lies inside the skin, reads at least that deep. */
 function gapToSkin(world, index, point, body = null) {
-  const found = skinClearance(skinFor(world.rigs[index]), point, READ), gap = found ? -found.depth * MM : READ * MM;
+  const found = skinClearance(skinFor(world.rigs[index]), point, READ), gap = found ? -found.depth * MM_PER_METRE : READ * MM_PER_METRE;
   if (!body) return gap;
   let deepest = -Infinity;
   body.balls.forEach((ball, k) => { deepest = Math.max(deepest, ball.radius - body.at[k].distanceTo(point)); });
-  if (deepest > 0) return Math.min(gap, -deepest * MM);
-  return found ? gap : Math.max(gap, -deepest * MM);   // past READ: the distance to the balls, so a far point still feels the way back
+  if (deepest > 0) return Math.min(gap, -deepest * MM_PER_METRE);
+  return found ? gap : Math.max(gap, -deepest * MM_PER_METRE);   // past READ: the distance to the balls, so a far point still feels the way back
 }
 
 /** The contact patches of the pair words, picked once from the start pose. */
@@ -155,7 +155,7 @@ function keptTerms(world, kept, figures) {
 }
 
 /** The constrained solve's problem for `figures` (indexes) under `list`, holding the met words `kept`, with the judge's
- * followed points `spots` and the parts it found clipped in their own body at the start (`clipped`, 'index a|b'): {x, lower, upper, set, terms, done, unknowns} for solveConstrained.
+ * followed points `spots` and the parts it found clipped in their own body at the start (`clipped`, 'index a|b'): {start, lower, upper, set, terms, done, unknowns} for solveConstrained.
  * With a `stage` ({moves(unknown), contacts(key)}), only the unknowns it moves are solved and only the contact terms it
  * names are asked for; every clearance, kept word and followed point stays. */
 export function poseProblem(world, list, figures, kept = [], spots = [], clipped = new Set(), stage = null) {
@@ -163,9 +163,9 @@ export function poseProblem(world, list, figures, kept = [], spots = [], clipped
   let version = 0, reading = null, readAt = -1;
   const posed = new Map(figures.map(index => [index, 0])), bodies = new Map();   // each figure's own version, and its placed balls
   const refreshAll = () => figures.forEach(index => { world.refresh({kind: 'figure', index}); posed.set(index, posed.get(index) + 1); });
-  const set = (x, only) => {
-    if (only === undefined) { unknowns.forEach((unknown, k) => write(world, unknown, x[k])); refreshAll(); }
-    else { const index = unknowns[only].index; write(world, unknowns[only], x[only]); world.refresh({kind: 'figure', index}); posed.set(index, posed.get(index) + 1); }
+  const set = (values, only) => {
+    if (only === undefined) { unknowns.forEach((unknown, k) => write(world, unknown, values[k])); refreshAll(); }
+    else { const index = unknowns[only].index; write(world, unknowns[only], values[only]); world.refresh({kind: 'figure', index}); posed.set(index, posed.get(index) + 1); }
     version++;
   };
   const bodyOf = index => {
@@ -201,16 +201,16 @@ export function poseProblem(world, list, figures, kept = [], spots = [], clipped
     const out = [], {overlaps} = read();
     for (const key of overlaps.keys()) {
       const [, i, j, part] = key.match(/^ball (\d+):(\d+) (\S+)$/);
-      out.push({key, kind: 'ineq', who: [+i, +j], value: () => ((pairOf(+i, +j).get(part) ?? -BALL_NEAR) - (allowed.get(key) ?? LIMIT)) * MM});
+      out.push({key, kind: 'ineq', who: [+i, +j], value: () => ((pairOf(+i, +j).get(part) ?? -BALL_NEAR) - (allowed.get(key) ?? LIMIT)) * MM_PER_METRE});
     }
-    for (const spot of spots) out.push({key: `skin ${spot.key}`, kind: 'ineq', who: [spot.from, spot.into], value: () => skinDepth(skinFor(world.rigs[spot.into]), livePoint(spot.source, new T.Vector3()), spot.except, READ).depth * MM - (LIMIT * MM - SKIN_ROOM)});
+    for (const spot of spots) out.push({key: `skin ${spot.key}`, kind: 'ineq', who: [spot.from, spot.into], value: () => skinDepth(skinFor(world.rigs[spot.into]), livePoint(spot.source, new T.Vector3()), spot.except, READ).depth * MM_PER_METRE - (LIMIT * MM_PER_METRE - SKIN_ROOM)});
     const contacts = [...kissTerms(world, patches.kisses, bodyOf), ...soleTerms(world, patches.soles), ...wordTerms(world, list)];
     out.push(...contacts.filter(term => !stage || stage.contacts(term.key)), ...keptTerms(world, kept, figures));
     unknowns.forEach((unknown, k) => out.push({key: `still ${k}`, kind: 'soft', who: [unknown.index], weight: STILL ** 2, value: () => current(world, unknown) - unknown.start}));
     return out;
   };
   return {
-    unknowns, ownerOf: k => unknowns[k].index, difference: DIFFERENCE, x: unknowns.map(unknown => unknown.start), lower: unknowns.map(unknown => unknown.low), upper: unknowns.map(unknown => unknown.high), set, terms,
+    unknowns, ownerOf: k => unknowns[k].index, difference: DIFFERENCE, start: unknowns.map(unknown => unknown.start), lower: unknowns.map(unknown => unknown.low), upper: unknowns.map(unknown => unknown.high), set, terms,
     done: list => list.every(term => term.kind === 'soft' || (term.kind === 'eq' ? Math.abs(term.value()) <= 1 : term.value() <= 0.5)),
   };
 }
@@ -227,7 +227,7 @@ function kissTerms(world, kisses, bodyOf) {
       const meshes = [0, 1].map(k => skinMesh(world.rigs[refs[k].index])), verts = [0, 1].map(k => [...lips[k].upper, ...lips[k].lower]);
       const nearest = () => {
         const ours = verts[0].map(i => vertexAt(meshes[0], i)), theirs = verts[1].map(i => vertexAt(meshes[1], i));
-        return Math.min(...ours.flatMap(p => theirs.map(q => p.distanceTo(q)))) * MM;
+        return Math.min(...ours.flatMap(p => theirs.map(q => p.distanceTo(q)))) * MM_PER_METRE;
       };
       out.push({key: `kiss ${n} lips`, kind: 'eq', who, value: () => kissState(world, c).lips * 10});   // the mouths' fronts on each other, with no allowance
       out.push({key: `kiss ${n} lip skin`, kind: 'soft', who, weight: 0.1, value: nearest});   // and their lip skin as near as the faces let it
@@ -243,7 +243,7 @@ function kissTerms(world, kisses, bodyOf) {
 function soleTerms(world, soles) {
   return soles.map(({index, side, list}) => {
     const mesh = skinMesh(world.rigs[index]);
-    return {key: `sole ${index}${side}`, kind: 'eq', who: [index], value: () => { const low = lowestOf(mesh, list); return (low.y - groundAt(world, low, {kind: 'figure', index})) * MM; }};
+    return {key: `sole ${index}${side}`, kind: 'eq', who: [index], value: () => { const low = lowestOf(mesh, list); return (low.y - groundAt(world, low, {kind: 'figure', index})) * MM_PER_METRE; }};
   });
 }
 
@@ -252,11 +252,11 @@ function soleTerms(world, soles) {
 function wordTerms(world, list) {
   const out = [];
   list.forEach((c, n) => {
-    if (c.kind === 'embrace') out.push({key: `trunks ${n}`, kind: 'ineq', who: [c.a.index, c.b.index], value: () => -trunkDepth(world, c.a, c.b) * MM - 20});
-    if (c.kind === 'carry') declaredTouches(world, [c]).forEach((touch, k) => out.push({key: `carry ${n} ${k}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => carryGap(world, touch) * MM}));
+    if (c.kind === 'embrace') out.push({key: `trunks ${n}`, kind: 'ineq', who: [c.a.index, c.b.index], value: () => -trunkDepth(world, c.a, c.b) * MM_PER_METRE - 20});
+    if (c.kind === 'carry') declaredTouches(world, [c]).forEach((touch, k) => out.push({key: `carry ${n} ${k}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => carryGap(world, touch) * MM_PER_METRE}));
     if (c.kind === 'hold_hands' && [c.a, c.b].every(ref => ref?.kind === 'figure' && /Hand$/.test(ref.point ?? '')) && c.a.index !== c.b.index) {
       const touch = {a: [c.a.index, new Set([armOf(c.a.point)[2]])], b: [c.b.index, new Set([armOf(c.b.point)[2]])]};
-      out.push({key: `hold ${n}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => carryGap(world, touch) * MM});
+      out.push({key: `hold ${n}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => carryGap(world, touch) * MM_PER_METRE});
     }
   });
   return out;
