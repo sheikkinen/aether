@@ -16,7 +16,7 @@ Three routes, by what the agent has. The scene file is the same on every route: 
 
 **Downloadable instructions:** [AETHER_RENDER_COOKBOOK.md](AETHER_RENDER_COOKBOOK.md), one file with every route, a verified smoke test, fallbacks for sessions without some network, and the acceptance checklist. Hand an agent [its copy on the site](https://sheikkinen.github.io/aether/AETHER_RENDER_COOKBOOK.md) or [the raw file](https://raw.githubusercontent.com/sheikkinen/aether/main/AETHER_RENDER_COOKBOOK.md).
 
-**(a) A browser, no shell** (ChatGPT agent, Claude in a browser): put the scene YAML, URL-encoded, after `render.html#yaml=` and open the link. The page renders on the CPU (no WebGL needed) and shows the colour, depth and pose pictures side by side, then as plain text the constraint report (`met` or `missed` by how much), any `readable:` warning, and any error with a `Hint:` line. The line `Status: done, nothing missed` (or `Status: error`) tells when it is finished; each picture has a Download PNG link. `render.html#beats&yaml=…` renders every beat of a shot list in a row. The scene never leaves the browser: everything after `#` stays on the page. A worked link, Conan and Nefertiti in a medium two-shot:
+**(a) A browser, no shell** (ChatGPT agent, Claude in a browser): put the scene YAML, URL-encoded, after `render.html#yaml=` and open the link. The page renders on the CPU (no WebGL needed) and shows the colour, depth and pose pictures side by side, then as plain text the constraint report (`met` or `missed` by how much), any `readable:` warning, and any error with a `Hint:` line. The line `Status: done, nothing missed; no clipping` (or `; CLIPPING:` with the worst part in a body, or `Status: error`) tells when it is finished; each picture has a Download PNG link. `render.html#beats&yaml=…` renders every beat of a shot list in a row. The scene never leaves the browser: everything after `#` stays on the page. A worked link, Conan and Nefertiti in a medium two-shot:
 
 [Open the worked link](https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A)
 
@@ -57,8 +57,9 @@ The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
 
 **Composing from relations**
 - `constraints:` instead of angles: `pose`, `on_ground`, `distance`, `left_of`, `face`, `look_at`, `reach`, `contact`, `attach`, `sit_on` (astride a horse or on a seat), and the qualities `sag`, `twist`, `arch`, `slump`. The report says each one is met or missed by how much.
-- Hands (B-25): `elbow:`, `knee:` and `palm:` words on a reach, grips (`hands: {right: point}`: fist, point, grasp, pinch, open, interlaced, flat), `hold_hands` (clasp, interlaced or round a wrist, also between riders), `overlap:` report lines (clear, touch or how deep, never solved; `--strict` fails past 3 cm), close-ups on a body part (`close-up, on seraph.rightHand and devil.leftHand`) and `render.mjs --solve-only` (no pictures, under 2 s).
+- Hands (B-25): `elbow:`, `knee:` and `palm:` words on a reach, grips (`hands: {right: point}`: fist, point, grasp, pinch, open, interlaced, flat), `hold_hands` (clasp, interlaced or round a wrist, also between riders), `overlap:` report lines for figures placed by hand (clear, touch or how deep; `--strict` fails past 3 cm), close-ups on a body part (`close-up, on seraph.rightHand and devil.leftHand`) and `render.mjs --solve-only` (no pictures, under 2 s; a pair word on skinned bodies up to about a minute).
 - Praying hands (B-27): `contact` on a figure's own two hands presses them flat, palm to palm, fingers up, heels and fingertips together, and the line says by how much (`met (0.0 cm, palms 1°, fingers 1° from up, 0° apart, tips 1.1 cm, thumbs in)`); new hand points `leftFingertips`, `leftHeel`, `leftThumb`, and `leftHand` is the palm on every body; `fingers: up|forward|down` on any hand contact. Hand close-ups hold the whole hand, full shots the body as posed (kneeling too), a lone figure gets its `overlap:` line, and the render page draws each named close-up.
+- Two figures (B-32 to B-38): `embrace`, `kiss` and `carry` place a pair. Each body is filled with balls fitted inside its own skin; every placement reads one ball distance with one limit (0.5 cm), each pair word names the parts it brings together, and one clearing pass after the pair words lowers what still overlaps. The report's `skin:` lines judge the result on the real skin ([AGENTS.md](AGENTS.md), Two figures).
 - A hand prop (B-26): `props: [{prop: hand, joint: wristR}]` gives any figure (the mannequin, the Angel, Yasmine, a body from a file) a hand with fingers, Nefertiti's, mirrored for the left, so every grip and `hold_hands` shows on it.
 
 **Camera and shot lists**
@@ -67,7 +68,7 @@ The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
 
 **Studio and tools**
 - The studio edits all of it, including the Constraints, Viewpoints and Beats cards. It can draw through a running ComfyUI and open your own props and rigged characters from disk ([docs/studio.md](docs/studio.md)).
-- Errors print as one line and a hint (`--debug` for the stack). 37 fast test files (`npm test`); no downloads or GPU needed.
+- Errors print as one line and a hint (`--debug` for the stack). 51 fast test files (`npm test`); no downloads or GPU needed.
 
 ## Minimal scene
 

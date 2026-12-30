@@ -25,10 +25,14 @@ import {reportError} from './node/hints.mjs';
 import {beatScene} from './dist/beats.js';
 import {stageScene} from './dist/stage.js';
 import {STRICT_DEPTH} from './dist/constraints/overlap.js';
+import {solveWorld} from './dist/constraints/solve.js';
+import {showBalls} from './dist/ball-view.js';
 import {pickWords, runPick} from './node/pick-cli.mjs';
 import {revisionOf} from './dist/pick.js';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 
 /** Throw the message unless ok. */
 function ensure(ok, message) {
@@ -124,9 +128,10 @@ async function renderState(state, {input, preset, out, closeupName, quiet}) {
 
 /** Solve a built scene's constraints and set its camera: the shot, a preset's framing or a close-up's; prints the report. */
 function solveAndFrame(state, built, {input, preset, closeupName}) {
-  const {solved, bounds, lines, overlap} = stageScene(state, built);
+  const {solved, bounds, lines, overlap, past} = stageScene(state, built);
   for (const line of lines) console.error(line);
-  if (strict && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
+  if (strict && past !== null && past >= 0.05) overlapFailed = `a part is ${past.toFixed(1)} cm past the one 0.5 cm limit on the real skin (skin: lines)`;   // B-37
+  else if (strict && past === null && overlap > STRICT_DEPTH) overlapFailed = `a body is ${overlap.toFixed(1)} cm inside another (over ${STRICT_DEPTH} cm)`;
   if (preset) presetCamera(state, input, bounds);
   if (closeupName) useCloseupCamera(state, closeupName);
   checkCamera(state.camera);
@@ -180,6 +185,17 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
     await write('aether-closeups.png', laid.rgba);
     await write('aether-closeups-mask.png', laid.mask);
   }
+  if (ballsWanted) {   // B-38: the figures as their ball bodies, overlaps in red; then each figure's balls alone
+    const world = solveWorld(state, built), shown = showBalls(world, scene);
+    await write('aether-balls.png', colourPass(view, scene, camera));
+    shown.restore();
+    console.error(shown.line);
+    if (state.figures.length > 1) for (const [i, figure] of state.figures.entries()) {
+      const alone = showBalls(world, scene, i);
+      await write(`aether-balls-${figure.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`, colourPass(view, scene, camera));
+      alone.restore();
+    }
+  }
   await write('aether-pose.png', posePass(rigs, camera, w, h));   // a human skeleton per figure; animals have none
   await writeFile(path.join(out, 'keypoints.json'), JSON.stringify(keypoints(rigs, camera, w, h)));
   const text = dump(sceneForFile(state));
@@ -189,7 +205,14 @@ async function writePasses(state, built, bounds, {input, preset, out, closeupNam
   return files;
 }
 
-const OPTIONS = ['--strict', '--debug', '--beats', '--solve-only'];
+const OPTIONS = ['--strict', '--debug', '--beats', '--solve-only', '--balls'];
+const ballsWanted = process.argv.includes('--balls');   // B-38
+/** B-36: each character's ball body is fitted once and kept here between runs (a cache: delete it to fit again). */
+const BALLS = path.join(os.tmpdir(), 'aether-balls');
+globalThis.aetherBallStore = {
+  get: key => { try { return JSON.parse(fs.readFileSync(path.join(BALLS, `${key}.json`), 'utf8')); } catch { return null; } },
+  set: (key, value) => { fs.mkdirSync(BALLS, {recursive: true}); fs.writeFileSync(path.join(BALLS, `${key}.json`), JSON.stringify(value)); },
+};
 let overlapFailed = null;   // B-25: --strict fails on an overlap deeper than 3 cm
 const solveOnly = process.argv.includes('--solve-only');   // B-25: the solved scene, keypoints and report, no pictures
 const strict = process.argv.includes('--strict'), debug = process.argv.includes('--debug'), beatsWanted = process.argv.includes('--beats');
@@ -198,7 +221,7 @@ try { picking = pickWords(process.argv.slice(2)); } catch (error) { reportError(
 const argv = picking.rest.filter(arg => !OPTIONS.includes(arg));
 const flag = argv.indexOf('--closeup'), closeupName = flag >= 0 ? argv[flag + 1] : null;
 const args = flag >= 0 ? argv.filter((_, i) => i !== flag && i !== flag + 1) : argv;
-if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or a body is over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
+if (args.includes('--help') || args.length === 0) console.log('Usage: node render.mjs <scene.yaml|a pose in dist/poses/> [output-directory] [--strict: refuse a size the studio cannot open; exit 1 when a constraint is missed or, in a solved scene, any part is over 0.5 cm into a skin (the skin: lines); else a body over 3 cm inside another] [--beats: every beat into <output>/<beat>/ and beats.json] [--closeup <name>: every pass from that close-up\'s camera] [--solve-only: only scene.yaml, keypoints.json and report.txt, no pictures] [--balls: also aether-balls.png, each figure as its collision balls, a ball in another body red (the second figure\'s magenta), a forearm or hand ball in its own trunk orange, and aether-balls-<figure>.png with one figure\'s balls alone] [--pick x,y [--only <figure>]: what that pixel shows, as an anchor to save, into pick.json and pick-crop.png] [--inspect <figure>.<anchor>: where an anchor is now, into inspect.json] [--revision <r>: refuse a pick if the scene is no longer the render\'s revision.txt] [--debug: the stack with an error]');
 else {
   try {
     ensure(flag < 0 || (closeupName && !closeupName.startsWith('--')), '--closeup needs a close-up name');
