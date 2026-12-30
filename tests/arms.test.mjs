@@ -1,10 +1,10 @@
-// Arms round, not through (B-33): an arm through the partner is reported on its own `arms:` line, even under a pair
-// word; the embrace lays its hands with the arm clear of the partner; and the embrace is held again after a later
-// move, so a pose quality inside an embrace is kept. The figures are the Angel's mannequins (no model file).
+// Arms round, not through (B-33): the embrace lays its hands with each arm in nothing deeper than the one limit, read on
+// the ball bodies (body-overlap.js, B-37); and the embrace is held again after a later move, so a pose quality inside an
+// embrace is kept. The figures are the Angel's mannequins (no model file).
 import assert from 'node:assert/strict';
 import {buildScene} from '../dist/build-scene.js';
 import {stageScene} from '../dist/stage.js';
-import {armLine} from '../dist/constraints/arm-contact.js';
+import {LIMIT, partsOverlap} from '../dist/constraints/body-overlap.js';
 import {solveWorld} from '../dist/constraints/solve.js';
 import {measure} from '../dist/constraints/measure.js';
 import {holdEmbraces} from '../dist/constraints/pairs.js';
@@ -14,27 +14,14 @@ import {sceneOf} from './hand-fixtures.mjs';
 await loadPosesFromDisk();
 const test = (name, run) => Promise.resolve().then(run).then(() => console.log(name, 'PASS'));
 
-/** Two mannequins as built, B turned to face A and moved in front of it, its arms raised forward (no solve). */
-async function armsForward(gap) {
-  const scene = sceneOf(['A', 'B']);
-  scene.figures[1].position = [0, scene.figures[1].position[1], gap];
-  scene.figures[1].joints = {...scene.figures[1].joints, root: [0, 180, 0], shoulderL: [-90, 0, 0], shoulderR: [-90, 0, 0]};
-  return {scene, built: await buildScene(scene)};
-}
-
-await test('An arm through the partner is named on the arms: line; arms held apart are clear', async () => {
-  const near = await armsForward(0.3);
-  const through = armLine(near.scene.figures, near.built.rigs, 0, 1);
-  assert.match(through.line, /^arms: B's (left|right) (forearm|upper arm|hand) \d+\.\d cm under A's skin/, through.line);
-  assert.ok(through.depth > 1.5, through.line);
-  const far = await armsForward(1.6);
-  assert.match(armLine(far.scene.figures, far.built.rigs, 0, 1).line, /^arms: A and B: clear/);
-});
-
-await test('An embrace lays both pairs of arms clear of the partner, and says so on its arms: line', async () => {
-  const scene = sceneOf(['A', 'B'], [{embrace: ['a', 'b']}]), {lines, solved} = stageScene(scene, await buildScene(scene));
+await test('An embrace is met and cleared: no arm ball deeper than the one limit in the partner or its own body', async () => {
+  const scene = sceneOf(['A', 'B'], [{embrace: ['a', 'b']}]), built = await buildScene(scene), {lines, solved} = stageScene(scene, built);
   assert.equal(solved.missed, 0, lines.join('\n'));
-  assert.ok(scene.constraint_report.some(line => /^arms: A and B: clear/.test(line)), scene.constraint_report.join('\n'));
+  const world = solveWorld(scene, built);
+  for (const [index, side] of [[0, 'L'], [0, 'R'], [1, 'L'], [1, 'R']]) {
+    const found = partsOverlap(world, index, ['upperArm', 'forearm', 'hand'].map(part => part + side));
+    assert.ok(found.depth <= LIMIT + 1e-9, `${'AB'[index]}'s ${side} arm: ${(found.depth * 100).toFixed(1)} cm, ${found.from} into ${found.into}`);
+  }
 });
 
 await test('A later move that takes the hands off is followed by the embrace held again: the hands back on the partner', async () => {

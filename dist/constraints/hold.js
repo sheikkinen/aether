@@ -8,6 +8,7 @@ import {builtOf, figurePoint, jointPoint, pointIn} from './points.js';
 import {palmNormal, reachFigure} from './hands.js';
 import {gripOf, HOLD_GRIPS} from '../grips.js';
 import {bothHands} from './praying.js';
+import {gapBetween, LIMIT, placedBody} from './body-overlap.js';
 
 const DEG = 180 / Math.PI;
 const PASSES = 5;
@@ -24,10 +25,15 @@ function acrossOf(world, c) {
   return across.lengthSq() > 1e-8 ? across.normalize() : new T.Vector3(1, 0, 0);
 }
 
-/** The hands a constraint grips before the solve, and the grip: a hold's (B-25), or flat for a figure's own two hands
- * pressed together in a contact (B-27, praying); none for anything else. */
+/** The hands a constraint grips before the solve, and the grip: a hold's (B-25), flat for a figure's own two hands
+ * pressed together in a contact (B-27, praying), rest for the hands of an embrace lying on the partner (978); none for
+ * anything else. */
 function gripsOf(c) {
   if (c.kind === 'hold_hands') return {refs: c.grip === 'wrist' ? [c.a] : [c.a, c.b], grip: HOLD_GRIPS[c.grip]};
+  if (c.kind === 'embrace') {
+    const points = c.arms === 'one' ? ['rightHand'] : ['rightHand', 'leftHand'];
+    return {refs: [c.a, c.b].flatMap(ref => points.map(point => ({...ref, point}))), grip: 'rest'};
+  }
   return bothHands(c) ? {refs: [c.a, c.b], grip: 'flat'} : {refs: [], grip: null};
 }
 
@@ -92,7 +98,18 @@ export function holdHands(world, c) {
   put(best.joints);
 }
 
-/** How far a hold is from met: cm past touching, and the palms' angle off facing (degrees). */
+/** How far two held hands' skins are apart, cm, read on the ball bodies (978): hands whose skins touch hold, so a
+ * hand need not go into the other (a body without fingers, the mannequin's, touches with its centres farther apart).
+ * Infinity for a hand of a figure without balls. */
+function skinsApart(world, a, b) {
+  if (a.index === b.index) return Infinity;
+  const seg = ref => 'hand' + sideOf(ref.point), mine = placedBody(world, a.index), theirs = placedBody(world, b.index);
+  if (!mine || !theirs) return Infinity;
+  return Math.max(0, gapBetween(mine, theirs, ball => ball.segment === seg(a), ball => ball.segment === seg(b)) - LIMIT) * 100;
+}
+
+/** How far a hold is from met: cm past touching (the hands' centres as the grip sets them, or their skins touching),
+ * and the palms' angle off facing (degrees). */
 export function holdMiss(world, c) {
   const a = handOf(c.a), rigA = builtOf(world, a), rigB = builtOf(world, c.b), pa = figurePoint(rigA, a.point);
   const palmA = palmNormal(rigA, sideOf(a.point), a.point);
@@ -101,5 +118,6 @@ export function holdMiss(world, c) {
     return {miss: Math.max(0, pa.distanceTo(wrist) - TOUCH.wrist) * 100, unit: 'cm', palm: palmA.angleTo(wrist.sub(pa).normalize()) * DEG};
   }
   const b = handOf(c.b), pb = figurePoint(rigB, b.point), palmB = palmNormal(rigB, sideOf(b.point), b.point);
-  return {miss: Math.max(0, pa.distanceTo(pb) - TOUCH[c.grip]) * 100, unit: 'cm', palm: palmA.angleTo(palmB.negate()) * DEG};
+  const centres = Math.max(0, pa.distanceTo(pb) - TOUCH[c.grip]) * 100;
+  return {miss: Math.min(centres, skinsApart(world, a, b)), unit: 'cm', palm: palmA.angleTo(palmB.negate()) * DEG};
 }

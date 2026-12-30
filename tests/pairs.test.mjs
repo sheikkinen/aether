@@ -67,9 +67,10 @@ await test('A kiss is met once solved (lips together, each head tilted to its ow
   assert.match(lines[1], /^2\. kiss: \[a, b\], tilt: left: met \(.*lips \d\.\d cm.*A tilts \d+° left, B tilts \d+° left/, lines[1]);
 });
 
-await test('A contact a word asks for is reported as asked, not as one body inside another', async () => {
+await test('A solved pair is judged on its skin: line, with no overlap: line beside it', async () => {
   const {lines} = await staged([{embrace: ['a', 'b']}]);
-  assert.ok(lines.some(line => /^overlap: A and B: contact \(asked\)/.test(line)), lines.join('\n'));
+  assert.ok(lines.some(line => /^skin: A and B: /.test(line)), lines.join('\n'));
+  assert.ok(!lines.some(line => /^overlap: A and B/.test(line)), lines.join('\n'));
 });
 
 for (const how of ['cradle', 'over_shoulder']) {

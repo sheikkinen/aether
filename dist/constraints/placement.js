@@ -6,6 +6,7 @@ import {entityBounds, entityRoot, entityYaw, figurePoint, pointIn} from './point
 import {reachWith} from './limbs.js';
 import {MAX_HEIGHT, REACH} from '../scene.js';
 import {groundAt, groundUnder} from './ground.js';
+import {standOnSoles} from './soles.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const DEG = 180 / Math.PI;
@@ -35,6 +36,7 @@ function settle(world, ref, floor = groundUnder(world, ref)) {
 /** Stand an entity on the floor; with feet: both, a figure's raised foot is brought down by its leg, then it settles again. */
 export function placeOnGround(world, c) {
   settle(world, c.who);
+  if (c.who.kind === 'figure') standOnSoles(world, c.who);   // 978 round 3: a standing figure on its soles, not its lowest vertex
   if (c.who.kind !== 'figure' || c.feet !== 'both') return;
   const rig = world.rigs[c.who.index], figure = entryOf(world, c.who);
   for (const foot of ['leftFoot', 'rightFoot']) {
@@ -43,6 +45,7 @@ export function placeOnGround(world, c) {
     if (sole.y > ground + 0.005) reachWith(rig, figure, foot, sole.setY(ground), () => world.refresh(c.who));
   }
   settle(world, c.who);
+  standOnSoles(world, c.who);
 }
 
 /** Whether a solve may move what a reference names: a figure or an animal; a prop or a world point stays put. */

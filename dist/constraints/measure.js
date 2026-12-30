@@ -13,6 +13,7 @@ import {seatMiss} from './seat.js';
 import {PALM_TOLERANCE, palmMiss} from './hands.js';
 import {holdMiss} from './hold.js';
 import {PAIR_MEASURES} from './pairs.js';
+import {soleMiss} from './soles.js';
 import {bothHands, fingersMiss, fingerWord, handParts, handsHeld, pressedMiss} from './praying.js';
 
 const DEG = 180 / Math.PI;
@@ -54,7 +55,7 @@ function lookMiss(world, c) {
 
 const MEASURES = {
   pose: () => 0,
-  on_ground: (world, c) => groundMiss(world, c) * CM,
+  on_ground: (world, c) => (c.who.kind === 'figure' && !world.lowestFoot && soleMiss(world, c)) || groundMiss(world, c) * CM,   // 978 round 3: a standing figure by its soles; while the clearing pass runs, by its lowest point (world.lowestFoot)
   distance: (world, c) => Math.abs(pointIn(world, c.a).setY(0).distanceTo(pointIn(world, c.b).setY(0)) - c.metres) * CM,
   left_of: (world, c) => Math.max(0, c.gap - leftGap(world, c)) * CM,
   face: (world, c) => faceMiss(world, c) * DEG,

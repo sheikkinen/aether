@@ -48,7 +48,7 @@ From the project root:
 npm test
 node render.mjs --help
 node render.mjs standing /tmp/aether-baseline
-node render.mjs /tmp/aether-baseline/scene.yaml /tmp/aether-replay
+node render.mjs /tmp/aether-baseline/posed.yaml /tmp/aether-replay
 ~~~
 
 Acceptable first arguments: a pose in `dist/poses/` (`standing`, `reclining`, `flight`, `carrying`, `fetus`,
@@ -227,8 +227,9 @@ tool, so a new kind of scene content is added there once.
 A scene may say *where things are and what touches what* instead of joint numbers. `constraints:` is solved into the
 figures' `joints` and `position` and the animals' `joints`, `position` and `turn`; the file keeps the constraints as
 the source, and `constraint_report:` says, one line per constraint, whether each was met or by how much it was missed.
-`node render.mjs` solves, prints the report and writes the solved scene (`scene.yaml`, which renders the same with no
-solve); `--strict` exits 1 when any constraint is missed. A solved scene re-solves to the same joints.
+`node render.mjs` solves, prints the report and writes the solved scene (`scene.yaml`, with its constraints, solved again
+when drawn) and `posed.yaml` (the same pose with no constraints, which draws unchanged; drawn alone it has no skin
+judge, only the `overlap:` estimate); `--strict` exits 1 when any constraint is missed. A solved `scene.yaml` drawn again is solved again and can move a lot (978-R1-07); draw `posed.yaml` to keep the pose.
 
 ```yaml
 figures:                      # place them roughly: x, z give the starting layout, joints may be {}

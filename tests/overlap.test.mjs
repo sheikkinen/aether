@@ -28,22 +28,23 @@ await test('Two bodies apart are clear, touching are a touch, and one inside the
   assert.ok(inside.deepest > STRICT_DEPTH, 'deep enough to fail --strict');
 });
 
-await test('A figure\'s hand pushed into its own trunk is reported; arms resting at its sides are not', async () => {
+await test('A figure\'s hand pushed into its own trunk is reported (solved: on its skin: line); arms resting at its sides are not', async () => {
   const scene = sceneOf(['A'], [{reach: 'a.leftHand', target: 'a.belly', offset: [0, 0, -0.12]}]);
-  const {lines, overlap} = stageScene(scene, await buildScene(scene));
-  assert.ok(lines.some(line => /^overlap: A's left (hand|forearm) is \d+\.\d cm inside its own (hips|waist|chest)$/.test(line)), lines.join('\n'));
-  assert.ok(overlap > STRICT_DEPTH);
+  const {lines, past} = stageScene(scene, await buildScene(scene));
+  assert.ok(lines.some(line => /^skin: A's left (hand|forearm) \d+\.\d cm into its own (hips|waist|chest)/.test(line)), lines.join('\n'));
+  assert.ok(past > 0.5, 'past the one limit');
   const resting = sceneOf(['A']);
   assert.deepEqual(stageScene(resting, await buildScene(resting)).lines, ['overlap: A: clear']);   // B-27: a lone figure says it is clear
 });
 
-await test('The overlap line stands beside a report with nothing missed, and held hands do not count against each other', async () => {
+await test('A solved pair holding hands is judged on its skin: line alone (978 round 3: the fingerless hands are solved to touch, not left in each other)', async () => {
   const scene = sceneOf(['A', 'B'], [{hold_hands: ['a.leftHand', 'b.rightHand']}]);
   scene.figures[1].position[0] = 1.1;
   const {lines, solved} = stageScene(scene, await buildScene(scene));
   assert.equal(solved.missed, 0, lines.join('\n'));
   assert.match(lines[0], /^1\. hold_hands: .*: met/);
-  assert.ok(lines.some(line => /^overlap: A and B: hands held, otherwise clear$/.test(line)), lines.join('\n'));
+  assert.ok(lines.some(line => /^skin: A and B: clear/.test(line)), lines.join('\n'));   // round 2 left them 3.4 cm in each other
+  assert.ok(!lines.some(line => /^overlap:/.test(line)), lines.join('\n'));
   assert.deepEqual(scene.constraint_report, lines, 'the scene file keeps the same lines');
 });
 

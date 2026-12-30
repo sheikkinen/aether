@@ -49,23 +49,23 @@ await test('A figure\'s own two hands in contact take the flat grip; a grip the 
 await test('Praying is reported by its numbers: palm gap, palms, fingers from up and apart, fingertips; met within them', async () => {
   const {report, missed} = await solved([{pose: 'a', base: 'kneeling'}, {on_ground: 'a'}, PRAY]);
   assert.equal(missed, 0, report.join('\n'));
-  const line = report.at(-1), [, cm, palms, fingers, apart, tips] = line.match(/met \(([\d.]+) cm, palms (\d+)°, fingers (\d+)° from up, (\d+)° apart, tips ([\d.]+) cm\)/) ?? [];
+  const line = report.findLast(line => /^\d+\. /.test(line)), [, cm, palms, fingers, apart, tips] = line.match(/met \(([\d.]+) cm, palms (\d+)°, fingers (\d+)° from up, (\d+)° apart, tips ([\d.]+) cm\)/) ?? [];
   assert.ok(cm !== undefined, line);   // the mannequin has no thumb to measure
   assert.ok(+cm <= 1 && +palms <= 15 && +fingers <= 25 && +apart <= 15 && +tips <= 1.5, line);
 });
 
 await test('fingers: forward turns the pressed hands forward; a direction the wrists cannot take is missed by its angle', async () => {
   const forward = await solved([{pose: 'a', base: 'kneeling'}, {...PRAY, fingers: 'forward'}]);
-  const [, angle] = forward.report.at(-1).match(/fingers (\d+)° from forward/) ?? [];
+  const [, angle] = forward.report.findLast(line => /^\d+\. /.test(line)).match(/fingers (\d+)° from forward/) ?? [];
   assert.ok(angle !== undefined && +angle <= 25, forward.report.join('\n'));
   const down = await solved([{pose: 'a', base: 'kneeling'}, {...PRAY, offset: [0, 0.25, 0.1], fingers: 'down'}]);
-  assert.match(down.report.at(-1), /MISSED by fingers \d+° from down|MISSED by .*fingers/, down.report.join('\n'));
+  assert.match(down.report.findLast(line => /^\d+\. /.test(line)), /MISSED by fingers \d+° from down|MISSED by .*fingers/, down.report.join('\n'));
 });
 
 await test('Hands hanging apart are missed by their numbers, never only "met"', async () => {
   const {report} = await solved([{pose: 'a', base: 'standing'}, {contact: ['a.leftHand', 'a.rightHand'], at: [3, 3, 3]}]);
-  assert.match(report.at(-1), /MISSED by/);
-  assert.match(report.at(-1), /palms \d+°/);
+  assert.match(report.findLast(line => /^\d+\. /.test(line)), /MISSED by/);
+  assert.match(report.findLast(line => /^\d+\. /.test(line)), /palms \d+°/);
 });
 
 await test('fingers is a word on contact and hold_hands: up, forward or down, and needs a hand', () => {
@@ -136,7 +136,7 @@ await test('Praying hands with fingers (the hand prop on both wrists) are measur
   setHandModel(smallHand().model);
   const scene = sceneOf(['A'], [{pose: 'a', base: 'kneeling'}, {on_ground: 'a'}, PRAY]);
   scene.figures[0].props = ['wristL', 'wristR'].map(joint => ({prop: 'hand', joint}));
-  const {report} = solveScene(scene, await buildScene(scene)), line = report.at(-1);
+  const {report} = solveScene(scene, await buildScene(scene)), line = report.findLast(line => /^\d+\. /.test(line));
   assert.match(line, /tips [\d.]+ cm/, line);
   assert.match(line, /thumbs in|a thumb [\d.]+ cm out from the chest/, line);
   setHandModel(null);

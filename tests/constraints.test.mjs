@@ -154,5 +154,5 @@ await test('The same file solves to the same joints every time, and a solved fil
   await solved(twice);
   assert.deepEqual(once.figures, twice.figures);
   const replay = readScene(load(dump(once)), () => true), built = await buildScene(replay);
-  assert.deepEqual(reportScene(replay, built).report, once.constraint_report);
+  assert.deepEqual(reportScene(replay, built).report, once.constraint_report.filter(line => !line.startsWith('skin:')));   // B-37: the skin lines judge a solve
 });

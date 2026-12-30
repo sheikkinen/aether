@@ -44,7 +44,8 @@ await test('A cross turned 22 degrees with the body clear of the wood reports cl
   for (const turn of [0, 22, -22, 45]) {
     const {report, missed} = await solved(crossScene(HUNG, {turn}));
     assert.equal(missed, 0, report.join('\n'));
-    assert.match(report.at(-1), /^collision: Christ and cross: (clear|touches the prop near \w+ \(\d\.\d cm\))$/, `turn ${turn}: ${report.at(-1)}`);
+    const collision = report.find(line => line.startsWith('collision:'));   // 978-R1-05: the crossed feet's own skin line may follow
+    assert.match(collision, /^collision: Christ and cross: (clear|touches the prop near \w+ \(\d\.\d cm\))$/, `turn ${turn}: ${collision}`);
   }
 });
 

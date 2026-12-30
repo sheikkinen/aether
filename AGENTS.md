@@ -9,7 +9,7 @@ Three routes, by what you have (the same as README § For AI agents):
 
 - **A browser, no shell:** open `https://sheikkinen.github.io/aether/render.html#yaml=<the scene YAML, URL-encoded>`.
   The page draws on the CPU (no WebGL), shows colour, depth and pose side by side, then prints the report, any
-  `readable:` warning and any error with its `Hint:` as text; wait for the line `Status: done…` or `Status: error…`.
+  `readable:` warning and any error with its `Hint:` as text; wait for the line `Status: done…` or `Status: error…`; a done line ends `; no clipping` or `; CLIPPING:` and the worst part over the 0.5 cm skin limit.
   `#beats&yaml=…` renders every beat. Named close-ups (`closeups:`) follow the main pictures, colour, depth and pose
   each; `#closeup=<name>&yaml=…` draws only that one. At most a few links per scene: read the report, fix, open the next link.
   Worked link: `https://sheikkinen.github.io/aether/render.html#yaml=figures%3A%0A%20%20-%20%7Bname%3A%20Conan%2C%20character%3A%20conan%7D%0A%20%20-%20%7Bname%3A%20Nefertiti%2C%20character%3A%20human%7D%0Aconstraints%3A%0A%20%20-%20%7Bon_ground%3A%20conan%7D%0A%20%20-%20%7Bdistance%3A%20%5Bconan%2C%20nefertiti%5D%2C%20metres%3A%200.7%7D%0A%20%20-%20%7Bface%3A%20conan%2C%20toward%3A%20nefertiti%7D%0A%20%20-%20%7Bface%3A%20nefertiti%2C%20toward%3A%20conan%7D%0Acamera%3A%20%7Bshot%3A%20%22medium%20two-shot%2C%20on%20conan%20and%20nefertiti%22%7D%0A`
@@ -32,7 +32,9 @@ node render.mjs scene.yaml out/ --strict   # solve, frame the shot, write the pi
 3. Look at `out/aether-rgb.png`. Fix the scene (section 9), not the picture, and render again into a fresh folder.
 
 Output: `aether-rgb.png` (shaded colour), `aether-depth.png` (near is white), `aether-ink.png`, `aether-mask.png`,
-`aether-pose.png` (OpenPose), `keypoints.json`, and `scene.yaml`: the solved scene, which renders the same again.
+`aether-pose.png` (OpenPose), `keypoints.json`, `scene.yaml` (the solved scene with its constraints: drawn again it is
+solved again, and may move) and `posed.yaml` (the same pose with no constraints: draw this one to get the same picture
+again unchanged; drawn alone it has no skin judge, only the `overlap:` estimate).
 
 **No network?** (a sandbox with Node but no internet, such as ChatGPT's): attach
 `https://github.com/sheikkinen/aether/archive/refs/heads/main.zip`, unzip it and run `node render.mjs` in the folder; it
@@ -141,7 +143,7 @@ z]` is metres in the target's own frame: +x its left, +y up, +z its front.
 | Kind | Form | What moves |
 |---|---|---|
 | `pose` | `{pose: who, base: kneeling}` | every joint, from a preset: standing, reclining, flight, carrying, fetus, kneeling, on-fours, jack-o, or `rest`; `kneeling` is upright on both knees, thighs and trunk straight up (lean it with `slump` or `arch`) |
-| `on_ground` | `{on_ground: who}`, `feet: both` | the height (also on the hill); with `feet: both` a raised leg too |
+| `on_ground` | `{on_ground: who}`, `feet: both` | the height (also on the hill); with `feet: both` a raised leg too. A standing figure is met when each supporting sole (not lifted more than 1.5 cm above the other) is within 1 mm of the ground; the line names each sole (`left sole 0.0 mm, right sole raised 41.8 mm`) |
 | `distance` | `{distance: [a, b], metres: 1.2}` | the second along the line between them, else the first; props never move |
 | `left_of` | `{left_of: [a, b]}`, `gap: 0.25` | a on the picture's left of b, as the camera sees it |
 | `face` | `{face: who, toward: point}` | the whole figure or animal turns about the vertical |
@@ -193,6 +195,7 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   - `grasp`: fingers half closed, as round a bar or a wrist.
   - `pinch`: fingers a little curled, index and thumb toward each other.
   - `interlaced`: fingers spread wide and bent, to lace between another hand's.
+  - `rest`: fingers together and softly bent, the hand lying on a body (an embrace's hands take it).
 
   A body without finger bones (the
   mannequin, the Angel, Yasmine) says `hands: <Name>: fist not shown (...)` in the report, unless it wears the hand
@@ -219,25 +222,56 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   `interlaced`, or `wrist` with a wrist for the second point (`[conan.rightHand, nefertiti.leftWrist]`: only his arm
   moves, and she keeps her own reach). It sets the grips itself, takes `at:` and an `elbow:` word, and is met within
   2 cm and 20°. Two riders can hold hands.
-- **Overlap lines:** the report ends with one `overlap:` line per pair (a lone figure: `overlap: Nefertiti: clear`): `clear`, `hands held, otherwise clear`,
-  `touch near ...` (2 cm or less) or `Nefertiti's right forearm is 4.3 cm inside Conan near the chest`, and a line when
-  a forearm or hand is more than 4 cm inside its own trunk. Overlaps are reported, never solved: move the figures or
-  the targets. `--strict` exits 1 past 3 cm. The render page prints the same lines.
+- **Overlap lines** (a scene with no constraints, placed by hand): the report ends with one `overlap:` line per pair (a
+  lone figure: `overlap: Nefertiti: clear`): `clear`, `hands held, otherwise clear`, `touch near ...` (2 cm or less) or
+  `Nefertiti's right forearm is 4.3 cm inside Conan near the chest`, read on capsules round the bones. `--strict` exits
+  1 past 3 cm. A solved scene has `skin:` lines instead (below). The render page prints the same lines.
 - **Close-up on a body part:** `"close-up, front, on seraph.rightHand and devil.leftHand"` (one or two figure points,
   `close-up` or `extreme-close-up`), in `camera:`, in a beat, or as a named close-up:
   `closeups: [{name: hands, shot: "close-up, front, on seraph.rightHand and devil.leftHand"}]`, rendered with
   `node render.mjs scene.yaml out/ --closeup hands` (or on the render page, after the main pictures). A hand
   close-up holds the whole hand, wrist to fingertips, with a margin; on a figure's own two hands pressed together
   (praying) both hands fill the frame, the chest only round them.
-- **A contact a word asks for** (an embrace's arms and trunks, a kiss's heads, a carried body on its carrier) is
-  reported as `overlap: Conan and Nefertiti: contact (asked), 2.8 cm into the skin at most near Conan's chest`, up to
-  3 cm under the real skin; past that it reads `... is 4.1 cm under Conan's chest's skin (past an asked contact)` and
-  `--strict` fails as for any overlap.
-- **Arms under a pair word** (B-33) get their own line, each upper arm, forearm and hand read on its own against the
-  partner's skin: `arms: Conan and Nefertiti: clear (within 1.5 cm of the skin)`, or `arms: Nefertiti's left forearm
-  5.8 cm under Conan's skin near the chest; ...`, deepest first. `--strict` fails past 3 cm.
-- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s (a
-  two-figure embrace on skinned bodies takes longer, up to a minute): use it to try placements before a render.
+- **How a pair is kept apart** (B-37): each figure is filled with balls fitted inside its own skin and bound to its
+  bones by the skin's own weights. Every placement reads one distance between balls, r1 + r2 - d, with one limit,
+  0.5 cm. A pair word names the parts it brings together (an embrace: each hand on its partner and the two trunks; a
+  kiss: the two heads; a carry: the carried body on the parts that bear it), and those touches aim at 0. After the
+  pair words, one clearing pass turns the joints of the parts that overlap, and moves the roots, to lower the summed
+  overlap and every declared touch's gap; a hand stays where its word laid it on the partner. Then the real skin judges
+  (`skin:` lines), and up to six spread points of each part past the limit are followed on the real skin in the next
+  pass (round 2 of review 978). A pair word may drift a little during a pass and is held again after it by its own
+  light hold (an embrace's hands, a kiss's head search that keeps the followed head points out, a carry settled back on
+  its supports); a figure whose feet left the floor is stood on it again. The pass is run with a narrow drift, then, if
+  skin is still in skin, with a wider one from the same start, and keeps the lowest pose with every word met and every
+  figure's lowest foot within 0.5 cm of the floor. One figure's parts that always touch (an upper arm and its chest) are found by
+  sampling poses, not listed.
+- **The contact solve** (978 round 3): after the clearing pass, short constrained solves (an augmented Lagrangian
+  round damped Gauss-Newton, `dist/constraints/pose-solver.js`, no library) move the paired figures in stages: the
+  lips (spine, chest, neck and head of both, the lip surfaces brought together with nose, cheek and chin kept out of
+  the other face), then the support (place and legs: each standing figure's supporting soles on the ground, a carried
+  body on its supports). Every stage holds every clearance and every met word within 1 mm of where it was; the skin
+  judge then reads the result and its points past the limit are followed in the next of up to three passes. A figure
+  alone whose arms are in its own body is solved the same way, arms only, leaving any arm a word placed. The pose
+  kept is the best judged: least skin of one body in another first, then no word lost that was met before, then least
+  of a figure in its own body, then fewest words missed. Last, a standing figure still above the floor is lowered onto
+  its sole with whatever it carries. The result does not depend on the machine's speed (no time limits).
+- **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
+  left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
+  hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
+  (each vertex, and between vertices round any corner found inside). The one rule: no
+  part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on any depth over it. Today
+  (round 3 of review 978) all eight test scenes pass it. A part is read inside whether its points or only its
+  triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A figure standing
+  alone with its hands in its thighs (the default standing pose) has its arms moved out by the contact solve.
+- **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
+  camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
+  into another figure's ball in red, a ball in another part of its own body in orange, and a report line `balls: ...`.
+  A character's balls are fitted on its first run (under a minute), standing at the origin so every scene fits the same
+  body, and kept in the system temp folder (`aether-balls/`, numbers to a micrometre), finer on the hands and head. They reach to within about 1 cm of the skin, so balls apart can still be
+  skin touching: the `skin:` lines judge.
+- **`--solve-only`** writes `scene.yaml`, `keypoints.json` and `report.txt` without pictures, in under 2 s when the
+  skin judge finds nothing past the limit (a figure in its own body is solved out, about 30 s; a
+  two-figure pair word on skinned bodies takes longer, about 1 to 7 minutes with the clearing pass, the contact solve and the skin judge): use it to try placements before a render.
 
 ### Two figures (B-32)
 
@@ -249,7 +283,12 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
   only. Met when every hand lies on the partner within 3 cm and the trunks touch. Each arm is laid round the partner,
   not through it or through the partner's arms (B-33), and the embrace is held again after every later move (a pose
   quality, `look_at`, a kiss, `on_ground`), so `{arch: b, strength: 0.5}` or `sag` inside an embrace is kept; in a kiss
-  inside an embrace, a figure with no `arch`, `twist` or `slump` of its own leans its trunk into the kiss.
+  inside an embrace, a figure with no `arch`, `twist` or `slump` of its own leans its trunk into the kiss. Face to face,
+  an embrace adds its own lean as if written after it: a slumps 0.25 over b, b arches 0.3 (not reported; a figure the
+  scene gives `slump`, `arch` or `sag` keeps its own), so the chests meet and the elbows go behind the back. The lean is
+  held while the words are met, left free in the clearing pass (the skin may need the backs straighter), and kept
+  within its tolerance in the contact solve (so a body is not tipped from the ankles instead). The hands
+  of an embrace take the grip `rest` (fingers together, softly bent) unless the figure names its own `hands:`.
 - `{kiss: [a, b]}`: lips together, noses clear, each head tilted its own right (`tilt: left` for left), so the heads
   go opposite ways as seen. With an embrace or a carry of the same two it only turns the heads (a carried figure may
   raise itself too). Met within 1.5 cm at the lips, the noses at least 1.5 cm apart, each head 8° over. A close-up on the lips is a
@@ -259,7 +298,7 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 - `{carry: [a, b]}`: a stands and carries b in both arms, b's back on a's left forearm, knees over the right, b's
   right arm round a's neck (`how: cradle`, the default). `how: over_shoulder`: b's belly on a's right shoulder, legs
   down a's front, a's right arm round b's thighs. Met when each support rests within 3 cm and b is off the floor.
-- **The library** in `pairs/` (CC0), each clean with `--strict`, Conan and Nefertiti (`human-full`) unless named:
+- **The library** in `pairs/` (CC0), each met under `--strict` but not yet clear on its skin lines, Conan and Nefertiti (`human-full`) unless named:
   `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`, `carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss` and
   `conan-carries-yasmina` (Yasmine). Copy one and change the names and characters.
 - A pair of very different heights (the 1.95 m mannequin with Nefertiti) may miss a kiss inside an embrace: bring the
@@ -397,12 +436,12 @@ Errors print as `Error: <message>` and one `Hint:` line; add `--debug` for the s
 | `MISSED by palm 27° off (3.3 cm)` | drop the palm word, or give the elbow a word that lets the hand turn |
 | `hands: X: fist not shown` | that body has no finger bones: give it the hand prop on that wrist, or use `conan`, `human` |
 | `overlap: X's forearm is 6 cm inside Y` | stand the two further apart, or aim the hand further out from the body |
+| `skin: X's forearm 4.0 cm into Y's chest` (solved) | try the other `how` or `elbow:` word; the clearing pass has done what it can with these words |
 | `kiss needs two different figures` | name two figures: `{kiss: [conan, nefertiti]}` |
 | `how is one of cradle, over_shoulder` | use one of the words listed (the first is the default) |
-| `... (past an asked contact)` | the pair word placed the bodies too deep: start them 0.6 m apart, or try the other `how` |
 | `warning: resolution ... will not open in the studio` | use one of 1280x720, 1024x1024, 1536x1024, 1024x1536, 1920x1080 |
 
-Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); nothing stops a hand inside a body, but the `overlap:` lines say so. A scene file name and every
+Keep figures 0.5 m or more apart unless one touches the other (then 0.4 to 0.7 m); in a scene without a pair word nothing stops a hand inside a body, but the `overlap:` and `skin:` lines say so. A scene file name and every
 file it names (backgrounds, `local:` bodies) are relative to the scene's folder.
 
 ## 10. Recipes
@@ -621,8 +660,8 @@ constraints:
   - {reach: nefertiti.rightHand, target: angel.cheekMark, palm: {toward: angel.head}}
 ```
 
-4. Render again. The report adds a line in millimetres. (`--strict` also fails an overlap deeper than 3 cm. A hand
-   resting on a round head can read up to about 4 cm deep, because the overlap check reads bodies as capsules.)
+4. Render again. The report adds a line in millimetres. (`--strict` also fails an overlap deeper than 3 cm; without
+   constraints between the figures that is read on capsules, so a hand resting on a round head can read about 4 cm deep.)
    `anchor 5: nefertiti.rightHand to angel.cheekMark: 20 mm from the surface point (rests 20 mm off it), 0 mm from where it rests, error [0, 0, 0] mm: met (within 20 mm)`.
    A hand reaching an anchor rests 2 cm off the surface along its normal, so the palm lies on the skin, not inside it.
    `--inspect angel.cheekMark` writes `inspect.json` with where the anchor is now: world, normal, pixel and whether it

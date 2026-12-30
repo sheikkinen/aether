@@ -4,15 +4,32 @@
 // second's back, both facing the same way, and its arms go round the second's waist onto its belly; the second's hands
 // lie on the first's forearms. `arms: one`: each figure wraps its right arm only. Met when every hand lies on the
 // partner within 3 cm and the trunks are within a touch (2 cm); the line names each hand's gap and the trunks'.
-import {closePair, easePair, handGap, ownWay, pointOf, shapeOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
+import {closePair, ownWay, pointOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
 import {TRUNK} from './overlap.js';
-import {HAND_GAP, layHand} from './lay-hand.js';
+import {armOf, HAND_GAP, handOff, layHand} from './lay-hand.js';
 
 const TRUNKS_GAP = 2;   // cm: trunks this far apart, or closer, touch
 const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behind: on the belly, then further to the side
 const UPPER_SIDE = 1.2;  // and on the upper back
 const NECK = new Set(['head']);   // the neck's capsule runs neck to head (overlap.js)
 const BACK_SIDES = [1.8, 1.2, 3];   // how far round to the side a hand on a back lies (the ray's sideways share), in turn
+const LEANS = [['slump', 0.25], ['arch', 0.3]];   // 978: face to face the first leans in over the second, who arches a little
+const TRUNK_WORDS = new Set(['slump', 'arch', 'sag']);
+
+/** The words with each face-to-face embrace's lean added after it, as a scene would write it (978): the first figure
+ * slumps a little over the second, who arches a little, so the chests meet before the breasts hold the pair a body
+ * apart and the arms reach round with the elbows behind the back. A figure the scene gives a trunk word keeps its own.
+ * The added words are solved and held like the scene's while the words are met, but not reported (the report reads the
+ * scene's own list); the clearing pass leaves them free and the contact solve holds them within their tolerance. */
+export function withLeans(list) {
+  const own = new Set(list.filter(c => TRUNK_WORDS.has(c.kind)).map(c => c.who?.index));
+  return list.flatMap(c => {
+    if (c.kind !== 'embrace' || c.how === 'from_behind') return [c];
+    const leans = [c.a, c.b].flatMap((who, k) => (own.has(who.index) ? [] : [{kind: LEANS[k][0], who, strength: LEANS[k][1], side: null, offset: [0, 0, 0], lean: true}]));
+    leans.forEach(lean => own.add(lean.who.index));
+    return [c, ...leans];
+  });
+}
 
 /** One hand's job: whose hand, on whom, and the ways to try (each a ray from a trunk axis point, and its segments). */
 function handJobs(world, c) {
@@ -38,7 +55,6 @@ function handJobs(world, c) {
 export function placeEmbrace(world, c) {
   turnPair(world, c.a, c.b, c.how === 'from_behind');
   closePair(world, c.a, c.b);
-  easePair(world, c.a, c.b);
 }
 
 /** Wrap the arms: each hand laid on its partner in turn, then each once more, so an arm laid first is laid again round
@@ -50,14 +66,16 @@ export function wrapArms(world, c) {
 /** Each hand of an embrace laid in turn (the first figure's first), twice: the second round lays again only a hand that
  * the other arms moved off or pushed in; `again` skips the first round's hands that already lie well too. */
 function layAll(world, c, again) {
-  const jobs = handJobs(world, c), order = [...jobs.filter(each => each.hand.index === c.a.index), ...jobs.filter(each => each.hand.index !== c.a.index)];
+  const jobs = handJobs(world, c), byFigure = [...jobs.filter(each => each.hand.index === c.a.index), ...jobs.filter(each => each.hand.index !== c.a.index)];
+  const offs = again ? new Map(jobs.map(job => [job, handOff(world, job)])) : null;   // held again: the hands taken farthest off first, so their arms are out of the way
+  const order = again ? byFigure.sort((x, y) => offs.get(y) - offs.get(x)) : byFigure;
   for (let round = 0; round < 2; round++) for (const job of order) layHand(world, job, undefined, {again: again || round > 0});
 }
 
 /** Hold an embrace again after a later move (a pose quality, a kiss, a look; B-33), the way an attach is held again: the
  * pair stepped together if the trunks came apart, then only the hands it took off the partner or pushed in laid again. */
 export function wrapAgain(world, c) {
-  if (-trunkDepth(world, c.a, c.b) * 100 > TRUNKS_GAP) { closePair(world, c.a, c.b); easePair(world, c.a, c.b); }   // an arch leaned a trunk away
+  if (-trunkDepth(world, c.a, c.b) * 100 > TRUNKS_GAP) closePair(world, c.a, c.b);   // an arch leaned a trunk away
   layAll(world, c, true);
 }
 
@@ -67,13 +85,16 @@ const SPOKEN = {rightHand: 'right hand', leftHand: 'left hand'};
  * the line's parts. A hand lies on the trunk, the neck or (from behind) the forearm, whichever it is nearest. */
 export function embraceMiss(world, c) {
   const jobs = handJobs(world, c), names = [c.a, c.b].map(ref => world.state.figures[ref.index].name);
-  const shapes = [c.a, c.b].map(ref => shapeOf(world, ref)), shapeFor = ref => shapes[ref.index === c.a.index ? 0 : 1];
-  const gaps = jobs.map(job => {
-    const hand = pointOf(world, job.hand, job.hand.point), segments = new Set(job.ways.flatMap(way => [...way.segments]));
-    return Math.min(...[...segments].map(segment => handGap(shapeFor(job.on), hand, new Set([segment])))) * 100;
-  });
+  const gaps = jobs.map(job => handOff(world, job));   // B-37: the one ball distance the hands are laid by
   const trunks = Math.max(0, -trunkDepth(world, c.a, c.b) * 100), worst = Math.max(...gaps);
   const parts = jobs.map((job, i) => ({text: `${names[job.hand.index === c.a.index ? 0 : 1]}'s ${SPOKEN[job.hand.point]} ${gaps[i].toFixed(1)} cm`, over: gaps[i] > (c.within ?? HAND_GAP)}));
   parts.push({text: `trunks ${trunks.toFixed(1)} cm apart`, over: trunks > TRUNKS_GAP});
-  return {miss: Number.isFinite(worst) ? worst : 999, unit: 'cm', tolerance: HAND_GAP, parts};
+  return {miss: Number.isFinite(worst) ? worst : 999, unit: 'cm', tolerance: c.within ?? HAND_GAP, parts};
+}
+
+/** The parts an embrace brings together, for the clearing pass to hold at 0: each hand on the parts it is laid on, and
+ * the two trunks: [{a: [figure index, Set of segments], b: [figure index, Set of segments]}]. */
+export function embraceTouches(world, c) {
+  const hands = handJobs(world, c).map(job => ({a: [job.hand.index, new Set([armOf(job.hand.point)[2]])], b: [job.on.index, new Set(job.ways.flatMap(way => [...way.segments]))]}));
+  return [...hands, {a: [c.a.index, TRUNK], b: [c.b.index, TRUNK]}];
 }

@@ -56,3 +56,10 @@ await test('#closeup=<name>& names the one close-up the page draws, plain or com
   }
   assert.deepEqual(await sceneFromHash('#beats&closeup=hands&yaml=' + encodeURIComponent(SCENE)), {yaml: SCENE, beats: true, closeup: 'hands'});
 });
+
+await test('The balls flag before the scene is read, and a link without it has none', async () => {
+  const hash = await hashForScene(SCENE, {compress: false, beats: false});
+  assert.equal((await sceneFromHash('#balls&' + hash.replace(/^#/, ''))).balls, true);
+  assert.equal((await sceneFromHash(hash)).balls, undefined);
+  assert.equal((await sceneFromHash('#balls&beats&' + hash.replace(/^#/, ''))).beats, true);
+});
