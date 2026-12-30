@@ -70,7 +70,7 @@ function anchored(world, touch) {
 /** The parts of each declared touch, per figure: [[figure index, segment]]. */
 const touchParts = ({a, b, parts}) => parts ?? [...[...a[1]].map(segment => [a[0], segment]), ...[...b[1]].map(segment => [b[0], segment])];
 
-/** The pass's penalty for the pose now: the ball overlap between and within the figures, the temporary pairs' overlap,
+/** The pass's penalty for the pose now: the ball overlap between and within the figures, the followed points' depth in the real skin,
  * and how far each kept touch has come apart (metres). */
 function penalty(world, figures, extra, touches) {
   const bodies = world.state.figures.map((figure, index) => (figures.includes(index) ? placedBody(world, index) : null));
@@ -167,9 +167,11 @@ function restore(world, kept, avoid) {
  * fine) that lowers it; a pair word and a foot may drift to `slack` times their limit on the way, and are put back
  * after the pass (restore). Returns the penalty left. */
 function lower(world, kept, figures, extra, touches, floor, slack) {
-  const held = () => kept.every(c => { const now = measure(world, c);   // a pair word may drift within `slack` times its tolerance, held again after the pass;
-    if (PAIR_KINDS.includes(c.kind)) return now.miss <= (now.tolerance ?? 2) * slack;   // a foot stays within the one limit of where it stood
-    return now.met && (c.kind !== 'on_ground' || now.miss <= floor.get(c) * slack); });   // a foot too, set down again after the pass
+  const held = () => kept.every(c => {   // a pair word or a figure's feet may drift to `slack` times their limit, held again after the pass
+    const now = measure(world, c);
+    if (PAIR_KINDS.includes(c.kind)) return now.miss <= (now.tolerance ?? 2) * slack;
+    return now.met && (c.kind !== 'on_ground' || now.miss <= floor.get(c) * slack);
+  });
   const score = () => penalty(world, figures, extra, touches);
   const penalize = () => score().total;
   let now = score();
@@ -190,7 +192,9 @@ function lower(world, kept, figures, extra, touches, floor, slack) {
 }
 
 /** Clear a solved scene's pair figures (`figures`, indexes), keeping `kept` met, and judge it on the real skin; the
- * judge's faults come back once as temporary pairs. Returns the skin judgement of the final pose ({lines, past, faults}). */
+ * judge's points past the limit are followed in up to FEEDBACK more passes, for each drift in SLACKS in turn while skin
+ * is still in skin. Returns the skin judgement of the best pose with every word met and every figure's feet within the
+ * one limit of the floor ({lines, past, faults}). */
 export function clearScene(world, kept, figures) {
   const declared = declaredTouches(world, world.list), touches = [...declared, ...declared.map(touch => anchored(world, touch)).filter(Boolean)];
   const judge = () => skinLines(world.state, world.rigs, world.list);

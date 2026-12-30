@@ -4,7 +4,7 @@
 // (a hand on a back, lips on lips), are fitted finer: the resolution is the fit's, not a rule per part (B-37). With the
 // balls go the pairs of parts that always touch; both are read over many poses (sampled-fit.js). The real skin stays the judge (skin-report.js).
 import * as T from '../vendor/three.module.js';
-import {ownClearance, pieceFrame, skinClearance, skinDepth, skinFor} from './skin-distance.js';
+import {ownClearance, pieceFrame, skinClearance, skinDepth, skinFor, skinOf} from './skin-distance.js';
 import {insideTest} from './skin-inside.js';
 import {partAxes} from './part-axes.js';
 import {TRUNK, trunkByHeight} from './overlap.js';
@@ -22,7 +22,7 @@ const RESOLUTION = {   // finest candidate spacing, the part's reach over this i
   plain: {finest: 0.008, divisions: 6, reached: 0.008, surface: 400},
   fine: {finest: 0.006, divisions: 12, reached: 0.004, surface: 800},
 };
-const STORED = 13;         // the stored fit's form: a fit stored in another form is fitted again
+const STORED = 14;         // the stored fit's form: a fit stored in another form is fitted again
 const KEPT = 6;            // decimals a stored fit keeps (metres: a micrometre)
 
 /** Candidate centres round one segment's axis, in the world: along it, and on a grid across it out to its reach, spaced
@@ -132,12 +132,12 @@ export function placeBalls(balls, out = balls.map(() => V())) {
 
 /** A number cut to KEPT decimals: a fit made in one scene and in another differs in the last digits only (where its
  * figure stood), and the solve must not (978 round 2: the same scene gave 4.2 cm or clear by which scene fitted first). */
-const kept = value => Number(value.toFixed(KEPT));
+const trimmed = value => Number(value.toFixed(KEPT));
 
 /** A fitted ball body in the form it is stored between runs (bones by name, centres as arrays, numbers cut to KEPT). */
 export function storedBody(balls, touching = []) {
-  return {form: STORED, touching, balls: balls.map(({segment, bound, radius}) => ({segment, radius: kept(radius),
-    bound: bound.map(({node, centre, weight}) => ({bone: node.name, centre: centre.toArray().map(kept), weight: kept(weight)}))}))};
+  return {form: STORED, touching, balls: balls.map(({segment, bound, radius}) => ({segment, radius: trimmed(radius),
+    bound: bound.map(({node, centre, weight}) => ({bone: node.name, centre: centre.toArray().map(trimmed), weight: trimmed(weight)}))}))};
 }
 
 const fitted = new Map();   // character → {balls (bones by name, centres as arrays), touching}, fitted once in the rest pose
@@ -145,22 +145,38 @@ const fitted = new Map();   // character → {balls (bones by name, centres as a
 /** The name a ball fit is kept under: the character at its size (radii are metres: another height is fitted again). */
 export const ballKey = (rig, figure) => `${figure.character ?? figure.name}@${rig.actor.scale.x.toFixed(3)}`;
 
+/** Run `job` with the figure standing at the origin in its rest pose (every joint at zero, no grip, no mouth shape: a
+ * grasping hand in one scene made its character another body), then put it back: its
+ * entry, and every node of its rig exactly as it was, so a run that fits a body and one that reads the fit from the
+ * cache go on from the same numbers. */
+function atRest(rig, figure, refresh, job) {
+  const was = {joints: figure.joints, position: figure.position, hands: figure.hands, mouth: figure.mouth}, nodes = [];
+  rig.actor.traverse(node => nodes.push([node, node.position.clone(), node.quaternion.clone(), node.scale.clone()]));
+  const put = values => Object.entries(values).forEach(([name, value]) => { if (value === undefined) delete figure[name]; else figure[name] = value; });
+  put({joints: {}, position: [0, 0, 0], hands: undefined, mouth: undefined});
+  refresh();
+  job();
+  put(was);
+  refresh();
+  for (const [node, position, turn, scale] of nodes) { node.position.copy(position); node.quaternion.copy(turn); node.scale.copy(scale); }
+  rig.actor.updateMatrixWorld(true);
+}
+
 /** A figure's ball body: its balls, fitted once per character in its rest pose (every joint at zero), and the pairs of
  * its parts that always touch: {balls: [{segment, bound, radius}], touching: Set of "a|b"}. It is fitted standing at the
- * origin, so a character fits the same in every scene. */
+ * origin, so a character fits the same in every scene; its skin is read there too, before anything reads it in the
+ * scene's pose (978 round 2: a skin read in the pose of whatever first asked for it made a fresh run and a cached
+ * one solve differently). */
 export function bodyOf(rig, figure, refresh) {
   const key = ballKey(rig, figure);
+  if (!rig.skinAtRest) atRest(rig, figure, refresh, () => { rig.skinRead = skinOf(rig); rig.skinAtRest = true; });
   const store = globalThis.aetherBallStore;   // set by the node renderer: a fit kept between runs (character data, like a skin)
   if (!fitted.has(key)) { const kept = store?.get(key); if (kept?.form === STORED) fitted.set(key, kept); }
   if (!fitted.has(key)) {
-    const was = {joints: figure.joints, position: figure.position};
-    figure.joints = {};
-    figure.position = [0, 0, 0];   // 978 round 2: fitted where every scene fits it, so one character has one body
-    refresh();
-    const balls = fitBalls(rig, null, {figure, refresh});
-    fitted.set(key, storedBody(balls, [...new Set([...jointParts(balls), ...touchingParts(balls, () => placeBalls(balls), figure, refresh)])].sort()));
-    Object.assign(figure, was);
-    refresh();
+    atRest(rig, figure, refresh, () => {   // 978 round 2: fitted where every scene fits it, so one character has one body
+      const balls = fitBalls(rig, null, {figure, refresh});
+      fitted.set(key, storedBody(balls, [...new Set([...jointParts(balls), ...touchingParts(balls, () => placeBalls(balls), figure, refresh)])].sort()));
+    });
     store?.set(key, fitted.get(key));
   }
   if (rig.ballBody?.fit === fitted.get(key)) return rig.ballBody.body;   // read once per rig and fit

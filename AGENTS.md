@@ -242,7 +242,7 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   light hold (an embrace's hands, a kiss's head search that keeps the followed head points out, a carry settled back on
   its supports); a figure whose feet left the floor is stood on it again. The pass is run with a narrow drift, then, if
   skin is still in skin, with a wider one from the same start, and keeps the lowest pose with every word met and every
-  foot within 0.5 cm of the floor. One figure's parts that always touch (an upper arm and its chest) are found by
+  figure's lowest foot within 0.5 cm of the floor. One figure's parts that always touch (an upper arm and its chest) are found by
   sampling poses, not listed.
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
