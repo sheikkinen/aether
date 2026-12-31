@@ -95,9 +95,9 @@ export function backgroundPass(colour, mask, background, width, height) {
 
 /** Each rig's OpenPose points as [x, y, z] in pixels (z the projected depth, off the picture beyond ±1). */
 function projectedPoints(rig, camera, width, height) {
-  return posePoints(rig).map(point => {
+  return posePoints(rig).map((point, i) => {
     const q = point.project(camera);
-    return [(q.x + 1) * width / 2, (1 - q.y) * height / 2, q.z];
+    return [(q.x + 1) * width / 2, (1 - q.y) * height / 2, rig.poseHidden?.has(i) ? 2 : q.z];   // a point the body hides (B-39) is off the picture
   });
 }
 
@@ -135,8 +135,8 @@ export function posePass(rigs, camera, width, height) {
 
 /** Each rig's OpenPose points in whole pixels (null when off the picture), for tools that crop around a head or hand. */
 export function keypoints(rigs, camera, width, height) {
-  return rigs.map(rig => posePoints(rig).map(point => {
+  return rigs.map(rig => posePoints(rig).map((point, i) => {
     const q = point.clone().project(camera);
-    return Math.abs(q.z) <= 1 ? [Math.round((q.x + 1) * width / 2), Math.round((1 - q.y) * height / 2)] : null;
+    return Math.abs(q.z) <= 1 && !rig.poseHidden?.has(i) ? [Math.round((q.x + 1) * width / 2), Math.round((1 - q.y) * height / 2)] : null;
   }));
 }

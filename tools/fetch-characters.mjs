@@ -33,6 +33,9 @@ export const CHARACTER_FILES = [
   ...['human.mouth.json', 'human-full.mouth.json', 'conan.mouth.json'].map(file => ({file, folder: 'models', optional: true, release: 'characters-cc0-2', make: 'game-engine tools/nefertiti/mouth_morphs.py, tools/aether/conan_mouth.py'})),
   ...['dismas.glb', 'dismas-skin.png', 'gestas.glb', 'gestas-skin.png', 'lyra.glb', 'lyra-skin.png', 'lyra-big.glb', 'lyra-big-skin.png']
     .map(file => ({file, folder: 'models', optional: true, release: 'characters-cc0-2', make: 'game-engine tools/aether/make_body.py'})),
+  // B-39: the child, not yet in a release (the operator decides): make_body.py --sex 0 --age 9 --hair ponytail01 --eyebrows eyebrow001
+  // --clothes female_casualsuit01 shoes01, then tools/glb-to-character.mjs. The mermaid and the centaur need no file of their own.
+  ...['child.json', 'child.bin', 'child-skin-realistic.png'].map(file => ({file, folder: 'models', optional: true, release: 'characters-cc0-3', make: 'game-engine tools/aether/make_body.py --age 9 --clothes ... and tools/glb-to-character.mjs'})),
   {file: 'breast-addon-cup1.npz', folder: 'models', optional: true, release: 'props-cc0-2', make: 'game-engine explorations/aether-breast-prop/breast_prop.py'},
 ];
 

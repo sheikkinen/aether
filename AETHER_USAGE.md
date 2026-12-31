@@ -127,7 +127,8 @@ version: 2
 active: 0                     # the figure the editor edits
 figures:                      # 1 to 4
   - character: conan          # mannequin (default), angel, conan, yasmina, human (Nefertiti), human-full, hyborian-woman,
-                              # hyborian-man or hyborian-man-plain (CHARACTER_LIST)
+                              # hyborian-man, hyborian-man-plain, child, mermaid or centaur (CHARACTER_LIST)
+    horse: {clip: Gallop, time: 0.3}   # a centaur only (B-39): model (horse, horse-white), clip, time, joints; see below
     skin: conan-ivory         # optional: one of the character's skins (default its first): human-full realistic,
                               # conan-ivory, conan-bronze; the Hyborians realistic, drawn
     preset: standing          # the pose it started from, or custom
@@ -197,6 +198,18 @@ the move (`clip`, a glTF animation name; omitted for a BVH) and the moment in se
 only, so a render needs no motion file; the editor uses `motion` to read the joints again when the moment moves
 (`dist/import/motion.js` `readMotion`, `poseFigureAt`), finding the file among open ones (the move library, fetched by
 `node tools/fetch-motions.mjs`, always is), files chosen with the scene, and `dist/motions/`.
+
+**Child, mermaid and centaur** (B-39). `child` is a dressed MakeHuman girl of nine (`height:` 0.9–1.6 m). `mermaid` is
+the Hyborian woman's body from the hips up on a fish tail made from her own measurements (dist/characters/mermaid-tail.js):
+every ring of the tail hangs from both legs' bones, half each, so her poses and motions bend it, straight when standing,
+curled when kneeling, the fluke flicked by the feet; it keeps its sea green under every look. `centaur` is the same
+woman from the hips up on a horse whose neck and head are folded away: the figure's `horse:` (`model` horse or
+horse-white, `clip` one of its clips, `time`, `joints` as an animal's; each optional, the rest clip by default) poses the
+horse, while her joints, pose words and `motion:` pose her. Her root rides the base of the horse's neck, turns about the
+vertical as her root does (the horse with her), and pitches with the horse's chest; a motion's lean of the root is not
+hers. The figure's root height lifts the whole creature, so `on_ground` stands it on its hooves. Her pose points leave
+out the knees and ankles. Both use the Hyborian woman's model and need no file of their own; the centaur also needs its
+horse's file.
 
 **Animals.** Each entry is `{model, clip, time, position: [x, y, z], turn, size}`. `model` is one of `dist/animals.js`
 `ANIMALS` (horse, horse-white, donkey, cow, bull, alpaca, deer, stag, wolf, fox, husky, shiba-inu, and the standing

@@ -19,7 +19,8 @@ export function namedModels(raw) {
     hands: figures.some(figure => Array.isArray(figure?.props) && figure.props.some(entry => entry?.prop === 'hand')),
     devil: new Set(figures.flatMap(figure => Array.isArray(figure?.props) ? figure.props.map(entry => entry?.prop) : []).filter(prop => DEVIL_FILES[prop])),
     genitals: figures.some(figure => Array.isArray(figure?.props) && figure.props.some(entry => entry?.prop === 'genitals')),
-    animals: new Set(animals.map(entry => entry?.model)), props: new Set((Array.isArray(raw?.props) ? raw.props : []).map(entry => entry?.model))};
+    animals: new Set([...animals.map(entry => entry?.model), ...figures.flatMap(figure => CHARACTERS[figure?.character]?.animalOf?.(figure) ?? [])]),   // with a centaur's horse (B-39)
+    props: new Set((Array.isArray(raw?.props) ? raw.props : []).map(entry => entry?.model))};
 }
 
 /** The file names under dist/ a scene needs, by what it names. */

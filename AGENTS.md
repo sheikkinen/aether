@@ -75,6 +75,9 @@ the floor, facing +z (the camera's usual side). No `camera` at all frames the wh
 | `hyborian-woman` | lithe strong woman, 1.67 m, dark ponytail | rigged MakeHuman body (B-29), nude; skins `realistic`, `drawn` |
 | `hyborian-man` | heavily muscled man, 1.88 m, short dark hair | as `hyborian-woman` |
 | `hyborian-man-plain` | the Hyborian man without genitals | for the genital prop: `props: [{prop: genitals, pose: hang}]` |
+| `child` | girl of nine, 1.21 m, ponytail, dressed | rigged MakeHuman body (B-39); `height:` 0.9–1.6 m |
+| `mermaid` | the Hyborian woman from the hips up on a sea-green fish tail | B-39: the tail hangs from both legs' bones, so poses and motions bend it (knees curl it, feet flick the fluke) |
+| `centaur` | the Hyborian woman from the hips up on a horse | B-39: `horse: {model: horse or horse-white, clip: Gallop, time: 0.3, joints: {...}}` poses the horse by its clips; her joints, pose words and `motion:` pose her; `height:` 1.8–3 m |
 | `angel` | armoured angel | wings and a broken halo |
 | `yasmina` | Yasmine | hand-built |
 
