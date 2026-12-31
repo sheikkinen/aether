@@ -105,7 +105,7 @@ export function createCharacterRig(character, skin) {
   const applyAngelPose = rig.apply;
   rig.apply = state => {
     applyAngelPose({...state, halo: false});   // the figure scales about the floor: the scene's root height is the Angel's, so feet that touch the floor on the Angel touch it on every character
-    refreshBody?.(state.hands, state.mouth);   // B-25: the figure's grip; its mouth shape (mouth.js)
+    refreshBody?.(state.hands, state.mouth, state);   // B-25: the figure's grip; its mouth shape (mouth.js)
   };
   return rig;
 }

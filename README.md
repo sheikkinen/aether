@@ -50,6 +50,7 @@ The full loop and every error's fix are in [AGENTS.md](AGENTS.md).
 
 **Figures and characters**
 - A figure with no character is a plain, wingless mannequin. Characters: Mannequin, Angel (wings and halo), Conan, Yasmine, Nefertiti (`human`) and Nefertiti full figure (`human-full`). Conan and the Nefertitis are rigged MakeHuman bodies released as CC0 (`node tools/fetch-characters.mjs`). A character whose file is missing stands in as the mannequin, with a one-line warning.
+- A child, a mermaid and a female centaur (B-39): `child` (a dressed girl of nine), `mermaid` (a fish tail that bends with the legs' pose) and `centaur` (a woman on a horse: `horse: {clip: Gallop, time: 0.3}` plays the horse's clip while her own pose or `motion:` moves her).
 - 25 joints, eight pose presets, the Quaternius move library or any BVH/glTF/GLB move, looks (mannequin, bare, textured) and skins. `height:` 1.4–2.1 m scales a figure about the floor, so he can stand a head taller than she.
 
 **Animals and props**

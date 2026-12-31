@@ -18,6 +18,7 @@ import {readBeats} from './beats.js';
 import {readHands} from './grips.js';
 import {readMouth} from './mouth.js';
 import {readLights} from './lights.js';
+import {HORSES} from './characters/centaur.js';
 
 export const MAX_FIGURES = 4;
 export const REACH = 5;           // metres from the centre a figure may stand, on x and z
@@ -42,7 +43,7 @@ export const activeFigure = scene => scene.figures[scene.active];
 /** Place a character rig where its figure stands, pose it and hang its props. */
 export function placeFigure(rig, figure, halo) {
   rig.actor.position.set(figure.position[0], 0, figure.position[2]);
-  rig.apply({rootY: figure.position[1], joints: figure.joints, halo, hands: figure.hands ?? null, mouth: figure.mouth ?? null});
+  rig.apply({rootY: figure.position[1], joints: figure.joints, halo, hands: figure.hands ?? null, mouth: figure.mouth ?? null, horse: figure.horse ?? null});
   attachProps(rig, figure.props, figure.hands ?? null);
 }
 
@@ -102,13 +103,26 @@ function readFigure(raw, index, fallback) {
   const props = readProps(raw.props, who), motion = readMotionEntry(raw.motion, who), character = characterFor(raw, fallback);
   return {character, preset: PRESETS[raw.preset] ? raw.preset : 'custom', name: typeof raw.name === 'string' ? raw.name.slice(0, 100) : 'Figure',
     ...(typeof raw.description === 'string' ? {description: raw.description.slice(0, 2000)} : {}), ...readLook(raw.look, who), ...readSkin(raw.skin, character, who), position: position.slice(), joints: readJoints(raw.joints, who),
-    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, who), ...readHands(raw.hands, who), ...readMouth(raw.mouth, who)};
+    ...(props ? {props} : {}), ...(motion ? {motion} : {}), ...readSettle(raw.settle, who), ...readHeight(raw.height, character, who), ...readHorse(raw.horse, character, who), ...readHands(raw.hands, who), ...readMouth(raw.mouth, who)};
 }
 
-/** A figure's own height in metres (B-24): only written when given. */
-function readHeight(height, who) {
-  demand(height === undefined || number(height, 1.4, 2.1), `${who}: height must be 1.4 to 2.1 metres (the figure scales about the floor)`);
+/** A figure's own height in metres (B-24): only written when given; 1.4 to 2.1 m, or the character's own `heights`. */
+function readHeight(height, character, who) {
+  const [low, high] = CHARACTERS[character]?.heights ?? [1.4, 2.1];
+  demand(height === undefined || number(height, low, high), `${who}: height must be ${low} to ${high} metres (the figure scales about the floor)`);
   return height === undefined ? {} : {height};
+}
+
+/** A centaur's horse (B-39): {model (horse or horse-white), clip, time, joints}; every key optional; only a centaur has one. */
+function readHorse(raw, character, who) {
+  if (raw === undefined || raw === null) return {};
+  demand(CHARACTERS[character]?.animalOf, `${who}: only a centaur has a horse (character: centaur)`);
+  demand(typeof raw === 'object' && !Array.isArray(raw), `${who}: horse must be {model, clip, time, joints}`);
+  demand(raw.model === undefined || HORSES.includes(raw.model), `${who}: horse.model must be one of ${HORSES.join(', ')}`);
+  demand(raw.clip === undefined || (typeof raw.clip === 'string' && raw.clip.length > 0 && raw.clip.length <= 100), `${who}: horse.clip must name one of the horse's clips`);
+  demand(raw.time === undefined || number(raw.time, 0, 60), `${who}: horse.time must be 0–60 seconds`);
+  const joints = readAnimalJoints(raw.joints, `${who}: horse`, jointIdsOfRig('quaternius'));
+  return {horse: {...(raw.model ? {model: raw.model} : {}), ...(raw.clip ? {clip: raw.clip} : {}), ...(raw.time !== undefined ? {time: raw.time} : {}), ...(joints ? {joints} : {})}};
 }
 
 /** Whether a figure held by pins or resting settles under its weight (B-20): only `settle: false` is written. */
