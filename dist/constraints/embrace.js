@@ -1,17 +1,21 @@
 // embrace (B-32): `{embrace: [a, b]}` is two figures holding each other. Front (the default): they face, step together
-// until their trunks touch, and the first's hands go round the second's waist onto its back while the second's go round
-// the first's upper back (or its neck, when the back is out of reach). `how: from_behind`: the first stands at the
+// until their trunks touch, and the first's hands go round the second onto its back (978-R5-01: the shoulder blades
+// first, else the waist) while the second's go over its shoulders, round its neck or the top of its back. `how: from_behind`: the first stands at the
 // second's back, both facing the same way, and its arms go round the second's waist onto its belly; the second's hands
 // lie on the first's forearms. `arms: one`: each figure wraps its right arm only. Met when every hand lies on the
-// partner within 3 cm and the trunks are within a touch (2 cm); the line names each hand's gap and the trunks'.
+// partner within 3 cm, read on the skin from its palm (978-R5-01), and the trunks are within a touch (2 cm); the line
+// names each hand's gap and the trunks'.
 import {closePair, ownWay, pointOf, trunkAxis, trunkDepth, turnPair} from './pair-place.js';
 import {TRUNK} from './overlap.js';
 import {armOf, HAND_GAP, handOff, layHand} from './lay-hand.js';
+import {handRest} from './hand-rest.js';
 
 const TRUNKS_GAP = 2;   // cm: trunks this far apart, or closer, touch
 const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behind: on the belly, then further to the side
 const UPPER_SIDE = 1.2;  // and on the upper back
 const NECK = new Set(['head']);   // the neck's capsule runs neck to head (overlap.js)
+const UPPER_BACK = [0.25, 0.1, 0.4];   // 978-R5-01: the first's hands on the shoulder blades first (chest to neck), where its upper
+// arms lift clear of its own chest; round the waist only when no blade is in reach (an arm closed round a waist folds the armpit)
 const BACK_SIDES = [1.8, 1.2, 3];   // how far round to the side a hand on a back lies (the ray's sideways share), in turn
 const LEANS = [['slump', 0.25], ['arch', 0.3]];   // 978: face to face the first leans in over the second, who arches a little
 const TRUNK_WORDS = new Set(['slump', 'arch', 'sag']);
@@ -31,8 +35,19 @@ export function withLeans(list) {
   });
 }
 
+/** How far an embracing hand lies off its partner now, cm: its nearest palm point's gap to the partner's skin of the parts
+ * it may lie on (978-R5-01: the skin the judge reads, wherever on those the hand has slid), or on a body without a skinned hand
+ * its ball gap (lay-hand.js handOff). */
+export function handGapOf(world, job) {
+  const rest = handRest(world, job.hand.index, job.hand.point.startsWith('left') ? 'L' : 'R', job.on.index, handParts(job));
+  return rest ? Math.max(0, rest.palm) / 10 : handOff(world, job);
+}
+
+/** The partner's parts a hand job may lie on: those of all its ways (the trunk, a neck, from behind a forearm). */
+export const handParts = job => new Set(job.ways.flatMap(way => [...way.segments]));
+
 /** One hand's job: whose hand, on whom, and the ways to try (each a ray from a trunk axis point, and its segments). */
-function handJobs(world, c) {
+export function handJobs(world, c) {
   const {a, b} = c, sides = c.arms === 'one' ? [['right', 1]] : [['right', 1], ['left', -1]];
   if (c.how === 'from_behind') {
     return sides.flatMap(([word, s]) => {
@@ -44,10 +59,11 @@ function handJobs(world, c) {
     });
   }
   return sides.flatMap(([word, s]) => [
-    {hand: {...a, point: word + 'Hand'}, on: b, ways: [0.35, 0.15, 0.6].flatMap(share => BACK_SIDES.map(side => ({from: () => trunkAxis(world, b, 'spine', 'chest', share), way: () => ownWay(world, b, s * side, -1), segments: TRUNK})))},
-    {hand: {...b, point: word + 'Hand'}, on: a, ways: [
-      ...[0.45, 0.2].map(share => ({from: () => trunkAxis(world, a, 'chest', 'neck', share), way: () => ownWay(world, a, s * UPPER_SIDE, -1), segments: TRUNK})),
-      {from: () => trunkAxis(world, a, 'neck', 'head', 0.3), way: () => ownWay(world, a, s * 0.8, -1), segments: NECK}]},
+    {hand: {...a, point: word + 'Hand'}, on: b, ways: [...UPPER_BACK.map(share => ['chest', 'neck', share]), ...[0.35, 0.15, 0.6].map(share => ['spine', 'chest', share])]
+      .flatMap(([from, to, share]) => BACK_SIDES.map(side => ({from: () => trunkAxis(world, b, from, to, share), way: () => ownWay(world, b, s * side, -1), segments: TRUNK})))},
+    {hand: {...b, point: word + 'Hand'}, on: a, ways: [   // 978-R5-01: over the shoulders first, round the neck and the top of the back,
+      {from: () => trunkAxis(world, a, 'neck', 'head', 0.3), way: () => ownWay(world, a, s * 0.8, -1), segments: NECK},   // leaving the first's arms room under them
+      ...[0.8, 0.45, 0.2].map(share => ({from: () => trunkAxis(world, a, 'chest', 'neck', share), way: () => ownWay(world, a, s * UPPER_SIDE, -1), segments: TRUNK}))]},
   ]);
 }
 
@@ -85,7 +101,7 @@ const SPOKEN = {rightHand: 'right hand', leftHand: 'left hand'};
  * the line's parts. A hand lies on the trunk, the neck or (from behind) the forearm, whichever it is nearest. */
 export function embraceMiss(world, c) {
   const jobs = handJobs(world, c), names = [c.a, c.b].map(ref => world.state.figures[ref.index].name);
-  const gaps = jobs.map(job => handOff(world, job));   // B-37: the one ball distance the hands are laid by
+  const gaps = jobs.map(job => handGapOf(world, job));   // 978-R5-01: on the skin, as the judge reads it
   const trunks = Math.max(0, -trunkDepth(world, c.a, c.b) * 100), worst = Math.max(...gaps);
   const parts = jobs.map((job, i) => ({text: `${names[job.hand.index === c.a.index ? 0 : 1]}'s ${SPOKEN[job.hand.point]} ${gaps[i].toFixed(1)} cm`, over: gaps[i] > (c.within ?? HAND_GAP)}));
   parts.push({text: `trunks ${trunks.toFixed(1)} cm apart`, over: trunks > TRUNKS_GAP});

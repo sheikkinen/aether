@@ -4,10 +4,12 @@
 // meets the partner with no part of its arm deeper than the one limit in the partner or in its own body is kept, else
 // the one with the lowest gap plus press. Both are read on the ball bodies with one distance (body-overlap.js, B-37).
 import * as T from '../vendor/three.module.js';
+import {readAsPosed} from './skin-distance.js';
 import {reachFigure} from './hands.js';
 import {handSpot} from './pair-place.js';
 import {gapBetween, LIMIT, partsOverlap, placedBody} from './body-overlap.js';
 import {armFold, foldExcess} from './skin-report.js';
+import {armPress, handRest} from './hand-rest.js';
 
 export const HAND_GAP = 3;   // cm: a hand this near the partner's skin lies on it
 
@@ -27,6 +29,7 @@ export const handOff = (world, job) => Math.min(...job.ways.map(way => layScore(
 /** Lay one hand on its partner: each way and elbow word tried, keeping the first whose hand meets the partner with its
  * arm in nothing deeper than the one limit; else the lowest gap plus press. */
 export function layHand(world, job, tries = TRIES, {again = false} = {}) {
+  readAsPosed(world, [job.on.index]);   // the partner's skin as it stands now (skin-distance.js)
   tries = tries.map(each => (each && typeof each === 'object' ? each : {elbow: each}));   // a list of elbow words (carry.js) is a list of tries
   const entry = world.state.figures[job.hand.index], saved = structuredClone(entry.joints), key = `${job.hand.index}:${job.hand.point}:${job.on.index}`;
   const laid = (world.laidScores ??= new Map()), now = () => job.ways.map(way => layScore(world, job, way.segments)).reduce((best, each) => (each.score < best.score ? each : best));
@@ -73,11 +76,13 @@ function bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, segme
 
 /** How well a hand lies as it is, in cm: its gap to the partner's segments plus three times its arm's overlap past the
  * one limit (into the partner, the partner's arms, its own body) and three times its upper arm's fold past it (into its
- * own trunk, read on the skin), and whether it is done (all within the limit). */
+ * own trunk), and whether it is done (all within the limit). On skinned bodies the gap and the arm in the partner are read
+ * on the skin, as the judge reads them (978-R5-01: the balls called a hand 6 cm in a thigh resting); else on the balls. */
 function layScore(world, job, segments) {
-  const arm = armOf(job.hand.point), hand = placedBody(world, job.hand.index), partner = placedBody(world, job.on.index);
-  const gap = Math.max(0, gapBetween(hand, partner, ball => ball.segment === arm[2], ball => segments.has(ball.segment))) * 100;
+  const arm = armOf(job.hand.point), side = arm[2].slice(-1), hand = placedBody(world, job.hand.index), partner = placedBody(world, job.on.index);
+  const rest = handRest(world, job.hand.index, side, job.on.index, segments, partner), skinPress = rest ? armPress(world, job.hand.index, side, job.on.index, partner) : null;
+  const gap = rest ? Math.max(0, rest.palm) / 10 : Math.max(0, gapBetween(hand, partner, ball => ball.segment === arm[2], ball => segments.has(ball.segment))) * 100;
   const fold = foldExcess(armFold(world.rigs[job.hand.index], arm[0]), LIMIT * 1000) / 10;   // cm past the limit: the upper arm in its own trunk (978-R4-01)
-  const press = partsOverlap(world, job.hand.index, arm).depth * 100, limit = LIMIT * 100;
+  const press = Math.max(partsOverlap(world, job.hand.index, arm).depth * 100, skinPress === null ? -Infinity : skinPress / 10), limit = LIMIT * 100;
   return {score: gap + Math.max(0, press - limit) * 3 + fold * 3, done: gap <= limit && press <= limit && fold <= 0, gap, press};
 }

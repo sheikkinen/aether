@@ -83,7 +83,7 @@ const resolutionOf = segment => RESOLUTION[FINE.has(segment) ? 'fine' : 'plain']
  * segments (a test's few parts). */
 export function fitBalls(rig, only = null, poses = null) {
   rig.actor.updateMatrixWorld(true);
-  const skin = skinFor(rig), surface = skinPointsOf(skin), weighted = weightedSkin(rig), parts = [];
+  const skin = rig.skinRest ?? skinFor(rig), surface = skinPointsOf(skin), weighted = weightedSkin(rig), parts = [];   // fitted on the rest read (skin-distance.js readAsPosed)
   for (const tube of partAxes(rig).filter(axis => !only || only.has(axis.id))) {
     const found = candidatesOf(tube, resolutionOf(tube.id)).map(p => ({p, ...skinClearance(skin, p, DEEP, tube.id)})).filter(each => each.segment === tube.id && each.depth >= SMALLEST);   // sized in its own part's skin: an arm hanging at the chest does not shrink the chest's side
     for (const each of found) each.bound = bindBall(each.p, ballWeights(weighted, tube.id, each.p, each.depth) ?? [[each.node?.isBone ? each.node : tube.node, 1]]);   // a shape's ball rides its joint
@@ -169,7 +169,7 @@ function atRest(rig, figure, refresh, job) {
  * one solve differently). */
 export function bodyOf(rig, figure, refresh) {
   const key = ballKey(rig, figure);
-  if (!rig.skinAtRest) atRest(rig, figure, refresh, () => { rig.skinRead = skinOf(rig); rig.skinAtRest = true; });
+  if (!rig.skinAtRest) atRest(rig, figure, refresh, () => { rig.skinRead = rig.skinRest = skinOf(rig); rig.skinAtRest = true; });
   const store = globalThis.aetherBallStore;   // set by the node renderer: a fit kept between runs (character data, like a skin)
   if (!fitted.has(key)) { const kept = store?.get(key); if (kept?.form === STORED) fitted.set(key, kept); }
   if (!fitted.has(key)) {

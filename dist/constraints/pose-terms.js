@@ -1,6 +1,7 @@
 // The terms of the constrained pose solve (978 round 3): what each figure may change (its place, its root's turn and
 // its trunk, neck, head, arm and leg joints within the human range), and what must hold:
 //   equalities   the mouths' fronts on each other, each supporting sole on the floor, a carried body on its supports;
+//   bands        each embracing hand's palm on its partner's skin, wherever on the partner it fits (978-R5-01);
 //   inequalities no ball of a body deeper than the one limit in another body or in its own apart parts, no followed
 //                skin point the judge found deeper than it, the faces round the mouths (nose, cheeks, chin) out of
 //                each other, the trunks of an embrace within a touch;
@@ -15,19 +16,29 @@ import {groundAt} from './ground.js';
 import {kissState} from './kiss.js';
 import {trunkDepth} from './pair-place.js';
 import {foldExcess, livePoint} from './skin-report.js';
-import {skinClearance, skinDepth, skinFor} from './skin-distance.js';
+import {skinDepth, skinFor} from './skin-distance.js';
 import {standsOnFeet, soleHeights, supportingSoles} from './soles.js';
 import {measure, toleranceOf} from './measure.js';
 import {PAIR_KINDS} from './pairs.js';
 import {declaredTouches} from './pairs.js';
 import {armOf} from './lay-hand.js';
+import {handPatch} from './contact-patches.js';
+import {handRest, partRest, skinGap as gapToSkin} from './hand-rest.js';
+import {handJobs, handParts} from './embrace.js';
 
 const MM_PER_METRE = 1000;
 const READ = 0.08;          // metres: how far out a contact point reads the partner's skin
 const BALL_NEAR = 0.02;     // metres: parts this near are watched for overlap
 const TILT = 8;             // degrees: the least tilt a kissing head shows
+const PALM_REST = 3;        // mm: a palm point this near the partner's skin rests on it
+const PALM_HOLD = 10;       // mm: a hand laid further off than PALM_REST is held no further off than it was laid, nor than this
+const FINGERS_REST = 15;    // mm: and the nearest finger pad this near (a hand with its fingers flared off is not holding)
+const FINGERS_HOLD = 25;    // mm: the fingers' like PALM_HOLD
 const KEPT_SLACK = 1;       // mm (or degrees) a met word may drift in a solve
 const PLACE_MOVE = 30;      // cm: a figure's place may move this far from where the solve starts
+const LEG_MOVE = 20;        // degrees: a standing figure's leg joint may turn this far from where the solve found it (978 round 5: pass by pass a solve
+                            // swung a standing leg up to the side to clear the skin, the foot then no longer standing nor held)
+const LEGS = /^(hip|knee|ankle)[LR]$/;
 const ROOT_TURN = 10;       // degrees: the root may turn this far from where it started
 const SKIN_ROOM = 2;        // mm: a followed skin point is held this far inside the limit
 const DIFFERENCE = 0.2;     // degrees or cm each unknown is moved to read a slope: wide enough to read past a skin's facets
@@ -53,7 +64,8 @@ function rangeOf(joint, axis, now) {
 }
 
 /** The unknowns of the moved figures: [{index, kind: 'place'|'joint', joint?, axis, low, high, start}]. A place is in
- * cm, a joint in degrees; a joint with no range on an axis (a hinge's other axes) is left out. */
+ * cm, a joint in degrees; a joint with no range on an axis (a hinge's other axes) is left out; a standing figure's leg
+ * joint keeps within LEG_MOVE of its start. */
 function unknownsOf(world, figures) {
   const out = [];
   for (const index of figures) {
@@ -61,7 +73,9 @@ function unknownsOf(world, figures) {
     figure.position.forEach((value, axis) => out.push({index, kind: 'place', axis, start: value * 100, low: value * 100 - PLACE_MOVE, high: value * 100 + PLACE_MOVE}));
     (figure.joints?.root ?? [0, 0, 0]).forEach((value, axis) => out.push({index, kind: 'joint', joint: 'root', axis, start: value, low: value - ROOT_TURN, high: value + ROOT_TURN}));
     for (const joint of MOVED) for (const axis of [0, 1, 2]) {
-      const now = figure.joints?.[joint]?.[axis] ?? 0, [low, high] = rangeOf(joint, axis, now);
+      const now = figure.joints?.[joint]?.[axis] ?? 0, [least, most] = rangeOf(joint, axis, now), leg = LEGS.test(joint) && !!world.solveStart?.get(index)?.soles;   // a standing figure's legs only (a hung body's sag is free)
+      const from = world.solveStart?.get(index)?.joints?.[joint]?.[axis] ?? now;   // where the whole solve found it (pose-solve.js), not this stage
+      const low = leg ? Math.min(now, Math.max(least, from - LEG_MOVE)) : least, high = leg ? Math.max(now, Math.min(most, from + LEG_MOVE)) : most;
       if (high - low > 1e-6) out.push({index, kind: 'joint', joint, axis, start: now, low, high});
     }
   }
@@ -77,28 +91,18 @@ function write(world, unknown, value) {
   figure.joints[unknown.joint] = angles;
 }
 
-/** How far a world point is off a body's skin, mm (negative: inside), read within READ. The nearest skin's face says
- * inside or out, which deep in a body can face the wrong way (an open part's far side); so with the body's placed
- * balls, a point inside a ball, which lies inside the skin, reads at least that deep. */
-function gapToSkin(world, index, point, body = null) {
-  const found = skinClearance(skinFor(world.rigs[index]), point, READ), gap = found ? -found.depth * MM_PER_METRE : READ * MM_PER_METRE;
-  if (!body) return gap;
-  let deepest = -Infinity;
-  body.balls.forEach((ball, k) => { deepest = Math.max(deepest, ball.radius - body.at[k].distanceTo(point)); });
-  if (deepest > 0) return Math.min(gap, -deepest * MM_PER_METRE);
-  return found ? gap : Math.max(gap, -deepest * MM_PER_METRE);   // past READ: the distance to the balls, so a far point still feels the way back
-}
-
 /** The contact patches of the pair words, picked once from the start pose. */
 function patchesOf(world, list, figures) {
   const kisses = list.filter(c => c.kind === 'kiss').map(c => ({c, lips: [lipPatches(world.rigs[c.a.index]), lipPatches(world.rigs[c.b.index])], guards: [c.a, c.b].map(ref => faceGuard(world.rigs[ref.index], lipPatches(world.rigs[ref.index])))}));
   const soles = figures.flatMap(index => {
     const ref = {kind: 'figure', index}, heights = soleHeights(world, ref);
     if (!list.some(c => c.kind === 'on_ground' && c.who.index === index) || !standsOnFeet(world, ref, heights)) return [];
-    const patch = solePatches(world.rigs[index]);
-    return patch ? supportingSoles(heights).map(side => ({index, side, list: patch[side]})) : [];
+    const patch = solePatches(world.rigs[index]), standing = world.solveStart?.get(index)?.soles ?? supportingSoles(heights);   // the feet standing when the whole solve began
+    return patch ? standing.map(side => ({index, side, list: patch[side]})) : [];
   });
-  return {kisses, soles};
+  const hands = list.filter(c => c.kind === 'embrace').flatMap(c => handJobs(world, c)).map(job => ({index: job.hand.index, side: job.hand.point.startsWith('left') ? 'L' : 'R', on: job.on.index, parts: handParts(job)}))
+    .filter(hand => figures.includes(hand.index) && handPatch(world.rigs[hand.index], hand.side));
+  return {kisses, soles, hands};
 }
 
 const PAIR_WORDS = new Set(['embrace', 'carry', 'kiss']);   // words whose arms belong to the pair, left where the word laid them
@@ -125,6 +129,8 @@ export function poseStages(world, list, figures, folds = []) {
   if (!list.some(c => PAIR_WORDS.has(c.kind))) stage('arms', unknown => ['shoulder', 'elbow', 'wrist'].includes(unknown.joint?.slice(0, -1)) && !placed.has(`${unknown.index}${unknown.joint.slice(-1)}`), () => false);   // a figure alone: its arms out of its own body (R2-05)
   const folded = new Set(folds.filter(fold => fold.part.startsWith('upperArm') && foldExcess(fold, LIMIT * MM_PER_METRE - SKIN_ROOM) > 0).map(fold => `${fold.figure}${fold.part.slice(-1)}`));
   if (folded.size && list.some(c => PAIR_WORDS.has(c.kind))) stage('folds', unknown => ['shoulder', 'elbow', 'wrist'].includes(unknown.joint?.slice(0, -1)) && folded.has(`${unknown.index}${unknown.joint.slice(-1)}`), () => false);   // an upper arm in its own trunk (978-R4-01): that arm moves, every word held
+  const holding = new Set(patches.hands.map(hand => `${hand.index}${hand.side}`));   // 978-R5-01: the embracing arms find the partner again, the
+  if (holding.size) stage('hands', unknown => ['shoulder', 'elbow', 'wrist'].includes(unknown.joint?.slice(0, -1)) && holding.has(`${unknown.index}${unknown.joint.slice(-1)}`), key => key.startsWith('hand '));   // hand sliding to where it fits
   if (patches.kisses.length) stage('lips', unknown => ['spine', 'chest', 'neck', 'head'].includes(unknown.joint), key => key.startsWith('kiss'));
   stage('support', unknown => unknown.kind === 'place' || ['hip', 'knee', 'ankle'].includes(unknown.joint?.slice(0, -1)), key => /^(sole|carry|trunks|hold) /.test(key));
   return out;
@@ -194,6 +200,13 @@ export function poseProblem(world, list, figures, kept = [], spots = [], clipped
     readAt = version;
     return reading;
   };
+  const memo = new Map();
+  let memoAt = -1;
+  const once = (key, reading) => {   // a reading shared by several terms, taken once per pose
+    if (memoAt !== version) { memo.clear(); memoAt = version; }
+    if (!memo.has(key)) memo.set(key, reading());
+    return memo.get(key);
+  };
   const meant = meantTouches(world, list);
   const allowed = new Map();   // between two bodies the balls may not meet (they lie inside the skin: skin clips before balls touch); within one
   for (const [key, depth] of read().overlaps) {   // body no deeper than the limit, or than at the start where the skin is clear there (a thick thigh's balls against the other's)
@@ -208,7 +221,7 @@ export function poseProblem(world, list, figures, kept = [], spots = [], clipped
     }
     for (const spot of spots) out.push({key: `skin ${spot.key}`, kind: 'ineq', who: [spot.from, spot.into], value: () => skinDepth(skinFor(world.rigs[spot.into]), livePoint(spot.source, new T.Vector3()), spot.except, READ).depth * MM_PER_METRE - (LIMIT * MM_PER_METRE - SKIN_ROOM)});
     for (const fold of folds) out.push({key: fold.key, kind: 'ineq', who: [fold.figure], value: () => foldExcess(fold, LIMIT * MM_PER_METRE - SKIN_ROOM)});
-    const contacts = [...kissTerms(world, patches.kisses, bodyOf), ...soleTerms(world, patches.soles), ...wordTerms(world, list)];
+    const contacts = [...kissTerms(world, patches.kisses, bodyOf), ...handTerms(world, patches.hands, bodyOf, once), ...soleTerms(world, patches.soles), ...wordTerms(world, list)];
     out.push(...contacts.filter(term => !stage || stage.contacts(term.key)), ...keptTerms(world, kept, figures));
     unknowns.forEach((unknown, k) => out.push({key: `still ${k}`, kind: 'soft', who: [unknown.index], weight: STILL ** 2, value: () => current(world, unknown) - unknown.start}));
     return out;
@@ -243,6 +256,23 @@ function kissTerms(world, kisses, bodyOf) {
   });
 }
 
+/** Each embracing hand resting on its partner (978-R5-01): its nearest palm point within PALM_REST of the partner's
+ * skin where its word lays it (the trunk, a neck), or no further off than the solve found it, up to PALM_HOLD (pulling
+ * every palm to 3 mm drove the arms through the partner: the canary's passes went from 0.4 to 5.6 cm in), its nearest
+ * finger pad within FINGERS_REST (or as found, up to FINGERS_HOLD), and no point of it deeper
+ * than the limit less SKIN_ROOM in any of the partner. The skin is read wherever on those parts is nearest, so a hand
+ * moved for clearance slides along the partner. */
+function handTerms(world, hands, bodyOf, once) {
+  return hands.flatMap(({index, side, on, parts}) => {
+    const key = `hand ${index}${side}`, who = [index, on], rest = () => once(key, () => handRest(world, index, side, on, parts, bodyOf(on)));
+    const laid = (world.handStart ??= new Map()).get(key) ?? world.handStart.set(key, rest()).get(key);   // as the solve found it
+    const palm = Math.max(PALM_REST, Math.min(laid.palm, PALM_HOLD)), fingers = Math.max(FINGERS_REST, Math.min(laid.fingers, FINGERS_HOLD));
+    return [{key: `${key} palm`, kind: 'ineq', who, value: () => rest().palm - palm},
+      {key: `${key} fingers`, kind: 'ineq', who, value: () => rest().fingers - fingers},
+      {key: `${key} in`, kind: 'ineq', who, value: () => rest().depth - (LIMIT * MM_PER_METRE - SKIN_ROOM)}];
+  });
+}
+
 /** Each supporting sole's lowest point on the ground under it (height 0). */
 function soleTerms(world, soles) {
   return soles.map(({index, side, list}) => {
@@ -251,13 +281,13 @@ function soleTerms(world, soles) {
   });
 }
 
-/** The other pair words' own holds: an embrace's trunks within a touch, a carried body on each of its supports, two
+/** The other pair words' own holds: an embrace's trunks within a touch, a carried body on each of its supports (on the skin), two
  * held hands touching (978: touching, not inside each other, so a hold is kept by moving the figures, not opened). */
 function wordTerms(world, list) {
   const out = [];
   list.forEach((c, n) => {
     if (c.kind === 'embrace') out.push({key: `trunks ${n}`, kind: 'ineq', who: [c.a.index, c.b.index], value: () => -trunkDepth(world, c.a, c.b) * MM_PER_METRE - 20});
-    if (c.kind === 'carry') declaredTouches(world, [c]).forEach((touch, k) => out.push({key: `carry ${n} ${k}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => carryGap(world, touch) * MM_PER_METRE}));
+    if (c.kind === 'carry') declaredTouches(world, [c]).forEach((touch, k) => out.push({key: `carry ${n} ${k}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => partRest(world, touch.a[0], [...touch.a[1]], touch.b[0], [...touch.b[1]])}));   // on the skin (978-R5-04)
     if (c.kind === 'hold_hands' && [c.a, c.b].every(ref => ref?.kind === 'figure' && /Hand$/.test(ref.point ?? '')) && c.a.index !== c.b.index) {
       const touch = {a: [c.a.index, new Set([armOf(c.a.point)[2]])], b: [c.b.index, new Set([armOf(c.b.point)[2]])]};
       out.push({key: `hold ${n}`, kind: 'eq', who: [c.a.index, c.b.index], value: () => carryGap(world, touch) * MM_PER_METRE});

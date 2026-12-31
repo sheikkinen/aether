@@ -7,6 +7,10 @@
 import {SECOND_SHOULDER, withSecondArms} from './second-arms.js';
 import {fingerChains, fingerTurns} from './fingers.js';
 import {addMouth} from './mouth.js';
+import {deepestCrossing} from './constraints/finger-report.js';
+
+const THUMB_SHARES = [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0];   // a thumb's curl, as a share of its grip's, tried in turn (978-R5-05)
+const THUMB_REST = 0.003;   // metres: a thumb no deeper than this in another finger rests on it (the one limit less room)
 
 /** Aether's joint for each model bone; a side's names end in .L or .R in the model and L or R in Aether. */
 const BONE_JOINT = {Pelvis: 'root', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head'};
@@ -147,14 +151,35 @@ export function makeSkinnedBody(T, rig, model, material) {
   return function poseSkinnedBody(hands = null, mouth = null) {
     showMouth?.(mouth);
     const key = JSON.stringify(hands);
-    if (key !== gripped) { spreads = fingerTurns(T, info, hands, chains); gripped = key; }
-    const now = jointFrames(T, rig), world = [];
-    info.forEach((b, i) => {
-      const joint = BONE_JOINT[b.name] ?? (b.name.startsWith('Clavicle.') ? 'chest' : null);   // a collarbone rides on the chest
-      world[i] = joint ? fromRest(joint)(now).multiply(turns[i]) : world[b.parent].clone().multiply(spreads[i]);
-      bones[i].quaternion.copy(b.parent >= 0 ? world[b.parent].clone().invert().multiply(world[i]) : world[i]);
-    });
-    bones[0].position.copy(pelvisFromRoot.clone().applyQuaternion(fromRest('root')(now)).add(now.root.p).divideScalar(scale));
-    body.updateMatrixWorld(true);
+    const pose = () => {
+      const now = jointFrames(T, rig), world = [];
+      info.forEach((b, i) => {
+        const joint = BONE_JOINT[b.name] ?? (b.name.startsWith('Clavicle.') ? 'chest' : null);   // a collarbone rides on the chest
+        world[i] = joint ? fromRest(joint)(now).multiply(turns[i]) : world[b.parent].clone().multiply(spreads[i]);
+        bones[i].quaternion.copy(b.parent >= 0 ? world[b.parent].clone().invert().multiply(world[i]) : world[i]);
+      });
+      bones[0].position.copy(pelvisFromRoot.clone().applyQuaternion(fromRest('root')(now)).add(now.root.p).divideScalar(scale));
+      body.updateMatrixWorld(true);
+    };
+    if (key !== gripped) { spreads = restingThumbs(T, info, hands, chains, rig, pose, next => { spreads = next; }); gripped = key; }
+    pose();
   };
+}
+
+/** The finger turns for a grip with each thumb closed no further than resting on the other fingers (978-R5-05: every
+ * closing grip put the thumb 6 to 9 mm into the index or middle finger, on every body): each thumb's curl taken down
+ * share by share (THUMB_SHARES) until it lies no deeper than THUMB_REST in any finger. Read once per grip, the hand's
+ * own shape: the pose does not change it. `pose` poses the body with the turns `use` was last given. */
+function restingThumbs(T, info, hands, chains, rig, pose, use) {
+  const share = {};
+  let turns = fingerTurns(T, info, hands, chains, share);
+  for (const side of Object.keys(rig.handChains)) {
+    for (const each of THUMB_SHARES) {
+      share[side] = each;
+      turns = fingerTurns(T, info, hands, chains, share);
+      use(turns); pose();
+      if (!deepestCrossing(rig.handChains[side], THUMB_REST, 0)) break;
+    }
+  }
+  return turns;
 }
