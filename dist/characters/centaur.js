@@ -108,7 +108,7 @@ export const CHARACTER = {
   id: 'centaur',
   name: 'Female centaur',
   description: 'Skinned woman from the hips up on a horse: horse clips below, human poses and motions above',
-  scale: 0.98,                       // the Hyborian woman's
+  scale: 1.4,                        // the woman 1.4 times her own size, to match the horse (operator, 2026-12-31: "human part too small")
   heights: [1.8, 3],                 // her crown above the floor, on the horse
   reference: null,
   model: 'models/hyborian-woman',
