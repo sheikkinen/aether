@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.js';
 import {reachFigure} from './hands.js';
 import {handSpot} from './pair-place.js';
 import {gapBetween, LIMIT, partsOverlap, placedBody} from './body-overlap.js';
+import {armFold, foldExcess} from './skin-report.js';
 
 export const HAND_GAP = 3;   // cm: a hand this near the partner's skin lies on it
 
@@ -71,10 +72,12 @@ function bestOfWay(world, job, tries, {entry, saved, refresh}, {out, spot, segme
 }
 
 /** How well a hand lies as it is, in cm: its gap to the partner's segments plus three times its arm's overlap past the
- * one limit (into the partner, the partner's arms, its own body), and whether it is done (both within the limit). */
+ * one limit (into the partner, the partner's arms, its own body) and three times its upper arm's fold past it (into its
+ * own trunk, read on the skin), and whether it is done (all within the limit). */
 function layScore(world, job, segments) {
   const arm = armOf(job.hand.point), hand = placedBody(world, job.hand.index), partner = placedBody(world, job.on.index);
   const gap = Math.max(0, gapBetween(hand, partner, ball => ball.segment === arm[2], ball => segments.has(ball.segment))) * 100;
+  const fold = foldExcess(armFold(world.rigs[job.hand.index], arm[0]), LIMIT * 1000) / 10;   // cm past the limit: the upper arm in its own trunk (978-R4-01)
   const press = partsOverlap(world, job.hand.index, arm).depth * 100, limit = LIMIT * 100;
-  return {score: gap + Math.max(0, press - limit) * 3, done: gap <= limit && press <= limit, gap, press};
+  return {score: gap + Math.max(0, press - limit) * 3 + fold * 3, done: gap <= limit && press <= limit && fold <= 0, gap, press};
 }

@@ -48,3 +48,12 @@ const sole = height => ({height});
 assert.deepEqual(supportingSoles({L: sole(0.002), R: sole(0)}), ['L', 'R'], 'a sole 2 mm up still supports');
 assert.deepEqual(supportingSoles({L: sole(RAISED + 0.001), R: sole(0)}), ['R'], 'a foot lifted past RAISED is raised');
 console.log('review-978: ok');
+
+// Round 4 (R4-02): a clear pose wins over one that keeps a word, and among clear poses the one losing fewer words wins.
+import {betterJudged} from '../dist/constraints/pose-solve.js';
+const keepsWords = {pair: 0, own: 4.4, lost: 0, missed: 0}, clear = {pair: 0, own: 0, lost: 1, missed: 1};
+assert.equal(betterJudged(clear, keepsWords), true, 'a geometrically clear pose beats one 4.4 cm into its own chest');
+assert.equal(betterJudged(keepsWords, clear), false, 'a kept word never outranks clipping');
+assert.equal(betterJudged({...clear, lost: 0}, clear), true, 'among clear poses, fewer words lost wins');
+assert.equal(betterJudged({...keepsWords, own: 0.6}, {...clear, own: 0.1}), true, 'among poses both clipping, a kept word wins (the crossed feet on one nail)');
+assert.equal(betterJudged({pair: 0, own: 0.4, lost: 1, missed: 1}, {pair: 3.5, own: 0, lost: 0, missed: 0}), true, 'a pose clear between bodies beats one that keeps a word with skin in the partner');

@@ -12,15 +12,18 @@ const LEVELS = [0.08, 0.02, 0.006];   // metres: the cells triangles are grouped
 const LEAF = 48;               // a cell of this many triangles or fewer is not split further
 const FAR = 2;                 // a group farther than this many times its own reach is taken as one area vector
 const posed = (mesh, i) => (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, new T.Vector3()) : new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)).applyMatrix4(mesh.matrixWorld);
+/** A vertex where the model was made (its bind pose, in the mesh's own space), the same for every pose. */
+export const bindPlace = (mesh, i, out = new T.Vector3()) => out.fromBufferAttribute(mesh.geometry.attributes.position, i);
 
-/** The posed skin as world triangles [a, b, c], the segments in `except` left out (a figure's arms, read against itself). */
-function skinTriangles(rig, except) {
+/** The posed skin as world triangles [a, b, c], the segments in `except` left out (a figure's arms, read against itself);
+ * with `bind`, the skin where the model was made instead (bindPlace). */
+function skinTriangles(rig, except, bind = false) {
   rig.actor.updateMatrixWorld(true);
   const out = [];
   for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
     if (!mesh.isSkinnedMesh && mesh.material?.side === T.DoubleSide) continue;   // an open shape has no inside
     const index = mesh.geometry.index, count = index ? index.count : mesh.geometry.attributes.position.count, at = new Map();
-    const corner = i => at.get(i) ?? at.set(i, posed(mesh, i)).get(i);
+    const corner = i => at.get(i) ?? at.set(i, bind ? bindPlace(mesh, i) : posed(mesh, i)).get(i);
     for (let k = 0; k < count; k += 3) {
       const ids = [0, 1, 2].map(o => (index ? index.getX(k + o) : k + o));
       if (except) {
@@ -101,10 +104,80 @@ function windingAt(triangles, groups, p) {
   return angle / (4 * Math.PI);
 }
 
-/** A test of whether a world point is inside a rig's skin as posed now: p → true or false (winding number over one half). */
-export function insideTest(rig, except = null) {
-  const triangles = skinTriangles(rig, except), groups = groupsOf(triangles);
+/** A test of whether a world point is inside a rig's skin as posed now (with `bind`, a bind-space point inside the skin
+ * where the model was made): p → true or false (winding number over one half). */
+export function insideTest(rig, except = null, bind = false) {
+  const triangles = skinTriangles(rig, except, bind), groups = groupsOf(triangles);
   return p => windingAt(triangles, groups, p) > 0.5;
+}
+
+const RAYS = [[1, 0.17, 0.32], [-0.24, 1, 0.18], [0.31, -0.28, 1]].map(([x, y, z]) => new T.Vector3(x, y, z).normalize());   // three skew directions
+const EDGE_A = new T.Vector3(), EDGE_B = new T.Vector3(), CROSS = new T.Vector3(), FROM = new T.Vector3(), TURN = new T.Vector3();
+
+/** How far along a ray from p a triangle lies (Moller and Trumbore 1997), or Infinity when the ray misses it. */
+function rayHit([a, b, c], p, way) {
+  EDGE_A.subVectors(b, a); EDGE_B.subVectors(c, a); CROSS.crossVectors(way, EDGE_B);
+  const det = EDGE_A.dot(CROSS);
+  if (Math.abs(det) < 1e-16) return Infinity;
+  FROM.subVectors(p, a);
+  const u = FROM.dot(CROSS) / det;
+  if (u < 0 || u > 1) return Infinity;
+  TURN.crossVectors(FROM, EDGE_A);
+  const v = way.dot(TURN) / det;
+  if (v < 0 || u + v > 1) return Infinity;
+  const t = EDGE_B.dot(TURN) / det;
+  return t > 1e-9 ? t : Infinity;
+}
+
+const RAY_CELL = 0.03;   // metres: the grid cells a ray walks through
+
+/** Triangles binned into RAY_CELL cells by their boxes: Map of "i,j,k" → triangle indices, and the grid's box. */
+function rayGrid(triangles) {
+  const cells = new Map(), box = new T.Box3(), one = new T.Box3(), cell = v => Math.floor(v / RAY_CELL);
+  triangles.forEach((tri, n) => {
+    one.setFromPoints(tri);
+    box.union(one);
+    for (let i = cell(one.min.x); i <= cell(one.max.x); i++) for (let j = cell(one.min.y); j <= cell(one.max.y); j++) for (let k = cell(one.min.z); k <= cell(one.max.z); k++) {
+      const key = `${i},${j},${k}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(n);
+    }
+  });
+  return {cells, box};
+}
+
+/** The distances along a ray from p to every triangle it meets, walking the grid cell by cell (Amanatides and Woo 1987). */
+function rayHits(triangles, grid, p, way) {
+  const hits = [], seen = new Set(), at = [p.x, p.y, p.z], dir = [way.x, way.y, way.z];
+  const index = at.map(v => Math.floor(v / RAY_CELL)), step = dir.map(Math.sign);
+  const next = dir.map((d, a) => (d === 0 ? Infinity : ((index[a] + (d > 0 ? 1 : 0)) * RAY_CELL - at[a]) / d));
+  const delta = dir.map(d => (d === 0 ? Infinity : RAY_CELL / Math.abs(d)));
+  const far = grid.box.distanceToPoint(p) + grid.box.getSize(new T.Vector3()).length() + RAY_CELL;
+  for (let travelled = 0; travelled <= far;) {
+    for (const n of grid.cells.get(index.join(',')) ?? []) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const t = rayHit(triangles[n], p, way);
+      if (Number.isFinite(t)) hits.push(t);
+    }
+    const axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
+    travelled = next[axis];
+    index[axis] += step[axis];
+    next[axis] += delta[axis];
+  }
+  return hits.sort((x, y) => x - y);
+}
+
+/** A test of whether a world point is inside a rig's posed skin, `except` left out, by ray parity along each of three
+ * skew rays (an odd count of crossings, a crossing met twice at a shared edge counted once): p → true or false. By an
+ * opening in the skin (a limb left out) a ray leaves through the opening, where the winding still reads inside. With
+ * `bind`, a bind-space point in the skin as the model was made. */
+export function raysInside(rig, except = null, bind = false) {
+  const triangles = skinTriangles(rig, except, bind), grid = rayGrid(triangles);
+  return p => RAYS.every(way => {
+    const hits = rayHits(triangles, grid, p, way);
+    return hits.filter((t, k) => k === 0 || t - hits[k - 1] > 1e-8).length % 2 === 1;
+  });
 }
 
 /** The winding number of a rig's skin as posed now at each point (for tests and probes): points → numbers. */
