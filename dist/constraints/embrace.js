@@ -9,12 +9,13 @@ import {closePair, ownWay, pointOf, trunkAxis, trunkDepth, turnPair} from './pai
 import {TRUNK} from './overlap.js';
 import {armOf, HAND_GAP, handOff, layHand} from './lay-hand.js';
 import {handRest} from './hand-rest.js';
+import {handPatch} from './contact-patches.js';
 
 const TRUNKS_GAP = 2;   // cm: trunks this far apart, or closer, touch
 const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behind: on the belly, then further to the side
 const UPPER_SIDE = 1.2;  // and on the upper back
 const NECK = new Set(['head']);   // the neck's capsule runs neck to head (overlap.js)
-const UPPER_BACK = [0.25, 0.1, 0.4];   // 978-R5-01: the first's hands on the shoulder blades first (chest to neck), where its upper
+const UPPER_BACK = [0.25, 0.1, 0.4];   // 978-R5-01: a skinned first figure's hands on the shoulder blades first (chest to neck), where its upper
 // arms lift clear of its own chest; round the waist only when no blade is in reach (an arm closed round a waist folds the armpit)
 const BACK_SIDES = [1.8, 1.2, 3];   // how far round to the side a hand on a back lies (the ray's sideways share), in turn
 const LEANS = [['slump', 0.25], ['arch', 0.3]];   // 978: face to face the first leans in over the second, who arches a little
@@ -59,7 +60,7 @@ export function handJobs(world, c) {
     });
   }
   return sides.flatMap(([word, s]) => [
-    {hand: {...a, point: word + 'Hand'}, on: b, ways: [...UPPER_BACK.map(share => ['chest', 'neck', share]), ...[0.35, 0.15, 0.6].map(share => ['spine', 'chest', share])]
+    {hand: {...a, point: word + 'Hand'}, on: b, ways: [...(handPatch(world.rigs[a.index], 'L') ? UPPER_BACK : []).map(share => ['chest', 'neck', share]), ...[0.35, 0.15, 0.6].map(share => ['spine', 'chest', share])]
       .flatMap(([from, to, share]) => BACK_SIDES.map(side => ({from: () => trunkAxis(world, b, from, to, share), way: () => ownWay(world, b, s * side, -1), segments: TRUNK})))},
     {hand: {...b, point: word + 'Hand'}, on: a, ways: [   // 978-R5-01: over the shoulders first, round the neck and the top of the back,
       {from: () => trunkAxis(world, a, 'neck', 'head', 0.3), way: () => ownWay(world, a, s * 0.8, -1), segments: NECK},   // leaving the first's arms room under them
