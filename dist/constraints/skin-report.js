@@ -7,6 +7,7 @@ import {bodyMeshes, segmentName, skinSegment, TRUNK} from './overlap.js';
 import {LIMIT, skinDepth, skinOf} from './skin-distance.js';
 import {bindPlace, insideTest, raysInside} from './skin-inside.js';
 import {fingerFaults} from './finger-report.js';
+import {onlyClearance} from './hand-rest.js';
 
 export const CLEAR = LIMIT;             // the one rule's limit (skin-distance.js)
 
@@ -294,11 +295,35 @@ function farthestSpread(points, most) {
   return taken;
 }
 
+const TRUNK_SPREAD = 240;   // trunk points read for the trunks' gap
+
+/** How deep one figure's trunk goes into another's trunk skin (metres, negative: the gap, at least -READ): its spread
+ * trunk points against the other's trunk skin alone, whatever part lies nearer (978-R6-05: the nearest part was a hand,
+ * and a pelvis-to-belly 30 mm stood for a 9 mm chest gap). */
+function trunkDepth(points, skins, from, into) {
+  const box = new T.Box3().setFromPoints(points[into].map(p => p.at)).expandByScalar(READ);
+  let deepest = -READ;
+  for (const p of farthestSpread(points[from].filter(q => TRUNK.has(q.segment) && box.containsPoint(q.at)), TRUNK_SPREAD)) {
+    const found = onlyClearance(skins[into], p.at, TRUNK);
+    if (found) deepest = Math.max(deepest, found.depth);
+  }
+  return deepest;
+}
+
 const cm = metres => (metres * 100).toFixed(1);
 
 /** One fault as words: "Conan's right forearm 5.6 cm into Nefertiti's waist". */
 const faultWords = fault => (fault.finger ? `${fault.from}'s ${segmentName(fault.part)}: a finger ${cm(fault.depth)} cm into another`
   : `${fault.from}'s ${segmentName(fault.part)} ${cm(fault.depth)} cm into ${fault.own ? 'its own' : fault.into + "'s"} ${segmentName(fault.segment)}`);
+
+/** How deep one upper arm ('L' or 'R') of a skinned figure goes into its own body now, metres, as the judge reads it
+ * (skinLines: its crease, exactly; 978-R6-01: the lay's fast fold read called an arm 12 mm in clear); null without skin. */
+export function armCrease(rig, side) {
+  if (!skinned(rig)) return null;
+  const entry = CREASES.find(each => each.reach.has('upperArm' + side)), skin = skinOf(rig);
+  const found = [...deepestBySegment(pointsOf(rig).filter(p => entry.reach.has(p.segment)), skin, insideTest(rig, entry.limb), entry.limb, () => false, true, foldPoint(rig, skin, entry))];
+  return Math.max(0, ...found.map(([, {depth}]) => depth));
+}
 
 /** The skin lines of a solved scene, one per pair of figures and one per figure with its own arms in its trunk, how
  * far the worst part goes past what it may (cm; 0 when every part keeps the rule), and each part's deepest fault with
@@ -317,11 +342,11 @@ export function skinLines(state, rigs, list, {crossing = true, near = 0} = {}) {
     for (const [from, into] of [[i, j], [j, i]]) {
       const box = new T.Box3().setFromPoints(points[into].map(p => p.at)).expandByScalar(READ);   // only these can be in it or near
       for (const [part, {depth, into: segment, at, spots, close}] of deepestBySegment(points[from].filter(p => box.containsPoint(p.at)), skins[into], insides[into], null, part => TRUNK.has(part), crossing, undefined, near)) {
-        if (TRUNK.has(part) && TRUNK.has(segment)) trunks = Math.max(trunks, depth);
         if (depth > CLEAR) faults.push({from: names[from], part, into: names[into], segment, depth, allowed: CLEAR, at, spots, figures: [from, into]});
         if (close.length) touching.push({part, segment, spots: close, figures: [from, into]});
       }
     }
+    trunks = Math.max(trunks, trunkDepth(points, skins, i, j), trunkDepth(points, skins, j, i));
     worse(faults);
     faults.sort((x, y) => (y.depth - y.allowed) - (x.depth - x.allowed));
     const gap = trunks > 0 ? `trunks ${cm(trunks)} cm into each other` : trunks <= -READ ? 'trunks over 5 cm apart' : `trunks ${cm(-trunks)} cm apart`;

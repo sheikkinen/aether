@@ -104,14 +104,31 @@ export function lowestOf(mesh, list) {
 /** Whether a bone is `root` or hangs under it. */
 const under = (bone, root) => { for (let node = bone; node; node = node.parent) if (node === root) return true; return false; };
 
+/** The hand's own pose ('L' or 'R'): its finger bones' turns under the wrist, rounded, as a key ('' for no hand). */
+function handPose(mesh, side) {
+  const hand = mesh?.skeleton.bones.find(bone => bone.name === `Hand.${side}`);
+  if (!hand) return '';
+  const turns = [];
+  hand.traverse(bone => { if (bone !== hand) turns.push(...bone.quaternion.toArray().map(q => q.toFixed(4))); });
+  return turns.join(',');
+}
+
 /** One hand's resting patch ('L' or 'R'): its palm points (the heel and the middle, each side of the hand) and its
  * finger pads, each the vertex farthest out along the palm's normal in its cell ({palm: [i], fingers: [i]}), or null.
- * Kept on the rig: the patch is the same in every pose. */
+ * Kept on the rig per hand pose: the patch is a function of the hand's own pose only, so a reopened scene reads the
+ * points the solve read (978-R6-04: kept from whatever pose first asked, a reopened b33 palm read 1.3 cm for 0.9). */
 export function handPatch(rig, side) {
-  const kept = (rig.handPatches ??= {});
-  if (side in kept) return kept[side];
-  const mesh = skinMesh(rig), hand = mesh?.skeleton.bones.find(bone => bone.name === `Hand.${side}`);
-  if (!hand) return kept[side] = null;
+  const mesh = skinMesh(rig), pose = handPose(mesh, side), kept = (rig.handPatches ??= {});
+  if (kept[side]?.pose === pose) return kept[side].patch;
+  const patch = handPatchNow(rig, mesh, side);
+  kept[side] = {pose, patch};
+  return patch;
+}
+
+/** handPatch read in the hand's present pose. */
+function handPatchNow(rig, mesh, side) {
+  const hand = mesh?.skeleton.bones.find(bone => bone.name === `Hand.${side}`);
+  if (!hand) return null;
   rig.actor.updateMatrixWorld(true);
   const toWrist = rig.joints['wrist' + side].matrixWorld.clone().invert(), {fingers, palm} = palmAxes(rig, side);
   const across = fingers.clone().cross(palm).normalize();
@@ -120,7 +137,7 @@ export function handPatch(rig, side) {
     const at = vertexAt(mesh, i).applyMatrix4(toWrist);
     return {i, palm: palmBone.test(bone.name), along: at.dot(fingers), out: at.dot(palm), side: at.dot(across)};
   });
-  if (points.length < 12) return kept[side] = null;
+  if (points.length < 12) return null;
   const cells = (among, bands) => {   // in each band along `among`, each half across: its point furthest out on the palm side
     const low = Math.min(...among.map(p => p.along)), high = Math.max(...among.map(p => p.along)), middle = among.reduce((sum, p) => sum + p.side, 0) / among.length;
     return bands.flatMap(([from, to]) => [-1, 1].map(half => among.filter(p => {
@@ -130,5 +147,5 @@ export function handPatch(rig, side) {
   };
   const palmOnly = points.filter(p => p.palm), palmPoints = palmOnly.length >= 6 ? cells(palmOnly, PALM_BANDS) : [];
   const fingerPoints = cells(points, [FINGER_BAND]);
-  return kept[side] = palmPoints.length >= 2 ? {palm: palmPoints, fingers: fingerPoints} : null;
+  return palmPoints.length >= 2 ? {palm: palmPoints, fingers: fingerPoints} : null;
 }

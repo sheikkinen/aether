@@ -8,19 +8,22 @@ import {skinClearance, skinFor} from './skin-distance.js';
 import {gapBetween, placedBody} from './body-overlap.js';
 import {skinSegment} from './overlap.js';
 import {drawnVertices} from '../characters.js';
+import * as T from '../vendor/three.module.js';
 
 const MM_PER_METRE = 1000;
 const READ = 0.08;          // metres: how far out a point reads the partner's skin exactly
 const PART_SAMPLES = 64;    // skin points read for a supporting part, spread over it
+const HAND_SAMPLES = 24;    // skin points of a whole hand, its thumb and fingers among them, read for how deep it is in the partner
 
 /** A world point's clearance to a body's skin within READ ({depth, segment}, positive inside, or null); with `only` (a
  * Set or list of segments) the distance to that skin alone, inside only when the whole skin's nearest face says so: one
  * segment's skin is open at its seams, and a point off it at a slant reads inside its edge (978-R5-01: palms 15 to 44 mm
  * off and a cradled back 38 mm off its forearm read as resting). */
-function onlyClearance(skin, point, only) {
-  const whole = skinClearance(skin, point, READ);
-  if (!only || (whole && whole.depth > 0)) return whole;
-  const reads = [...only].map(segment => skinClearance(skin, point, READ, segment)).filter(Boolean);
+export function onlyClearance(skin, point, only) {
+  const whole = skinClearance(skin, point, READ), listed = only && new Set(only);
+  if (!only || (whole && whole.depth > 0 && listed.has(whole.segment))) return whole;   // inside another part is not on these (978-R6-04: a
+  // cradled chest a hair inside his chest read resting on his forearm, 48 mm away)
+  const reads = [...listed].map(segment => skinClearance(skin, point, READ, segment)).filter(Boolean);
   const nearest = reads.reduce((best, each) => (!best || Math.abs(each.depth) < Math.abs(best.depth) ? each : best), null);
   return nearest && {...nearest, depth: -Math.abs(nearest.depth)};
 }
@@ -42,26 +45,30 @@ export function skinGap(world, index, point, body = null, only = null) {
 
 /** How a figure's hand ('L' or 'R') rests on another figure now, mm: its nearest palm point's gap to the partner's skin
  * of `segments` (the parts its word lays it on: an embrace's trunk, a neck; all of it when null) (`palm`), its nearest
- * finger pad's (`fingers`) and how deep its deepest point is in any of the partner's skin (`depth`); null for a body
+ * finger pad's (`fingers`) and how deep its deepest point (of those and its spread skin points, the thumb's too) is in any of the partner's skin (`depth`); null for a body
  * without a skinned hand. `body`: the partner's placed balls, when the caller holds them. */
 export function handRest(world, index, side, on, segments = null, body = placedBody(world, on)) {
   const patch = handPatch(world.rigs[index], side);
   if (!patch) return null;
   const mesh = skinMesh(world.rigs[index]), points = [...patch.palm, ...patch.fingers].map(i => vertexAt(mesh, i));
-  const onParts = points.map(p => skinGap(world, on, p, body, segments)), anywhere = segments ? points.map(p => skinGap(world, on, p, body)) : onParts;
+  const onParts = points.map(p => skinGap(world, on, p, body, segments));
+  const whole = partSamples(world.rigs[index], mesh, ['hand' + side], HAND_SAMPLES).map(i => vertexAt(mesh, i));   // 978-R6-01: the thumb too
+  const anywhere = [...points, ...whole].map(p => skinGap(world, on, p, body));
   const palm = onParts.slice(0, patch.palm.length), fingers = onParts.slice(patch.palm.length);
   return {palm: Math.min(...palm), fingers: fingers.length ? Math.min(...fingers) : Math.min(...palm), depth: -Math.min(...anywhere)};
 }
 
-/** Up to PART_SAMPLES of a skinned body's vertices on `parts` (segments), spread over them as first read; kept on the
- * rig (vertices, so they follow the pose). */
-function partSamples(rig, mesh, parts) {
-  const key = [...parts].sort().join(' '), kept = (rig.partSamples ??= {});
+/** Up to `most` (PART_SAMPLES) of a skinned body's vertices on `parts` (segments), spread over them in the skin's bind shape, so
+ * the same in any pose (978-R6-04: spread over the pose they were first read in, a reopened scene read other points);
+ * kept on the rig (vertices, so they follow the pose). */
+function partSamples(rig, mesh, parts, most = PART_SAMPLES) {
+  const key = [...parts].sort().join(' ') + ' ' + most, kept = (rig.partSamples ??= {});
   if (kept[key]) return kept[key];
-  const pool = drawnVertices(mesh.geometry).filter(i => parts.includes(skinSegment(mesh, i))), at = i => vertexAt(mesh, i);
-  if (pool.length <= PART_SAMPLES) return kept[key] = pool;
+  const bind = mesh.geometry.attributes.position, at = i => new T.Vector3().fromBufferAttribute(bind, i);
+  const pool = drawnVertices(mesh.geometry).filter(i => parts.includes(skinSegment(mesh, i)));
+  if (pool.length <= most) return kept[key] = pool;
   const taken = [pool[0]], far = pool.map(i => at(i).distanceTo(at(pool[0])));
-  while (taken.length < PART_SAMPLES) {
+  while (taken.length < most) {
     let pick = 0;
     for (let n = 1; n < pool.length; n++) if (far[n] > far[pick]) pick = n;
     taken.push(pool[pick]);

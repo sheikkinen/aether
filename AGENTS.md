@@ -262,8 +262,12 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   kept is the best judged (978 round 4): a pose with no skin past the limit, between bodies or within one, first, so
   a clear pose wins over one that keeps a word; then one clear between bodies; then no word lost that was met before;
   then least skin of one body in another, then least of a figure in its own body, then fewest words missed. Read the
-  `embrace:` line for each hand's gap. Last, a standing figure whose lower sole is off the floor, above or below it, is
-  moved onto it with whatever it carries, and soles still split (one up, one down) are solved once more by the legs. The result does not depend on the machine's speed (no time limits).
+  `embrace:` line for each hand's gap. A hand's depth in the partner is read over its whole skin, the thumb too, and
+  which points of a hand or a supporting part are read does not depend on the pose, so a reopened scene reads what the
+  solve read (978 round 6). Last, a standing figure whose lower sole is off the floor, above or below it, is
+  moved onto it with whatever it carries, and soles still split (one up, one down) are solved once more by the legs and
+  place, starting from the floor (978 round 6); two own-body depths within 0.5 mm count as one there, so fewer missed
+  words decide. The result does not depend on the machine's speed (no time limits).
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
   hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
@@ -271,8 +275,9 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   chest, a thigh in its own hips or the other leg, the head's skin (a ponytail, the chin) in the trunk, arms or legs, or
   a finger in another finger of the same hand (978 rounds 4 and 5: these are read from the bind pose, so skin that
   touches there at rest is not counted, and a point deeper than the nearest-face read reaches is still read). The one rule: no
-  part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on any depth over it. Today
-  (round 5 of review 978) four of the nine test scenes pass it: the kiss, standing, b33-embrace-only and carry-cradle. A part is read inside whether its points or only its
+  part more than 0.5 cm into any skin, the partner's or its own. The pair line's trunk gap is read between the two
+  trunks' skins only, whatever part lies nearer (978 round 6). In a solved scene `--strict` fails on any depth over it. Today
+  (round 6 of review 978: see its answer for which test scenes pass it). A part is read inside whether its points or only its
   triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A figure standing
   alone with its hands in its thighs (the default standing pose) has its arms moved out by the contact solve.
 - **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
@@ -293,7 +298,10 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 - `{embrace: [a, b]}`: face to face, trunks touching, a's hands round b onto the shoulder blades (else the waist), b's
   over a's shoulders, round the neck or the top of the back (978 round 5: an arm closed round a waist folds its own
   armpit into the chest). `how: from_behind`: a at b's back, arms round b's belly, b's hands on a's forearms. `arms: one`:
-  right arms only. Met when every hand's palm lies within 3 cm of the partner's skin on those parts and the trunks touch;
+  right arms only (from behind a's hands at two heights, the right higher, so the fingers do not meet; b's on a's
+  forearms by the wrists; 978 round 6). Where no way or elbow lays an arm clear of its own chest, a grid of the arm's
+  turns is tried and the judge's own crease read picks one (her arms round his neck go up with the elbows out; 978
+  round 6). Met when every hand's palm lies within 3 cm of the partner's skin on those parts and the trunks touch;
   the solve rests each palm on it. Each arm is laid round the partner,
   not through it or through the partner's arms (B-33), and the embrace is held again after every later move (a pose
   quality, `look_at`, a kiss, `on_ground`), so `{arch: b, strength: 0.5}` or `sag` inside an embrace is kept; in a kiss
@@ -311,7 +319,8 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
   by a second run with `--closeup lips`.
 - `{carry: [a, b]}`: a stands and carries b in both arms, b's back on a's left forearm, knees over the right, b's
   right arm round a's neck (`how: cradle`, the default). `how: over_shoulder`: b's belly on a's right shoulder, legs
-  down a's front, a's right arm round b's thighs. Met when each support rests within 3 cm, read on the skin, and b is off the floor.
+  down a's front, a's right arm round b's thighs, b's arms hanging down a's back (the lowest hang clear of b's own
+  chest and of a; 978 round 6). Met when each support rests within 3 cm, read on the skin, and b is off the floor.
 - **The library** in `pairs/` (CC0), each met under `--strict` but not yet clear on its skin lines, Conan and Nefertiti (`human-full`; `human` in the front
   embraces `embrace` and `kiss-embrace`, whose arms fit round the plainer body) unless named:
   `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`, `carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss` and

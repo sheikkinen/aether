@@ -77,5 +77,6 @@ export const CARRIED = Object.freeze({
       from: (world, b) => limbAxis(world, b, 'hip' + side, 'knee' + side, share), way: (world, b, axes) => axes.front.clone()})))}],
     hugs: [],
     limp: [],
+    hang: ['L', 'R'],   // 978-R6-07: both arms hang down his back (carry.js hangArm)
   },
 });

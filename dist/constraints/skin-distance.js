@@ -87,7 +87,8 @@ export const skinFor = rig => rig.skinRead ??= skinOf(rig);
 /** Read these figures' skins again as they are posed now (each rig's skinRead; its rest read for fitting balls is kept
  * apart, balls.js), at fixed points of a solve, so every run reads the same. */
 export function readAsPosed(world, indexes = world.rigs.map((rig, index) => index)) {
-  for (const index of indexes) { const rig = world.rigs[index]; if (rig?.skinRead) rig.skinRead = skinOf(rig); }
+  for (const index of indexes) { const rig = world.rigs[index]; if (rig) rig.skinRead = skinOf(rig); }   // 978-R6-04: also a skin not read
+  // yet (a reopened scene), which the ball fit would otherwise read at rest
 }
 
 const tri = new T.Triangle(), a = V(), b = V(), c = V(), closest = V(), local = V(), toward = V(), normal = V();

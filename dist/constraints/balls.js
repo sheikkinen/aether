@@ -169,7 +169,7 @@ function atRest(rig, figure, refresh, job) {
  * one solve differently). */
 export function bodyOf(rig, figure, refresh) {
   const key = ballKey(rig, figure);
-  if (!rig.skinAtRest) atRest(rig, figure, refresh, () => { rig.skinRead = rig.skinRest = skinOf(rig); rig.skinAtRest = true; });
+  if (!rig.skinAtRest) atRest(rig, figure, refresh, () => { rig.skinRest = skinOf(rig); rig.skinRead ??= rig.skinRest; rig.skinAtRest = true; });   // a posed read kept (978-R6-04)
   const store = globalThis.aetherBallStore;   // set by the node renderer: a fit kept between runs (character data, like a skin)
   if (!fitted.has(key)) { const kept = store?.get(key); if (kept?.form === STORED) fitted.set(key, kept); }
   if (!fitted.has(key)) {

@@ -7,7 +7,7 @@
 // the machine is; and a pass that leaves the skin deeper than it found it is undone.
 import {solveConstrained} from './pose-solver.js';
 import {readAsPosed} from './skin-distance.js';
-import {soleHeights, standsOnFeet, supportingSoles} from './soles.js';
+import {SOLE_LIMIT, soleHeights, standsOnFeet, supportingSoles} from './soles.js';
 import {poseProblem, poseStages} from './pose-terms.js';
 import {creaseSamples, skinLines} from './skin-report.js';
 import {measure} from './measure.js';
@@ -44,7 +44,10 @@ function restore(world, snapshot) {
  * (met when the solve started, missed now); then less skin between bodies; then less in a body's own (two feet nailed
  * on one nail touch); then fewer words missed. */
 export const betterJudged = (a, b) => clearOf(a) !== clearOf(b) ? clearOf(a) : (a.pair > 0) !== (b.pair > 0) ? a.pair <= 0
-  : a.lost !== b.lost ? a.lost < b.lost : a.pair !== b.pair ? a.pair < b.pair : a.own !== b.own ? a.own < b.own : a.missed <= b.missed;
+  : a.lost !== b.lost ? a.lost < b.lost : a.pair !== b.pair ? a.pair < b.pair : Math.abs(a.own - b.own) > OWN_SAME ? a.own < b.own : a.missed <= b.missed;
+
+const OWN_SAME = 0.05;   // cm: own-body depths this near are one depth, and fewer missed words decide (978-R6-02: soles solved onto the
+// floor, all words met, were undone for an own fold 0.48 cm as before)
 
 /** Whether a judged pose has no skin past the limit, between bodies or within one. */
 const clearOf = judged => Math.max(judged.pair, judged.own) <= 0;
@@ -112,26 +115,35 @@ export function solvePose(world, list, kept, figures) {
  * and met word held. Each kept only when the judge and the words read no worse (betterJudged). */
 function dropOntoSoles(world, list, figures, metAtStart, best, kept = [], spots = []) {
   for (const index of figures) {
-    const ref = {kind: 'figure', index}, soles = soleHeights(world, ref);
-    if (!list.some(c => c.kind === 'on_ground' && c.who?.index === index) || !standsOnFeet(world, ref, soles)) continue;
-    const low = Math.min(...supportingSoles(soles).map(side => soles[side].height));
-    if (Math.abs(low) <= SOLE_EXACT) continue;
-    const moved = [index, ...list.filter(c => c.kind === 'carry' && c.a.index === index).map(c => c.b.index)];
-    const before = snapshotOf(world, moved);
-    for (const each of moved) {
-      const entry = world.state.figures[each];
-      entry.position = [entry.position[0], Math.round((entry.position[1] - low) * 1e6) / 1e6, entry.position[2]];
-      world.refresh({kind: 'figure', index: each});
-    }
-    best = keepIfBetter(world, list, figures, metAtStart, best, () => restore(world, before), `soles ${index} moved ${(low * 1000).toFixed(1)} mm`);
+    const before = snapshotOf(world, figures), low = moveOntoSoles(world, list, index);
+    if (low !== null) best = keepIfBetter(world, list, figures, metAtStart, best, () => restore(world, before), `soles ${index} moved ${(low * 1000).toFixed(1)} mm`);
   }
   const split = figures.filter(index => list.some(c => c.kind === 'on_ground' && c.who?.index === index && !measure(world, c).met));
   if (!split.length) return best;
   const before = snapshotOf(world, figures), folds = figures.flatMap(index => creaseSamples(world.rigs[index], index, best.judged.faults));
+  split.forEach(index => moveOntoSoles(world, list, index));   // 978-R6-02: solved from the floor, clearing what the move pressed in
   const support = poseStages(world, list, figures, folds).find(stage => stage.name === 'support');
   readAsPosed(world, figures);
   if (support) solveConstrained(poseProblem(world, list, figures, kept, spots, new Set(), support, folds));   // the stage holds the hands, lips and supports too
   return keepIfBetter(world, list, figures, metAtStart, best, () => restore(world, before), 'soles solved');
+}
+
+/** Move a standing figure with an on_ground word straight onto the floor by its lower supporting sole (by the two soles'
+ * middle when that lands both within SOLE_LIMIT), with every figure
+ * it carries; how far it was moved (metres, negative: down), or null when it stands on it already or has no such word. */
+function moveOntoSoles(world, list, index) {
+  const ref = {kind: 'figure', index}, soles = soleHeights(world, ref);
+  if (!list.some(c => c.kind === 'on_ground' && c.who?.index === index) || !standsOnFeet(world, ref, soles)) return null;
+  const heights = supportingSoles(soles).map(side => soles[side].height), lowest = Math.min(...heights), highest = Math.max(...heights);
+  const low = highest - lowest <= 2 * SOLE_LIMIT - SOLE_EXACT ? (lowest + highest) / 2 : lowest;   // 978-R6-02: two soles 1.8 and 0.1 mm up
+  // both land within the limit moved by their middle; by the lower, one stayed up
+  if (Math.abs(low) <= SOLE_EXACT) return null;
+  for (const each of [index, ...list.filter(c => c.kind === 'carry' && c.a.index === index).map(c => c.b.index)]) {
+    const entry = world.state.figures[each];
+    entry.position = [entry.position[0], Math.round((entry.position[1] - low) * 1e6) / 1e6, entry.position[2]];
+    world.refresh({kind: 'figure', index: each});
+  }
+  return low;
 }
 
 /** The pose as it stands judged against the best so far: kept (a new best) when no worse (betterJudged), else `undo`;

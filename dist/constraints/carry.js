@@ -7,14 +7,15 @@
 // within 3 cm of touching), the carrier's feet are on the floor and the carried figure's are off it; the line says each.
 import * as T from '../vendor/three.module.js';
 import {readAsPosed} from './skin-distance.js';
-import {partRest} from './hand-rest.js';
+import {armPress, partRest} from './hand-rest.js';
 import {reachFigure} from './hands.js';
 import {setJoint, toDegrees} from './limbs.js';
 import {TRUNK} from './overlap.js';
 import {builtOf, entityBounds, entityYaw, figurePoint, jointPoint} from './points.js';
 import {groundUnder} from './ground.js';
 import {placeOnGround} from './placement.js';
-import {armOf, layHand} from './lay-hand.js';
+import {armGrid, armOf, layHand} from './lay-hand.js';
+import {armFold, foldExcess} from './skin-report.js';
 import {LIMIT, overlapBetween, placedBody} from './body-overlap.js';
 import {CARRIED, SUPPORTS} from './carry-shapes.js';
 
@@ -198,7 +199,22 @@ export function carryPair(world, c) {
   settleOnArms(world, c);
   relayPressing(world, c, shape);
   for (const limp of shape.limp) reachFigure(world, {elbow: 'out', palm: null, fingers: null}, {...c.b, point: limp.hand}, limp.at(world, c.b), () => world.refresh(c.b));
+  for (const side of shape.hang ?? []) hangArm(world, c, side);
   hugCarrier(world, c);
+}
+
+const HANG_PAST = 3;   // what a mm of fold or press past the limit costs, against a metre of hang
+
+/** A carried figure's arm ('L' or 'R') left hanging (978-R6-07: over a shoulder the arms rose and splayed up his back):
+ * of a grid of its turns, the one whose wrist hangs lowest under its shoulder with its upper arm clear of its own trunk
+ * and the arm clear of the carrier, read on the skin. */
+function hangArm(world, c, side) {
+  const rig = builtOf(world, c.b), fold = armFold(world.rigs[c.b.index], 'upperArm' + side), limit = LIMIT * 1000 - 1;
+  readAsPosed(world, [c.a.index]);
+  armGrid(world, c.b, side, () => {
+    const past = foldExcess(fold, limit) + Math.max(0, (armPress(world, c.b.index, side, c.a.index) ?? -Infinity) - limit);
+    return past * HANG_PAST - (jointPoint(rig, 'shoulder' + side).y - jointPoint(rig, 'wrist' + side).y);
+  });
 }
 
 /** Hold a carry again after the clearing pass moved the pair (978 round 2): the carried body settled back onto its
