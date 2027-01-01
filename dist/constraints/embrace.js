@@ -14,7 +14,7 @@ import {handPatch} from './contact-patches.js';
 const TRUNKS_GAP = 2;   // cm: trunks this far apart, or closer, touch
 const FRONT_SIDES = [0.6, 1.2, 2.5];  // round the front of the waist from behind: on the belly, then further to the side
 const UPPER_SIDE = 1.2;  // and on the upper back
-const BEHIND_HEIGHTS = {right: [0.35, 0.5, 0.2], left: [0.2, 0.05, 0.35]};   // 978-R6-03: from behind the hands at two heights (the
+const BEHIND_HEIGHTS = {right: [0.35, 0.5, 0.2], left: [0.2, 0.05, 0.35]};   // 978-R6-03: from behind, hands with fingers at two heights (the
 // right a little higher on the belly, the left a little lower; further apart the hands left her), so their fingers do not meet in front of the second (6 mm into each other)
 const NECK = new Set(['head']);   // the neck's capsule runs neck to head (overlap.js)
 const UPPER_BACK = [0.25, 0.1, 0.4];   // 978-R5-01: a skinned first figure's hands on the shoulder blades first (chest to neck), where its upper
@@ -56,7 +56,7 @@ export function handJobs(world, c) {
     return sides.flatMap(([word, s]) => {
       const side = s > 0 ? 'R' : 'L', onHand = () => pointOf(world, a, word + 'Wrist').lerp(pointOf(world, a, word + 'Hand'), 0.6);
       return [
-        {hand: {...a, point: word + 'Hand'}, on: b, ways: BEHIND_HEIGHTS[word].flatMap(share => FRONT_SIDES.map(side => ({from: () => trunkAxis(world, b, 'spine', 'chest', share), way: () => ownWay(world, b, -s * side, 1), segments: TRUNK})))},
+        {hand: {...a, point: word + 'Hand'}, on: b, ways: (handPatch(world.rigs[a.index], side) ? BEHIND_HEIGHTS[word] : [0.3, 0.1, 0.5]).flatMap(share => FRONT_SIDES.map(side => ({from: () => trunkAxis(world, b, 'spine', 'chest', share), way: () => ownWay(world, b, -s * side, 1), segments: TRUNK})))},
         {hand: {...b, point: word + 'Hand'}, on: a, ways: [{from: onHand, way: () => onHand().sub(trunkAxis(world, b, 'spine', 'chest', 0.3)), segments: new Set(['hand' + side, 'forearm' + side])}]},
       ];
     });

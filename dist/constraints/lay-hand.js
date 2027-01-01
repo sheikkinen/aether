@@ -63,7 +63,7 @@ const CHECKS = 12;    // the grid's best arms read exactly
 /** The best lay kept unless a grid of the arm's own turns finds one with its upper arm clear of its own trunk as the
  * judge reads it and its hand no more than FOLD_GAP further off (978-R6-01: no word nor
  * swing laid her arm round his neck clear of her chest; the grid lifts the elbows out and up), pressing no deeper than the
- * limit or the best lay. The grid ranks by the
+ * limit or the best lay; one within the limit first (978-R6: stance05 took one pressing her arm into his chest). The grid ranks by the
  * lay's fast read; its CHECKS best are read exactly. The figure is left as it was. */
 function foldFree(world, job, entry, saved, best) {
   const segments = new Set(job.ways.flatMap(way => [...way.segments]));
@@ -73,7 +73,9 @@ function foldFree(world, job, entry, saved, best) {
   for (const {joints} of ranked) {
     if (creaseOf(world, job, joints) > CREASE_MOST) continue;
     const now = layScore(world, job, segments);
-    if (now.press <= Math.max(LIMIT * 100, best.press) && now.gap <= best.gap + FOLD_GAP && (found === best || now.gap < found.gap)) found = {...now, joints};
+    if (now.press > Math.max(LIMIT * 100, best.press) || now.gap > best.gap + FOLD_GAP) continue;
+    const clear = now.press <= LIMIT * 100;
+    if (found === best || (clear && !found.clear) || (clear === found.clear && now.gap < found.gap)) found = {...now, joints, clear};
   }
   entry.joints = best.joints;
   world.refresh(job.hand);

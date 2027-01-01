@@ -48,9 +48,9 @@ export const CARRIED = Object.freeze({
     facing: axes => axes.up.clone().addScaledVector(axes.front, -0.5),            // chest up and toward the carrier
     first: (world, a, axes) => forearm(world, a, 'L').addScaledVector(axes.up, 0.16),
     fit: [0, 0.2],
-    rests: [{name: 'back on left forearm', parts: ['chest', 'belly'], on: ['forearmL', 'handL']},
-      {name: 'knees on right forearm', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR']}],   // 978-R6-04: on the forearm,
-      // not on the hand's segment, whose fingers alone held the knees 35 mm off the palm and forearm
+    rests: [{name: 'back on left forearm or hand', parts: ['chest', 'belly'], on: ['forearmL', 'handL']},
+      {name: 'knees on right forearm or hand', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR', 'handR']}],   // a hand's
+      // segment takes in its fingers, so the name says hand (978-R6-04: the knees lay on his fingers)
     holds: [
       {hand: 'leftHand', ways: [['spine', 0.5], ['spine', 0.8], ['chest', 0.1]].map(([from, share]) => ({segments: TRUNK, radius: 0.04,
         from: (world, b) => trunkAxis(world, b, from, from === 'spine' ? 'chest' : 'neck', share),

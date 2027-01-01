@@ -297,7 +297,7 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 
 - `{embrace: [a, b]}`: face to face, trunks touching, a's hands round b onto the shoulder blades (else the waist), b's
   over a's shoulders, round the neck or the top of the back (978 round 5: an arm closed round a waist folds its own
-  armpit into the chest). `how: from_behind`: a at b's back, arms round b's belly, b's hands on a's forearms. `arms: one`:
+  armpit into the chest). `how: from_behind`: a at b's back, arms round b's belly, b's hands on a's hands by the wrists. `arms: one`:
   right arms only (from behind a's hands at two heights, the right higher, so the fingers do not meet; b's on a's
   forearms by the wrists; 978 round 6). Where no way or elbow lays an arm clear of its own chest, a grid of the arm's
   turns is tried and the judge's own crease read picks one (her arms round his neck go up with the elbows out; 978
