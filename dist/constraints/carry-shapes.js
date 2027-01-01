@@ -49,7 +49,8 @@ export const CARRIED = Object.freeze({
     first: (world, a, axes) => forearm(world, a, 'L').addScaledVector(axes.up, 0.16),
     fit: [0, 0.2],
     rests: [{name: 'back on left forearm', parts: ['chest', 'belly'], on: ['forearmL', 'handL']},
-      {name: 'knees on right forearm', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR', 'handR']}],
+      {name: 'knees on right forearm', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR']}],   // 978-R6-04: on the forearm,
+      // not on the hand's segment, whose fingers alone held the knees 35 mm off the palm and forearm
     holds: [
       {hand: 'leftHand', ways: [['spine', 0.5], ['spine', 0.8], ['chest', 0.1]].map(([from, share]) => ({segments: TRUNK, radius: 0.04,
         from: (world, b) => trunkAxis(world, b, from, from === 'spine' ? 'chest' : 'neck', share),
@@ -62,8 +63,8 @@ export const CARRIED = Object.freeze({
     {segments: TRUNK, from: (world, a) => trunkAxis(world, a, 'chest', 'neck', 0.7), way: (world, a) => ownWay(world, a, -0.3, 1, 0.3)}]}],   // else on the far shoulder
     limp: [{hand: 'leftHand', at: (world, b) => { const own = carriedAxes(world, b); return jointPoint(builtOf(world, b), 'hipL').addScaledVector(own.left, 0.1).addScaledVector(own.front, 0.08); }}],
   },
-  over_shoulder: {
-    joints: {spine: [10, 0, 0], chest: [5, 0, 0], neck: [10, 0, 0], hipL: [-90, 0, 4], hipR: [-90, 0, -4], kneeL: [15, 0, 0], kneeR: [15, 0, 0],
+  over_shoulder: {   // 978-R6: the neck straight (bent, the chin went 5 mm into the chest)
+    joints: {spine: [10, 0, 0], chest: [5, 0, 0], neck: [0, 0, 0], hipL: [-90, 0, 4], hipR: [-90, 0, -4], kneeL: [15, 0, 0], kneeR: [15, 0, 0],
       shoulderL: [-165, 0, 15], shoulderR: [-165, 0, -15], elbowL: [-15, 0, 0], elbowR: [-15, 0, 0]},
     carrier: {spine: [8, 0, 0]},   // bent forward a little under the weight
     arms: [],
