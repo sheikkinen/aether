@@ -78,13 +78,17 @@ function partSamples(rig, mesh, parts, most = PART_SAMPLES) {
 }
 
 /** How far a body's supporting parts are off another body's supporting parts now, mm (negative: pressed in), on the skin:
- * the nearest of the parts' spread points to the other's parts' skin; past READ, or on a body without skin, the ball gap. */
-export function partRest(world, index, parts, on, onParts) {
+ * the nearest of the parts' spread points to the other's parts' skin; past READ, or on a body without skin, the ball gap.
+ * With `near` ({points, within}), only the parts' points that near one of those points count (978-R8-05: the knees, not the
+ * upper thigh). */
+export function partRest(world, index, parts, on, onParts, near = null) {
   const mesh = skinMesh(world.rigs[index]), skin = skinFor(world.rigs[on]);
   if (mesh && skinMesh(world.rigs[on])) {
     let best = Infinity;
     for (const i of partSamples(world.rigs[index], mesh, parts)) {
-      const found = onlyClearance(skin, vertexAt(mesh, i), onParts);
+      const at = vertexAt(mesh, i);
+      if (near && !near.points.some(point => point.distanceTo(at) <= near.within)) continue;
+      const found = onlyClearance(skin, at, onParts);
       if (found) best = Math.min(best, -found.depth * MM_PER_METRE);
     }
     if (Number.isFinite(best)) return best;

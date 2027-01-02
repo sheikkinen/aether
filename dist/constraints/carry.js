@@ -100,7 +100,8 @@ const pressing = (world, job) => overlapBetween(placedBody(world, job.hand.index
  * carrier's supporting segments' skin (978-R5-04: the balls called a belly resting 54 mm off the shoulder), the balls
  * on a body without skin (hand-rest.js partRest). */
 function supportDepths(world, c) {
-  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: -partRest(world, c.b.index, rest.parts, c.a.index, rest.on) / 1000}));
+  const nearOf = rest => rest.near && {points: rest.near.joints.map(joint => jointPoint(builtOf(world, c.b), joint)), within: rest.near.within};
+  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: -partRest(world, c.b.index, rest.parts, c.a.index, rest.on, nearOf(rest)) / 1000}));
 }
 
 /** How far each support is from resting on the carrier (cm), past touching. */

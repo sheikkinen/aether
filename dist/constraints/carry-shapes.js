@@ -49,14 +49,15 @@ export const CARRIED = Object.freeze({
     first: (world, a, axes) => forearm(world, a, 'L').addScaledVector(axes.up, 0.16),
     fit: [0, 0.2],
     rests: [{name: 'back on left forearm or hand', parts: ['chest', 'belly'], on: ['forearmL', 'handL']},
-      {name: 'knees on right forearm or hand', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR', 'handR']}],   // a hand's
-      // segment takes in its fingers, so the name says hand (978-R6-04: the knees lay on his fingers)
+      {name: 'knees on right forearm or hand', parts: ['thighL', 'thighR', 'shinL', 'shinR'], on: ['forearmR', 'handR'],   // a hand's
+        near: {joints: ['kneeL', 'kneeR'], within: 0.1}}],   // segment takes in its fingers, so the name says hand (978-R6-04: the knees lay
+      // on his fingers); only the skin within 10 cm of a knee counts (978-R8-05: a finger on the upper thigh read as the knees)
     holds: [
       {hand: 'leftHand', ways: [['spine', 0.5], ['spine', 0.8], ['chest', 0.1]].map(([from, share]) => ({segments: TRUNK, radius: 0.04,
         from: (world, b) => trunkAxis(world, b, from, from === 'spine' ? 'chest' : 'neck', share),
         way: (world, b) => { const own = carriedAxes(world, b); return own.left.addScaledVector(own.front, -0.6); }}))},   // round the far side of the waist, the forearm under the back
-      {hand: 'rightHand', ways: [0.75, 0.6].map(share => ({segments: new Set(['thighL']), from: (world, b) => limbAxis(world, b, 'hipL', 'kneeL', share),
-        way: (world, b) => carriedAxes(world, b).left.addScaledVector(V(0, -1, 0), 0.8)}))},                           // over the far thigh
+      {hand: 'rightHand', ways: [0.9, 0.8].map(share => ({segments: new Set(['thighL']), from: (world, b) => limbAxis(world, b, 'hipL', 'kneeL', share),
+        way: (world, b) => carriedAxes(world, b).left.addScaledVector(V(0, -1, 0), 0.8)}))},                           // over the far thigh, by the knee (978-R8-05)
     ],
     hugs: [{hand: 'rightHand', ways: [...[[-0.6, 0.25], [0.6, 0.25], [0, 0.6]].map(([side, share]) => ({segments: new Set(['head', 'chest']),   // round the neck,
       from: (world, a) => trunkAxis(world, a, 'neck', 'head', share), way: (world, a) => ownWay(world, a, side, -1)})),
