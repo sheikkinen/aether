@@ -255,13 +255,17 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   body on its supports). Every stage holds every clearance and every met word within 1 mm of where it was; the skin
   judge then reads the result and its points past the limit are followed in the next of up to three passes. A figure
   alone whose arms are in its own body is solved the same way, arms only, leaving any arm a word placed. The pose
-  kept is the best judged: least skin of one body in another first, then no word lost that was met before, then least
-  of a figure in its own body, then fewest words missed. Last, a standing figure still above the floor is lowered onto
+  kept is the best judged (978 round 4): a pose with no skin past the limit, between bodies or within one, first, so
+  a clear pose wins over one that keeps a word; then one clear between bodies; then no word lost that was met before;
+  then least skin of one body in another, then least of a figure in its own body, then fewest words missed. Today an
+  embrace often gives its hands up for a clear pose (a hand 15 to 40 cm off the partner): read the `embrace:` line. Last, a standing figure still above the floor is lowered onto
   its sole with whatever it carries. The result does not depend on the machine's speed (no time limits).
 - **Skin lines** (B-37): a solved scene's report ends with `skin:` lines read on the real skin, every vertex, clothing
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
   hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
-  (each vertex, and between vertices round any corner found inside). The one rule: no
+  (each vertex, and between vertices round any corner found inside), or an upper arm in its own chest or a thigh in the
+  other leg on a skinned body (978 round 4: the fold under the arm and between the legs is read from the bind pose, so
+  skin that touches there at rest is not counted). The one rule: no
   part more than 0.5 cm into any skin, the partner's or its own. In a solved scene `--strict` fails on any depth over it. Today
   (round 3 of review 978) all eight test scenes pass it. A part is read inside whether its points or only its
   triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A figure standing
@@ -301,7 +305,8 @@ One line places two bodies together; nothing else is needed but `on_ground` for 
 - `{carry: [a, b]}`: a stands and carries b in both arms, b's back on a's left forearm, knees over the right, b's
   right arm round a's neck (`how: cradle`, the default). `how: over_shoulder`: b's belly on a's right shoulder, legs
   down a's front, a's right arm round b's thighs. Met when each support rests within 3 cm and b is off the floor.
-- **The library** in `pairs/` (CC0), each met under `--strict` but not yet clear on its skin lines, Conan and Nefertiti (`human-full`) unless named:
+- **The library** in `pairs/` (CC0), each met under `--strict` but not yet clear on its skin lines, Conan and Nefertiti (`human-full`; `human` in the front
+  embraces `embrace` and `kiss-embrace`, whose arms fit round the plainer body) unless named:
   `kiss`, `embrace`, `embrace-from-behind`, `kiss-embrace`, `carry-cradle`, `carry-shoulder`, `conan-yasmina-kiss` and
   `conan-carries-yasmina` (Yasmine). Copy one and change the names and characters.
 - A pair of very different heights (the 1.95 m mannequin with Nefertiti) may miss a kiss inside an embrace: bring the

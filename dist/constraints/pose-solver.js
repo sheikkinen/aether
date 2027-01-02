@@ -121,6 +121,23 @@ function dampedStep(problem, point, terms, multipliers, penalty, state) {
   }
   problem.set(point);
   if (state.last?.age) { state.last = null; return dampedStep(problem, point, terms, multipliers, penalty, state); }   // a carried Jacobian that found no step: read it in full once
+  return downhill(problem, point, terms, multipliers, penalty, gradient, cost);
+}
+
+const DOWNHILL = [2, 1, 0.5, 0.25, 0.1];   // the largest move of one unknown tried straight downhill, largest first
+
+/** When no damped step lowers the cost (a term that jumps near the point spoils the model's step), short steps straight
+ * down the slope, the largest that lowers it (978 round 4): the new point or null. */
+function downhill(problem, point, terms, multipliers, penalty, gradient, cost) {
+  const largest = Math.max(...gradient.map(Math.abs));
+  if (!(largest > 0)) return null;
+  for (const most of DOWNHILL) {
+    const trial = point.map((each, j) => clamp(each + gradient[j] * most / largest, problem.lower[j], problem.upper[j]));
+    problem.set(trial);
+    const tried = costOf(residualsOf(terms, multipliers, penalty));
+    if (tried < cost - 1e-12) return {point: trial, cost: tried, gain: cost - tried};
+  }
+  problem.set(point);
   return null;
 }
 

@@ -58,14 +58,15 @@ function pieceOf(node, triangles) {
   return {node, segment: triangles[0].segment, corners, normals, balls, grid, sphere, seen: new Uint32Array(triangles.length), stamp: 0, inverse: new T.Matrix4(), posedAs: new T.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)};
 }
 
-/** A figure's skin, read once as posed now: its triangles grouped by the node each one follows. */
-export function skinOf(rig) {
+/** A figure's skin, read once as posed now (with `bind`, as the model was made, in the mesh's own space): its triangles
+ * grouped by the node each one follows. */
+export function skinOf(rig, bind = false) {
   rig.actor.updateMatrixWorld(true);
   const byNode = new Map();
   for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
     if (!mesh.isSkinnedMesh && mesh.material?.side === T.DoubleSide) continue;   // B-38: an open shape (the mannequin's shoulder guards, hip band) has no inside to be in
     const g = mesh.geometry, count = g.attributes.position.count, index = g.index ? g.index.array : null;
-    const at = Array.from({length: count}, (_, i) => (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(g.attributes.position, i)).applyMatrix4(mesh.matrixWorld));
+    const at = Array.from({length: count}, (_, i) => bind ? V().fromBufferAttribute(g.attributes.position, i) : (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(g.attributes.position, i)).applyMatrix4(mesh.matrixWorld));
     const total = index ? index.length : count;
     for (let k = 0; k < total; k += 3) {
       const ids = index ? [index[k], index[k + 1], index[k + 2]] : [k, k + 1, k + 2], part = segment ?? skinSegment(mesh, ids[0]);
@@ -75,7 +76,7 @@ export function skinOf(rig) {
       byNode.get(node).push({points: ids.map(i => at[i]), segment: PART_OF[part]});
     }
   }
-  return {pieces: [...byNode].map(([node, triangles]) => pieceOf(node, triangles))};
+  return {pieces: [...byNode].map(([node, triangles]) => pieceOf(bind ? new T.Object3D() : node, triangles))};   // as made: pieces that never move
 }
 
 /** A figure's skin, read once and kept on its rig (a new pose needs no new read: triangles ride their bones). */

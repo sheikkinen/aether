@@ -14,7 +14,7 @@ import {faceGuard, lipPatches, lowestOf, patchMiddle, skinMesh, solePatches, ver
 import {groundAt} from './ground.js';
 import {kissState} from './kiss.js';
 import {trunkDepth} from './pair-place.js';
-import {livePoint} from './skin-report.js';
+import {foldExcess, livePoint} from './skin-report.js';
 import {skinClearance, skinDepth, skinFor} from './skin-distance.js';
 import {standsOnFeet, soleHeights, supportingSoles} from './soles.js';
 import {measure, toleranceOf} from './measure.js';
@@ -117,12 +117,14 @@ function placedArms(list) {
 
 /** The stages of a solve, each a few joints for one kind of contact (978 round 3, after the whole-body solve proved
  * too slow to converge): a figure alone, its arms out of its own body; the lips by the heads and backs; the soles by the
- * legs and the place. Each holds the contacts of the stages before it. [{name, moves(unknown), contacts(key)}]. */
-export function poseStages(world, list, figures) {
+ * legs and the place; in a pair, an arm whose upper arm is in its own trunk (`folds`). Each holds the contacts of the stages before it. [{name, moves(unknown), contacts(key)}]. */
+export function poseStages(world, list, figures, folds = []) {
   const patches = patchesOf(world, list, figures), out = [], done = [];
   const stage = (name, moves, own) => { const held = [...done]; done.push(own); out.push({name, moves, contacts: key => own(key) || held.some(test => test(key))}); };
   const placed = placedArms(list);   // an arm a word placed stays where the word placed it
   if (!list.some(c => PAIR_WORDS.has(c.kind))) stage('arms', unknown => ['shoulder', 'elbow', 'wrist'].includes(unknown.joint?.slice(0, -1)) && !placed.has(`${unknown.index}${unknown.joint.slice(-1)}`), () => false);   // a figure alone: its arms out of its own body (R2-05)
+  const folded = new Set(folds.filter(fold => fold.part.startsWith('upperArm') && foldExcess(fold, LIMIT * MM_PER_METRE - SKIN_ROOM) > 0).map(fold => `${fold.figure}${fold.part.slice(-1)}`));
+  if (folded.size && list.some(c => PAIR_WORDS.has(c.kind))) stage('folds', unknown => ['shoulder', 'elbow', 'wrist'].includes(unknown.joint?.slice(0, -1)) && folded.has(`${unknown.index}${unknown.joint.slice(-1)}`), () => false);   // an upper arm in its own trunk (978-R4-01): that arm moves, every word held
   if (patches.kisses.length) stage('lips', unknown => ['spine', 'chest', 'neck', 'head'].includes(unknown.joint), key => key.startsWith('kiss'));
   stage('support', unknown => unknown.kind === 'place' || ['hip', 'knee', 'ankle'].includes(unknown.joint?.slice(0, -1)), key => /^(sole|carry|trunks|hold) /.test(key));
   return out;
@@ -155,10 +157,11 @@ function keptTerms(world, kept, figures) {
 }
 
 /** The constrained solve's problem for `figures` (indexes) under `list`, holding the met words `kept`, with the judge's
- * followed points `spots` and the parts it found clipped in their own body at the start (`clipped`, 'index a|b'): {start, lower, upper, set, terms, done, unknowns} for solveConstrained.
+ * followed points `spots`, the parts it found clipped in their own body at the start (`clipped`, 'index a|b') and the
+ * folds held out of their own body (`folds`, skin-report.js creaseSamples): {start, lower, upper, set, terms, done, unknowns} for solveConstrained.
  * With a `stage` ({moves(unknown), contacts(key)}), only the unknowns it moves are solved and only the contact terms it
  * names are asked for; every clearance, kept word and followed point stays. */
-export function poseProblem(world, list, figures, kept = [], spots = [], clipped = new Set(), stage = null) {
+export function poseProblem(world, list, figures, kept = [], spots = [], clipped = new Set(), stage = null, folds = []) {
   const unknowns = unknownsOf(world, figures).filter(unknown => !stage || stage.moves(unknown)), patches = patchesOf(world, list, figures);
   let version = 0, reading = null, readAt = -1;
   const posed = new Map(figures.map(index => [index, 0])), bodies = new Map();   // each figure's own version, and its placed balls
@@ -204,6 +207,7 @@ export function poseProblem(world, list, figures, kept = [], spots = [], clipped
       out.push({key, kind: 'ineq', who: [+i, +j], value: () => ((pairOf(+i, +j).get(part) ?? -BALL_NEAR) - (allowed.get(key) ?? LIMIT)) * MM_PER_METRE});
     }
     for (const spot of spots) out.push({key: `skin ${spot.key}`, kind: 'ineq', who: [spot.from, spot.into], value: () => skinDepth(skinFor(world.rigs[spot.into]), livePoint(spot.source, new T.Vector3()), spot.except, READ).depth * MM_PER_METRE - (LIMIT * MM_PER_METRE - SKIN_ROOM)});
+    for (const fold of folds) out.push({key: fold.key, kind: 'ineq', who: [fold.figure], value: () => foldExcess(fold, LIMIT * MM_PER_METRE - SKIN_ROOM)});
     const contacts = [...kissTerms(world, patches.kisses, bodyOf), ...soleTerms(world, patches.soles), ...wordTerms(world, list)];
     out.push(...contacts.filter(term => !stage || stage.contacts(term.key)), ...keptTerms(world, kept, figures));
     unknowns.forEach((unknown, k) => out.push({key: `still ${k}`, kind: 'soft', who: [unknown.index], weight: STILL ** 2, value: () => current(world, unknown) - unknown.start}));
