@@ -6,7 +6,7 @@
 // up to 9 cm too deep where parts overlap (docs/research/aether-b37/phase1). The skin is the judge's (skin-distance.js):
 // worn clothing and open two-sided shapes left out. Built once per pose; for the report, not for a search.
 import * as T from '../vendor/three.module.js';
-import {bodyMeshes, skinSegment} from './overlap.js';
+import {bodyMeshes, triangleSegment} from './overlap.js';
 
 const LEVELS = [0.08, 0.02, 0.006];   // metres: the cells triangles are grouped in, coarse to fine (978 round 2: a third, finer level)
 const LEAF = 48;               // a cell of this many triangles or fewer is not split further
@@ -28,8 +28,7 @@ function skinTriangles(rig, except, bind = false, main = false) {
       const ids = [0, 1, 2].map(o => (index ? index.getX(k + o) : k + o));
       if (body && !body.has(ids[0])) continue;
       if (except) {
-        const parts = ids.map(i => segment ?? skinSegment(mesh, i));
-        if (except.has(parts[1] === parts[2] ? parts[1] : parts[0])) continue;
+        if (except.has(segment ?? triangleSegment(mesh, ids))) continue;
       }
       out.push(ids.map(corner));
     }

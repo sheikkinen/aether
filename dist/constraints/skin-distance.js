@@ -3,7 +3,7 @@
 // kept in that bone's frame, so the measure needs no new skin after a joint turns; each bone's triangles sit in a grid
 // of small cells, so only the few nearby are read.
 import * as T from '../vendor/three.module.js';
-import {bodyMeshes, skinSegment, SEGMENT_IDS} from './overlap.js';
+import {bodyMeshes, SEGMENT_IDS, triangleSegment} from './overlap.js';
 
 const V = () => new T.Vector3();
 const CELL = 0.02;          // metres: the grid's cell
@@ -69,14 +69,14 @@ export function skinOf(rig, bind = false) {
     const at = Array.from({length: count}, (_, i) => bind ? V().fromBufferAttribute(g.attributes.position, i) : (mesh.isSkinnedMesh ? mesh.getVertexPosition(i, V()) : V().fromBufferAttribute(g.attributes.position, i)).applyMatrix4(mesh.matrixWorld));
     const total = index ? index.length : count;
     for (let k = 0; k < total; k += 3) {
-      const ids = index ? [index[k], index[k + 1], index[k + 2]] : [k, k + 1, k + 2], part = segment ?? skinSegment(mesh, ids[0]);
+      const ids = index ? [index[k], index[k + 1], index[k + 2]] : [k, k + 1, k + 2], part = segment ?? triangleSegment(mesh, ids);
       if (!part) continue;   // a second arm's triangle
-      const node = carrierOf(mesh, ids[0]);
-      if (!byNode.has(node)) byNode.set(node, []);
-      byNode.get(node).push({points: ids.map(i => at[i]), segment: PART_OF[part]});
+      const node = carrierOf(mesh, ids[0]), key = `${node.uuid} ${part}`;   // 978-R8-01: one piece per bone and part (a piece has one part: the
+      if (!byNode.has(key)) byNode.set(key, {node, triangles: []});           // clavicle carries arm triangles too, once read as chest)
+      byNode.get(key).triangles.push({points: ids.map(i => at[i]), segment: PART_OF[part]});
     }
   }
-  return {pieces: [...byNode].map(([node, triangles]) => pieceOf(bind ? new T.Object3D() : node, triangles))};   // as made: pieces that never move
+  return {pieces: [...byNode.values()].map(({node, triangles}) => pieceOf(bind ? new T.Object3D() : node, triangles))};   // as made: pieces that never move
 }
 
 /** A figure's skin, read once and kept on its rig: its triangles ride their bones from that read, which a pose far

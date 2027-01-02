@@ -76,6 +76,13 @@ export function skinSegment(mesh, i, fingers = true) {
   return BY_JOINT[boneJoint(mesh.skeleton.bones[skinIndex.getComponent(i, best)], fingers)] ?? null;
 }
 
+/** The segment a skin triangle belongs to: the one most of its three corners belong to, the first corner's when all differ
+ * (978-R8-01: a chest triangle with two upper-arm corners is the arm's, read with the arm, not as the chest it folds into). */
+export function triangleSegment(mesh, ids) {
+  const parts = ids.map(i => skinSegment(mesh, i));
+  return parts[1] === parts[2] ? parts[1] : parts[0];
+}
+
 /** The trunk segment nearest a world point, by the trunk's axes as the rig is posed now: a body of shapes may hang its
  * whole trunk on one joint (the mannequin's, Yasmine's), so its trunk is split by height. at → segment. */
 export function trunkByHeight(rig) {

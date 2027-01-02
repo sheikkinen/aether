@@ -340,21 +340,24 @@ const cm = metres => (metres * 100).toFixed(1);
 const faultWords = fault => (fault.finger ? `${fault.from}'s ${segmentName(fault.part)}: a finger ${cm(fault.depth)} cm into another`
   : `${fault.from}'s ${segmentName(fault.part)} ${cm(fault.depth)} cm into ${fault.own ? 'its own' : fault.into + "'s"} ${segmentName(fault.segment)}`);
 
-/** How deep one part of a skinned figure goes into the rest of its body now, metres, as the judge reads that part's crease
- * (`name`: 'fold', the upper arm in its trunk or the thigh in its hips, or 'elbow', the forearm in its own upper arm); null
- * without skin (978-R6-01: the lay's fast fold read called an arm 12 mm in clear). */
-export function partCrease(rig, part, name = 'fold') {
+/** How deep some parts of a skinned figure go into the rest of its body now, metres, the deepest as the judge reads each
+ * part's crease (`name`: 'fold', the upper arm in its trunk or the thigh in its hips, or 'elbow', the forearm in its own upper
+ * arm and the upper arm in its own forearm); null without skin (978-R6-01: the lay's fast fold read called an arm 12 mm in clear). */
+export function partCrease(rig, parts, name = 'fold') {
   if (!skinned(rig)) return null;
-  const entry = CREASES.find(each => each.reach.has(part) && each.name === name), skin = skinOf(rig);
-  const found = [...deepestBySegment(pointsOf(rig).filter(p => entry.reach.has(p.segment)), skin, insideTest(rig, entry.limb), entry.limb, () => false, true, foldPoint(rig, skin, entry))];
-  return Math.max(0, ...found.map(([, {depth}]) => depth));
+  const skin = skinOf(rig), points = pointsOf(rig);
+  return Math.max(0, ...[parts].flat().flatMap(part => {
+    const entry = CREASES.find(each => each.reach.has(part) && each.name === name);
+    return [...deepestBySegment(points.filter(p => entry.reach.has(p.segment)), skin, insideTest(rig, entry.limb), entry.limb, () => false, true, foldPoint(rig, skin, entry))].map(([, {depth}]) => depth);
+  }));
 }
 
 /** How deep one upper arm ('L' or 'R') goes into its own trunk now, metres (partCrease). */
 export const armCrease = (rig, side) => partCrease(rig, 'upperArm' + side);
 
-/** How deep one forearm ('L' or 'R') goes into its own upper arm now, metres (978-R7-03; partCrease). */
-export const elbowCrease = (rig, side) => partCrease(rig, 'forearm' + side, 'elbow');
+/** How deep one elbow ('L' or 'R') folds now, metres: its forearm into its own upper arm or the upper arm into its forearm,
+ * the deeper (978-R7-03, R8-04: the reverse fold of a carrier's elbow; partCrease). */
+export const elbowCrease = (rig, side) => partCrease(rig, ['forearm' + side, 'upperArm' + side], 'elbow');
 
 /** The skin lines of a solved scene, one per pair of figures and one per figure with its own arms in its trunk, how
  * far the worst part goes past what it may (cm; 0 when every part keeps the rule), and each part's deepest fault with
