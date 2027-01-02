@@ -5,7 +5,7 @@
 import * as T from '../vendor/three.module.js';
 import {bodyMeshes, segmentName, skinSegment, TRUNK} from './overlap.js';
 import {LIMIT, skinDepth, skinOf} from './skin-distance.js';
-import {bindPlace, insideTest, raysInside} from './skin-inside.js';
+import {bindPlace, insideBody, insideTest, mainPiece, raysInside} from './skin-inside.js';
 import {fingerFaults} from './finger-report.js';
 import {onlyClearance} from './hand-rest.js';
 
@@ -26,7 +26,12 @@ const CREASES = [   // 978-R4-01: the upper arms in the trunk, head and legs; ea
   {reach: ['upperArmL'], limb: ARMS}, {reach: ['upperArmR'], limb: ARMS},
   {reach: ['thighL'], limb: [...ARMS, 'thighL', 'shinL', 'footL']}, {reach: ['thighR'], limb: [...ARMS, 'thighR', 'shinR', 'footR']},
   {reach: ['head'], limb: ['head']},
-].map(({reach, limb}) => ({reach: new Set(reach), limb: new Set(limb), crease: true}));
+  // 978-R7-03: each elbow's two sides in each other: the forearm in the rest of the body with its own upper arm, and the upper
+  // arm in the rest with its own forearm (the arm creases above leave both arms out, the limbs their own arm)
+  {reach: ['forearmL'], limb: ['forearmL', 'handL'], name: 'elbow'}, {reach: ['forearmR'], limb: ['forearmR', 'handR'], name: 'elbow'},
+  {reach: ['upperArmL'], limb: ['upperArmL'], name: 'elbow'}, {reach: ['upperArmR'], limb: ['upperArmR'], name: 'elbow'},
+].map(({reach, limb, name = 'fold'}) => ({reach: new Set(reach), limb: new Set(limb), crease: true, name}));
+const ELBOW_SIDES = new Set(['upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR']);   // an elbow crease names only the arm (the trunk is the fold's)
 const JOIN = 0.001;                    // metres: a point this near the rest of the body as made is the join itself, not a fold
 const BIND_TESTS = new WeakMap();   // rig → the skin as made and, per crease, its inside test there (the same for every pose)
 
@@ -180,13 +185,23 @@ const PATCH = 0.06;     // metres: the other skin's triangles this near a fold's
  * than the nearest-face read reaches has no face to ask; the winding and the rays decide it (978-R5-03: a shoulder
  * carry's arm 60.6 mm in was cut off at 50 mm). */
 function foldPoint(rig, skin, crease) {
-  const clear = bindClear(rig, crease);
-  let rays = null;   // built only when a point needs it
+  const clear = bindClear(rig, crease), inside = insideOf(rig, crease);
   return point => {
     if (!clear(point)) return false;
     const near = skinDepth(skin, point.at, crease.limb, READ);
-    return (near.depth > 0 || near.segment === null) && (rays ??= raysInside(rig, crease.limb))(point.at);
+    return (near.depth > 0 || near.segment === null) && inside(point);
   };
+}
+
+/** Whether a point is a loose piece's (a hair strand, not joined to the body's main skin). */
+const loose = point => point.source.every(([mesh, i]) => !mainPiece(mesh).has(i));
+
+/** The exact inside test a crease's point is judged by: three rays in the body less the crease's limb, or for a loose piece's
+ * point, the winding and three rays in the whole main body (978-R7-02: the cut at the neck let a strand's rays out through
+ * it, and the strand's own skin turns a ray's count in the whole skin). Each test is built when first needed. */
+function insideOf(rig, crease) {
+  let rays = null, body = null;
+  return point => (loose(point) ? (body ??= insideBody(rig))(point.at) : (rays ??= raysInside(rig, crease.limb))(point.at));
 }
 
 /** Each fold of a figure (CREASES) as points for the contact solve to hold out (978-R4-01): its part's skin points that
@@ -197,22 +212,21 @@ function foldPoint(rig, skin, crease) {
 export function creaseSamples(rig, figure, faults = []) {
   if (!skinned(rig)) return [];
   const skin = skinOf(rig), points = pointsOf(rig), out = [];
-  for (const crease of CREASES) {
+  for (const crease of CREASES.filter(each => each.name === 'fold')) {   // an elbow is held by its room instead (elbow-room.js)
     const clear = bindClear(rig, crease), part = [...crease.reach][0], inside = insideTest(rig, crease.limb);
-    const near = [];   // the solve reads a side by the nearest face: a point where that disagrees with the exact inside test (by an open seam) would mislead it
-    let rays = null;
+    const near = [], exact = insideOf(rig, crease);   // the solve reads a side by the nearest face: a point where that disagrees with the exact inside test (by an open seam) would mislead it
     for (const p of points) if (crease.reach.has(p.segment) && clear(p)) {
       const reading = skinDepth(skin, p.at, crease.limb, NEAR_FOLD), isIn = inside(p.at);
-      if (reading.segment === null && isIn && (rays ??= raysInside(rig, crease.limb))(p.at)) near.push({p, isIn, depth: skinDepth(skin, p.at, crease.limb, READ, () => true).depth});   // deeper than the read reaches (978-R5-03)
-      else if (reading.depth > -NEAR_FOLD && (reading.depth > 0) === isIn) near.push({p, isIn: isIn && (rays ??= raysInside(rig, crease.limb))(p.at), depth: reading.depth});   // in as the judge reads it: winding and rays (by a join the winding alone calls the open side in)
+      if (reading.segment === null && isIn && exact(p)) near.push({p, isIn, depth: skinDepth(skin, p.at, crease.limb, READ, () => true).depth});   // deeper than the read reaches (978-R5-03)
+      else if (reading.depth > -NEAR_FOLD && (reading.depth > 0) === isIn) near.push({p, isIn: isIn && exact(p), depth: reading.depth});   // in as the judge reads it: winding and rays (by a join the winding alone calls the open side in)
     }
-    const judged = faults.filter(fault => fault.own && fault.figures[0] === figure && crease.reach.has(fault.part)).flatMap(fault => fault.spots ?? []);
+    const judged = faults.filter(fault => fault.own && fault.figures[0] === figure && crease.reach.has(fault.part) && (fault.crease ?? 'fold') === crease.name).flatMap(fault => fault.spots ?? []);
     near.push(...judged.map(spot => ({p: {at: spot.at, source: spot.source}, isIn: true, depth: spot.depth})));
     if (!near.length) continue;
     near.sort((x, y) => y.depth - x.depth);   // the deepest first, then spread over the rest of the fold
     const deepest = near.slice(0, DEEPEST).map(each => each.p), taken = [...deepest, ...farthestSpread(near.slice(DEEPEST).map(each => each.p), SAMPLES - deepest.length)];
     const was = new Map(near.map(each => [each.p, each.isIn]));
-    out.push({key: `fold ${figure} ${part}`, figure, part, sources: taken.map(p => p.source), inside: taken.map(p => was.get(p)), patch: patchNear(points, crease.limb, taken, Math.max(PATCH, near[0].depth + PATCH / 3))});   // a deep fold reads the far skin too
+    out.push({key: `${crease.name} ${figure} ${part}`, figure, part, crease: crease.name, sources: taken.map(p => p.source), inside: taken.map(p => was.get(p)), patch: patchNear(points, crease.limb, taken, Math.max(PATCH, near[0].depth + PATCH / 3))});   // a deep fold reads the far skin too
   }
   return out;
 }
@@ -227,7 +241,7 @@ export function armFold(rig, part) {
   const folds = ARM_FOLDS.get(rig) ?? ARM_FOLDS.set(rig, new Map()).get(rig);
   if (folds.has(part)) return folds.get(part);
   if (!skinned(rig)) return folds.set(part, {sources: [], patch: []}).get(part);   // rigid pieces: no fold
-  const crease = CREASES.find(each => each.reach.has(part)), clear = bindClear(rig, crease), points = pointsOf(rig);
+  const crease = CREASES.find(each => each.reach.has(part) && each.name === 'fold'), clear = bindClear(rig, crease), points = pointsOf(rig);
   const made = p => p.source.reduce((sum, [mesh, i, share]) => sum.addScaledVector(bindPlace(mesh, i), share), new T.Vector3());
   const taken = farthestSpread(points.filter(p => p.segment === part && clear(p)), ARM_SAMPLES).map(p => ({...p, made: made(p)}));
   const near = p => taken.some(each => each.made.distanceTo(made(p)) < ARM_PATCH), patch = [], seen = new Set();
@@ -302,13 +316,23 @@ const TRUNK_SPREAD = 240;   // trunk points read for the trunks' gap
  * and a pelvis-to-belly 30 mm stood for a 9 mm chest gap). */
 function trunkDepth(points, skins, from, into) {
   const box = new T.Box3().setFromPoints(points[into].map(p => p.at)).expandByScalar(READ);
-  let deepest = -READ;
-  for (const p of farthestSpread(points[from].filter(q => TRUNK.has(q.segment) && box.containsPoint(q.at)), TRUNK_SPREAD)) {
+  const trunk = points[from].filter(q => TRUNK.has(q.segment) && box.containsPoint(q.at)), read = new Set();
+  let deepest = -READ, nearest = null;
+  const take = p => {
+    if (read.has(p)) return;
+    read.add(p);
     const found = onlyClearance(skins[into], p.at, TRUNK);
-    if (found) deepest = Math.max(deepest, found.depth);
+    if (found && found.depth > deepest) { deepest = found.depth; nearest = p; }
+  };
+  for (const p of farthestSpread(trunk, TRUNK_SPREAD)) take(p);
+  for (let round = 0; nearest && round < 3; round++) {   // 978-R6-05: then every point round the nearest (the spread missed a 2.8 mm gap by 3 mm)
+    const from = nearest, reach = Math.max(TRUNK_NEAR, -deepest + TRUNK_NEAR);
+    for (const p of trunk) if (p.at.distanceTo(from.at) < reach) take(p);
+    if (nearest === from) break;
   }
   return deepest;
 }
+const TRUNK_NEAR = 0.04;   // metres round the nearest spread point read whole
 
 const cm = metres => (metres * 100).toFixed(1);
 
@@ -316,14 +340,21 @@ const cm = metres => (metres * 100).toFixed(1);
 const faultWords = fault => (fault.finger ? `${fault.from}'s ${segmentName(fault.part)}: a finger ${cm(fault.depth)} cm into another`
   : `${fault.from}'s ${segmentName(fault.part)} ${cm(fault.depth)} cm into ${fault.own ? 'its own' : fault.into + "'s"} ${segmentName(fault.segment)}`);
 
-/** How deep one upper arm ('L' or 'R') of a skinned figure goes into its own body now, metres, as the judge reads it
- * (skinLines: its crease, exactly; 978-R6-01: the lay's fast fold read called an arm 12 mm in clear); null without skin. */
-export function armCrease(rig, side) {
+/** How deep one part of a skinned figure goes into the rest of its body now, metres, as the judge reads that part's crease
+ * (`name`: 'fold', the upper arm in its trunk or the thigh in its hips, or 'elbow', the forearm in its own upper arm); null
+ * without skin (978-R6-01: the lay's fast fold read called an arm 12 mm in clear). */
+export function partCrease(rig, part, name = 'fold') {
   if (!skinned(rig)) return null;
-  const entry = CREASES.find(each => each.reach.has('upperArm' + side)), skin = skinOf(rig);
+  const entry = CREASES.find(each => each.reach.has(part) && each.name === name), skin = skinOf(rig);
   const found = [...deepestBySegment(pointsOf(rig).filter(p => entry.reach.has(p.segment)), skin, insideTest(rig, entry.limb), entry.limb, () => false, true, foldPoint(rig, skin, entry))];
   return Math.max(0, ...found.map(([, {depth}]) => depth));
 }
+
+/** How deep one upper arm ('L' or 'R') goes into its own trunk now, metres (partCrease). */
+export const armCrease = (rig, side) => partCrease(rig, 'upperArm' + side);
+
+/** How deep one forearm ('L' or 'R') goes into its own upper arm now, metres (978-R7-03; partCrease). */
+export const elbowCrease = (rig, side) => partCrease(rig, 'forearm' + side, 'elbow');
 
 /** The skin lines of a solved scene, one per pair of figures and one per figure with its own arms in its trunk, how
  * far the worst part goes past what it may (cm; 0 when every part keeps the rule), and each part's deepest fault with
@@ -354,7 +385,7 @@ export function skinLines(state, rigs, list, {crossing = true, near = 0} = {}) {
   }
   for (let k = 0; k < count; k++) {
     const faults = [...LIMBS, ...(skinned(rigs[k]) ? CREASES : [])].flatMap(entry => [...deepestBySegment(points[k].filter(p => entry.reach.has(p.segment)), skins[k], insideTest(rigs[k], entry.limb), entry.limb, () => false, crossing, entry.crease ? foldPoint(rigs[k], skins[k], entry) : undefined)]
-      .filter(([, {depth}]) => depth > CLEAR).map(([part, {depth, into: segment, at, spots}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR, at, spots, figures: [k, k]})));
+      .filter(([, {depth, into}]) => depth > CLEAR && (entry.name !== 'elbow' || ELBOW_SIDES.has(into))).map(([part, {depth, into: segment, at, spots}]) => ({from: names[k], part, own: true, segment, depth, allowed: CLEAR, at, spots, figures: [k, k], crease: entry.name})));
     if (skinned(rigs[k])) faults.push(...fingerFaults(rigs[k], k, names[k], CLEAR).map(fault => ({...fault, finger: true})));   // 978-R5-05
     worse(faults);
     if (faults.length) lines.push(`skin: ${faults.sort((x, y) => y.depth - x.depth).map(faultWords).join('; ')}`);

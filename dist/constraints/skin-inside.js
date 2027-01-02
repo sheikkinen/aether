@@ -17,15 +17,16 @@ export const bindPlace = (mesh, i, out = new T.Vector3()) => out.fromBufferAttri
 
 /** The posed skin as world triangles [a, b, c], the segments in `except` left out (a figure's arms, read against itself);
  * with `bind`, the skin where the model was made instead (bindPlace). */
-function skinTriangles(rig, except, bind = false) {
+function skinTriangles(rig, except, bind = false, main = false) {
   rig.actor.updateMatrixWorld(true);
   const out = [];
   for (const {mesh, segment} of bodyMeshes(rig, {worn: false})) {
     if (!mesh.isSkinnedMesh && mesh.material?.side === T.DoubleSide) continue;   // an open shape has no inside
     const index = mesh.geometry.index, count = index ? index.count : mesh.geometry.attributes.position.count, at = new Map();
-    const corner = i => at.get(i) ?? at.set(i, bind ? bindPlace(mesh, i) : posed(mesh, i)).get(i);
+    const corner = i => at.get(i) ?? at.set(i, bind ? bindPlace(mesh, i) : posed(mesh, i)).get(i), body = main ? mainPiece(mesh) : null;
     for (let k = 0; k < count; k += 3) {
       const ids = [0, 1, 2].map(o => (index ? index.getX(k + o) : k + o));
+      if (body && !body.has(ids[0])) continue;
       if (except) {
         const parts = ids.map(i => segment ?? skinSegment(mesh, i));
         if (except.has(parts[1] === parts[2] ? parts[1] : parts[0])) continue;
@@ -34,6 +35,38 @@ function skinTriangles(rig, except, bind = false) {
     }
   }
   return out;
+}
+
+const PIECES = new WeakMap();   // mesh → the vertices of its largest connected piece
+
+/** The vertices of a mesh's largest connected piece, corners joined where they share a place as made (a seam's split
+ * vertices are one): the body, without its loose pieces (978-R7-02: a hair strand of 32 triangles). */
+export function mainPiece(mesh) {
+  if (PIECES.has(mesh)) return PIECES.get(mesh);
+  const {position} = mesh.geometry.attributes, index = mesh.geometry.index, count = index ? index.count : position.count;
+  const root = new Int32Array(position.count).map((_, i) => i), find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  const join = (i, j) => { root[find(i)] = find(j); }, placed = new Map();
+  for (let i = 0; i < position.count; i++) {
+    const key = `${position.getX(i).toFixed(5)},${position.getY(i).toFixed(5)},${position.getZ(i).toFixed(5)}`;
+    if (placed.has(key)) join(i, placed.get(key)); else placed.set(key, i);
+  }
+  for (let k = 0; k < count; k += 3) { const a = index ? index.getX(k) : k; join(a, index ? index.getX(k + 1) : k + 1); join(a, index ? index.getX(k + 2) : k + 2); }
+  const sizes = new Map();
+  for (let i = 0; i < position.count; i++) sizes.set(find(i), (sizes.get(find(i)) ?? 0) + 1);
+  const biggest = [...sizes].reduce((best, each) => (each[1] > best[1] ? each : best))[0], out = new Set();
+  for (let i = 0; i < position.count; i++) if (find(i) === biggest) out.add(i);
+  PIECES.set(mesh, out);
+  return out;
+}
+
+/** A test of whether a posed point lies inside the body's main connected skin, whole (978-R7-02: a loose piece's point is
+ * judged against the body it lies in, not the body with its own part cut open): winding over one half and all three rays. */
+export function insideBody(rig) {
+  const triangles = skinTriangles(rig, null, false, true), groups = groupsOf(triangles), grid = rayGrid(triangles);
+  return p => windingAt(triangles, groups, p) > 0.5 && RAYS.every(way => {
+    const hits = rayHits(triangles, grid, p, way);
+    return hits.filter((t, k) => k === 0 || t - hits[k - 1] > 1e-8).length % 2 === 1;
+  });
 }
 
 /** A group of triangles: their indices, area vector (sum of half cross products), area-weighted centroid and reach. */
