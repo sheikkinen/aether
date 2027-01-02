@@ -255,7 +255,10 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   brought together with nose, cheek and chin kept out of the other face), then the support (place and legs: each standing figure's supporting soles on the ground, a carried
   body on its supports, read on the skin). Every stage holds every clearance and every met word within 1 mm of where it
   was, and the skin the judge found touching between the bodies at the start; a standing figure's legs stay within 20
-  degrees of where the solve found them. Each stage reads the skin as it starts (a skin read once rides the bones, which
+  degrees of where the solve found them, and an elbow bends no more than its room (978 round 7): the deepest bend at which
+  that body's forearm stays within the limit of its upper arm at that forearm twist, read once per body and side with the
+  judge (about 40 s a side; a thick arm has less room, and on some bodies a forearm turned fully has none). A hand is
+  laid with its elbow within its room too. Each stage reads the skin as it starts (a skin read once rides the bones, which
   bends it out of true in a far pose: 978 round 5 found a cradled back reading as resting 9 cm off the forearm); the
   skin judge then reads the result and its points past the limit are followed in the next of up to five passes. A figure
   alone whose arms are in its own body is solved the same way, arms only, leaving any arm a word placed. The pose
@@ -272,12 +275,14 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   left out: one per pair (`skin: Conan and Nefertiti: clear; trunks 0.4 cm apart`, or the deepest parts, `Conan's left
   hand 6.4 cm into Nefertiti's chest; ...`) and one per figure with a forearm, hand, shin or foot in the rest of its own body
   (each vertex, and between vertices round any corner found inside), or, on a skinned body, an upper arm in its own
-  chest, a thigh in its own hips or the other leg, the head's skin (a ponytail, the chin) in the trunk, arms or legs, or
-  a finger in another finger of the same hand (978 rounds 4 and 5: these are read from the bind pose, so skin that
+  chest, a thigh in its own hips or the other leg, the head's skin (a ponytail, the chin) in the trunk, arms or legs, a
+  forearm in its own upper arm or the upper arm in its forearm (the elbow, 978 round 7), or
+  a finger in another finger of the same hand (a loose piece of skin, such as a hair strand apart from the body's surface, is
+  read against the whole connected body, 978 round 7; 978 rounds 4 and 5: these are read from the bind pose, so skin that
   touches there at rest is not counted, and a point deeper than the nearest-face read reaches is still read). The one rule: no
   part more than 0.5 cm into any skin, the partner's or its own. The pair line's trunk gap is read between the two
   trunks' skins only, whatever part lies nearer (978 round 6). In a solved scene `--strict` fails on any depth over it. Today
-  (round 6 of review 978: see its answer for which test scenes pass it). A part is read inside whether its points or only its
+  (round 7 of review 978: see its answer for which test scenes pass it). A part is read inside whether its points or only its
   triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A figure standing
   alone with its hands in its thighs (the default standing pose) has its arms moved out by the contact solve.
 - **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
