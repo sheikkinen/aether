@@ -12,7 +12,7 @@ import {namedModels, neededFiles} from '../dist/scene-files.js';
 import {keypoints} from '../dist/passes.js';
 import {withoutLegs} from '../dist/characters/lower-body.js';
 import {RING, stationBones, tailArrays, tailCourse} from '../dist/characters/mermaid-tail.js';
-import {horseEntry, horseOf} from '../dist/characters/centaur.js';
+import {coatShares, horseEntry, horseOf} from '../dist/characters/centaur.js';
 import {loadPosesFromDisk} from '../node/poses.mjs';
 import {smallWoman, tinyHorse} from './creature-fixtures.mjs';
 
@@ -101,9 +101,10 @@ check('The centaur rides her horse: on the floor, seated at its neck, pitched wi
   const box = new T.Box3().setFromObject(holder, true);
   assert.ok(Math.abs(box.min.y) < 0.02, `the hooves stand on the floor (${box.min.y.toFixed(3)})`);
   const neck = horse.nodes.find(node => node.name === 'Neck1');
-  assert.ok(neck.scale.x < 0.01, 'the horse\'s neck and head are folded away');
+  assert.ok(neck.children[0].scale.x < 0.01 && neck.scale.x === 1, 'the horse\'s upper neck and head are folded away');
   const root = rig.joints.root.getWorldPosition(V()), seat = neck.getWorldPosition(V());
   assert.ok(root.distanceTo(seat) < 0.2, `her root sits at the horse's neck (${root.distanceTo(seat).toFixed(3)} m)`);
+  assert.ok(root.y > seat.y + 0.05, `she sits above the base of the horse's neck (${(root.y - seat.y).toFixed(3)} m)`);
   const pitchOf = r => new T.Euler().setFromQuaternion(r.joints.root.getWorldQuaternion(new T.Quaternion()), 'YXZ').x;
   const galloping = posed('centaur', {}, {horse: {clip: 'Gallop', time: 1}});
   assert.ok(Math.abs(Math.abs(pitchOf(galloping) - pitchOf(rig)) - T.MathUtils.degToRad(20)) < 0.02, 'she pitches as the horse\'s chest does');
@@ -114,6 +115,15 @@ check('The centaur rides her horse: on the floor, seated at its neck, pitched wi
   assert.ok(Math.abs(pitchOf(leaning) - pitchOf(rig)) < 1e-6, 'a runner\'s lean of the root is not hers');
   const lifted = posed('centaur', {}, {rootY: STAND + 0.3});
   assert.ok(Math.abs(lifted.centaur.holder.position.y - 0.3) < 1e-9, 'the root height lifts the whole creature');
+});
+
+check('The centaur\'s skin turns to the horse\'s coat from the waist down to the hips', () => {
+  const model = {arrays: {position: new Float32Array([0, 1.5, 0, 0, 1.11, 0, 0, 1.0, 0, 0, 0.8, 0])}};
+  const shares = coatShares(model, 1.0);
+  assert.equal(shares[0], 0, 'her chest keeps its skin');
+  assert.ok(shares[1] > 0 && shares[1] < 1, 'her belly is between');
+  assert.equal(shares[2], 1, 'her hips are the coat');
+  assert.equal(shares[3], 1, 'below the hips, coat');
 });
 
 check('The centaur\'s pose points leave out the knees and ankles', () => {
