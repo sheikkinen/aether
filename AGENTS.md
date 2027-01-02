@@ -256,8 +256,10 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   body on its supports, read on the skin). Every stage holds every clearance and every met word within 1 mm of where it
   was, and the skin the judge found touching between the bodies at the start; a standing figure's legs stay within 20
   degrees of where the solve found them, and an elbow bends no more than its room (978 round 7): the deepest bend at which
-  that body's forearm stays within the limit of its upper arm at that forearm twist, read once per body and side with the
-  judge (about 40 s a side; a thick arm has less room, and on some bodies a forearm turned fully has none). A hand is
+  that body's forearm and upper arm stay within the limit of each other at that forearm twist, either way of twist, read once
+  per body and side with the judge and the arm out to the side (about a minute a side; a thick arm has less room, and on some
+  bodies a forearm turned fully has none). A raised or turned-in shoulder folds the elbow sooner: where the judge finds an
+  elbow folded after a pass, that elbow's room near its twist is lowered below the bend it had, for the rest of the solve (978 round 8). A hand is
   laid with its elbow within its room too. Each stage reads the skin as it starts (a skin read once rides the bones, which
   bends it out of true in a far pose: 978 round 5 found a cradled back reading as resting 9 cm off the forearm); the
   skin judge then reads the result and its points past the limit are followed in the next of up to five passes. A figure
@@ -282,8 +284,9 @@ placing their pair), `sit_on`, limbs (an embrace's arms here), qualities, `look_
   touches there at rest is not counted, and a point deeper than the nearest-face read reaches is still read). The one rule: no
   part more than 0.5 cm into any skin, the partner's or its own. The pair line's trunk gap is read between the two
   trunks' skins only, whatever part lies nearer (978 round 6). In a solved scene `--strict` fails on any depth over it. Today
-  (round 7 of review 978: see its answer for which test scenes pass it). A part is read inside whether its points or only its
-  triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A figure standing
+  (round 8 of review 978: see its answer for which test scenes pass it). A part is read inside whether its points or only its
+  triangles cross the other skin (every triangle longer than 8.7 mm is split until a point is found). A skin triangle belongs to the part most of its corners belong to (978 round 8: a triangle
+  with two upper-arm corners is the arm's, not the chest it folds into). A figure standing
   alone with its hands in its thighs (the default standing pose) has its arms moved out by the contact solve.
 - **See the ball body** (B-38): `node render.mjs scene.yaml out/ --balls` also writes `aether-balls.png`, the same
   camera with each figure drawn as the balls the solve keeps apart (one colour per figure), a ball more than 0.5 cm
