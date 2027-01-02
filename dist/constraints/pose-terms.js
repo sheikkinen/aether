@@ -10,6 +10,7 @@
 // Lengths are read in millimetres, so a break of 1 is a millimetre. Readings are taken once per pose (`version`).
 import * as T from '../vendor/three.module.js';
 import {HUMAN_LIMITS} from '../joint-limits.js';
+import {elbowRoom} from './elbow-room.js';
 import {LIMIT, partOverlaps, placedBody} from './body-overlap.js';
 import {faceGuard, lipPatches, lowestOf, patchMiddle, skinMesh, solePatches, vertexAt} from './contact-patches.js';
 import {groundAt} from './ground.js';
@@ -39,6 +40,7 @@ const PLACE_MOVE = 30;      // cm: a figure's place may move this far from where
 const LEG_MOVE = 20;        // degrees: a standing figure's leg joint may turn this far from where the solve found it (978 round 5: pass by pass a solve
                             // swung a standing leg up to the side to clear the skin, the foot then no longer standing nor held)
 const LEGS = /^(hip|knee|ankle)[LR]$/;
+const ELBOWS = /^elbow[LR]$/;
 const ROOT_TURN = 10;       // degrees: the root may turn this far from where it started
 const SKIN_ROOM = 2;        // mm: a followed skin point is held this far inside the limit
 const DIFFERENCE = 0.2;     // degrees or cm each unknown is moved to read a slope: wide enough to read past a skin's facets
@@ -75,11 +77,21 @@ function unknownsOf(world, figures) {
     for (const joint of MOVED) for (const axis of [0, 1, 2]) {
       const now = figure.joints?.[joint]?.[axis] ?? 0, [least, most] = rangeOf(joint, axis, now), leg = LEGS.test(joint) && !!world.solveStart?.get(index)?.soles;   // a standing figure's legs only (a hung body's sag is free)
       const from = world.solveStart?.get(index)?.joints?.[joint]?.[axis] ?? now;   // where the whole solve found it (pose-solve.js), not this stage
-      const low = leg ? Math.min(now, Math.max(least, from - LEG_MOVE)) : least, high = leg ? Math.max(now, Math.min(most, from + LEG_MOVE)) : most;
+      const elbow = ELBOWS.test(joint) && axis === 0 ? -elbowRoom(world, index, joint.slice(-1), figure.joints?.[joint]?.[1] ?? 0) : -Infinity;   // 978-R7-03: no further than its room
+      const low = leg ? Math.min(now, Math.max(least, from - LEG_MOVE)) : Math.max(least, Math.min(now, elbow)), high = leg ? Math.max(now, Math.min(most, from + LEG_MOVE)) : most;
       if (high - low > 1e-6) out.push({index, kind: 'joint', joint, axis, start: now, low, high});
     }
   }
   return out;
+}
+
+const ELBOW_MM = 0.5;   // mm of fold a degree past the elbow's room makes, about (elbow-room.js: 90 degrees folded 5.8 mm, 80 0.8)
+
+/** Each skinned elbow of the moved figures held within its room at its twist as posed now (978-R7-03: a hand laid with
+ * its elbow folded kept the fold; the room is a limit the solve can unbend or untwist into), in mm of fold past it. */
+function elbowTerms(world, figures) {
+  return figures.flatMap(index => ['L', 'R'].filter(side => Number.isFinite(elbowRoom(world, index, side, 0))).map(side => ({key: `elbow ${index}${side}`, kind: 'ineq', who: [index],
+    value: () => { const [bend, twist] = world.state.figures[index].joints?.['elbow' + side] ?? [0, 0]; return (-bend - elbowRoom(world, index, side, twist)) * ELBOW_MM; }})));
 }
 
 /** Write one unknown's value into its figure's scene entry. */
@@ -221,6 +233,7 @@ export function poseProblem(world, list, figures, kept = [], spots = [], clipped
     }
     for (const spot of spots) out.push({key: `skin ${spot.key}`, kind: 'ineq', who: [spot.from, spot.into], value: () => skinDepth(skinFor(world.rigs[spot.into]), livePoint(spot.source, new T.Vector3()), spot.except, READ).depth * MM_PER_METRE - (LIMIT * MM_PER_METRE - SKIN_ROOM)});
     for (const fold of folds) out.push({key: fold.key, kind: 'ineq', who: [fold.figure], value: () => foldExcess(fold, LIMIT * MM_PER_METRE - SKIN_ROOM)});
+    out.push(...elbowTerms(world, figures));
     const contacts = [...kissTerms(world, patches.kisses, bodyOf), ...handTerms(world, patches.hands, bodyOf, once), ...soleTerms(world, patches.soles), ...wordTerms(world, list)];
     out.push(...contacts.filter(term => !stage || stage.contacts(term.key)), ...keptTerms(world, kept, figures));
     unknowns.forEach((unknown, k) => out.push({key: `still ${k}`, kind: 'soft', who: [unknown.index], weight: STILL ** 2, value: () => current(world, unknown) - unknown.start}));

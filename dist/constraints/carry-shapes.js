@@ -38,8 +38,8 @@ export const SUPPORTS = Object.freeze({
 const BACK = 50 * Math.PI / 180;   // over the shoulder: how far the carried trunk leans back from straight down
 
 export const CARRIED = Object.freeze({
-  cradle: {
-    joints: {spine: [12, 0, 0], chest: [6, 0, 0], neck: [12, 0, 0], hipL: [-55, 0, 4], hipR: [-55, 0, -4], kneeL: [90, 0, 0], kneeR: [90, 0, 0],
+  cradle: {   // 978-R7-04: the thighs 8 degrees apart (at 4 the right went 11 mm into the left)
+    joints: {spine: [12, 0, 0], chest: [6, 0, 0], neck: [12, 0, 0], hipL: [-55, 0, 8], hipR: [-55, 0, -8], kneeL: [90, 0, 0], kneeR: [90, 0, 0],
       ankleL: [20, 0, 0], ankleR: [20, 0, 0]},
     carrier: {},
     arms: [{hand: 'leftHand', elbow: 'down', spot: (world, a, axes) => carrierSpot(world, a, axes, 0.26, 0.36, 0.24)},
