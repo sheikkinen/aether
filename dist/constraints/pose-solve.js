@@ -5,6 +5,7 @@
 // passes at most. One whole-body solve of every term at once was tried first and measured too slow to converge.
 // Each solve stops on its count of rounds and steps, never on the clock, so a scene gives the same pose however busy
 // the machine is; and a pass that leaves the skin deeper than it found it is undone.
+import {tightenRooms} from './elbow-room.js';
 import {solveConstrained} from './pose-solver.js';
 import {readAsPosed} from './skin-distance.js';
 import {SOLE_LIMIT, soleHeights, standsOnFeet, supportingSoles} from './soles.js';
@@ -99,6 +100,7 @@ export function solvePose(world, list, kept, figures) {
     const now = {...pastOf(judged), ...words};
     if (betterJudged(now, best)) best = {judged, ...now, snapshot: snapshotOf(world, figures)};
     if (judged.past <= 0) { solves++; break; }
+    tightenRooms(world, judged.faults, figures);   // 978-R8-03: an elbow found folded as posed (its shoulder too) gets less room next pass
     spots = [...spots, ...spotsOf(judged.faults.filter(fault => figures.includes(fault.figures[0])))];
   }
   restore(world, best.snapshot);
