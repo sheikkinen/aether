@@ -6,14 +6,17 @@
 // place and turn follow the carrier's arms, never the floor. Met when the carried body rests on the carrier (each support
 // within 3 cm of touching), the carrier's feet are on the floor and the carried figure's are off it; the line says each.
 import * as T from '../vendor/three.module.js';
+import {readAsPosed} from './skin-distance.js';
+import {armPress, partRest} from './hand-rest.js';
 import {reachFigure} from './hands.js';
 import {setJoint, toDegrees} from './limbs.js';
 import {TRUNK} from './overlap.js';
 import {builtOf, entityBounds, entityYaw, figurePoint, jointPoint} from './points.js';
 import {groundUnder} from './ground.js';
 import {placeOnGround} from './placement.js';
-import {armOf, layHand} from './lay-hand.js';
-import {gapBetween, LIMIT, overlapBetween, placedBody} from './body-overlap.js';
+import {armGrid, armOf, layHand} from './lay-hand.js';
+import {armFold, foldExcess} from './skin-report.js';
+import {LIMIT, overlapBetween, placedBody} from './body-overlap.js';
 import {CARRIED, SUPPORTS} from './carry-shapes.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -93,11 +96,11 @@ function holdBody(world, c, shape, only = () => true) {
 /** Whether a hand job's arm goes into the carried body past the one limit. */
 const pressing = (world, job) => overlapBetween(placedBody(world, job.hand.index), placedBody(world, job.on.index), {mine: ball => armOf(job.hand.point).includes(ball.segment)}).depth > LIMIT;
 
-/** How deep each support goes into the carrier (metres; negative: the gap): the carried part's balls against the
- * carrier's supporting segments' balls. */
+/** How deep each support goes into the carrier (metres; negative: the gap): the carried part's skin against the
+ * carrier's supporting segments' skin (978-R5-04: the balls called a belly resting 54 mm off the shoulder), the balls
+ * on a body without skin (hand-rest.js partRest). */
 function supportDepths(world, c) {
-  const carrier = placedBody(world, c.a.index), carried = placedBody(world, c.b.index);
-  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: -gapBetween(carried, carrier, ball => rest.parts.includes(ball.segment), ball => rest.on.includes(ball.segment))}));
+  return CARRIED[c.how].rests.map(rest => ({name: rest.name, depth: -partRest(world, c.b.index, rest.parts, c.a.index, rest.on) / 1000}));
 }
 
 /** How far each support is from resting on the carrier (cm), past touching. */
@@ -106,6 +109,7 @@ export const supportGaps = (world, c) => supportDepths(world, c).map(({name, dep
 /** Raise or lower the carried figure until its deepest support just touches the carrier; a move that leaves it farther
  * off than before (the support beside the carrier, not over it) is taken back. */
 function settleOnArms(world, c) {
+  readAsPosed(world, [c.a.index]);   // the carrier's arms as they stand (skin-distance.js)
   const entry = world.state.figures[c.b.index], scale = builtOf(world, c.b).actor.scale.x;
   const lift = () => Math.max(...supportDepths(world, c).map(rest => rest.depth));
   for (let pass = 0, now = lift(); pass < 4 && Math.abs(now) >= 0.003; pass++) {
@@ -121,6 +125,7 @@ function settleOnArms(world, c) {
 /** Turn the carried figure about its touching support, along the carrier's front, until its other support comes down
  * onto the carrier too (a body laid on two arms rests on both); then settle it again. */
 function restOnBoth(world, c) {
+  readAsPosed(world, [c.a.index]);   // the carrier's arms as they stand (skin-distance.js)
   const supports = SUPPORTS[c.how], entry = world.state.figures[c.b.index], rig = builtOf(world, c.b), {front} = carrierAxes(world, c.a);
   if (CARRIED[c.how].rests.length < 2) return;
   for (let pass = 0; pass < 8; pass++) {
@@ -143,6 +148,7 @@ function restOnBoth(world, c) {
  * goes into the carrier's trunk and upper arms past the one limit (a fuller body hanging down a back); the place with
  * the least of that overlap plus its supports' gap is kept. */
 function backOff(world, c) {
+  readAsPosed(world, [c.a.index]);   // the carrier's arms as they stand (skin-distance.js)
   const entry = world.state.figures[c.b.index], {front} = carrierAxes(world, c.a);
   const score = () => Math.max(0, bodyIntoTrunk(world, c) - LIMIT) + Math.max(0, ...supportDepths(world, c).map(rest => -rest.depth));
   let best = {score: score(), position: entry.position.slice()};
@@ -160,6 +166,7 @@ function backOff(world, c) {
 /** Lay again a hand the body came to rest on, off the skin if need be, and settle the body on what the hand left under
  * it; kept only if the body still rests on its supports (a hand may not take its arm from under the body). */
 function relayPressing(world, c, shape) {
+  readAsPosed(world, [c.a.index]);   // the carrier's arms as they stand (skin-distance.js)
   const carrier = world.state.figures[c.a.index], joints = structuredClone(carrier.joints), position = world.state.figures[c.b.index].position.slice();
   const resting = () => Math.max(0, ...supportDepths(world, c).map(rest => -rest.depth)), before = resting();
   holdBody(world, c, shape, pressing);
@@ -192,7 +199,22 @@ export function carryPair(world, c) {
   settleOnArms(world, c);
   relayPressing(world, c, shape);
   for (const limp of shape.limp) reachFigure(world, {elbow: 'out', palm: null, fingers: null}, {...c.b, point: limp.hand}, limp.at(world, c.b), () => world.refresh(c.b));
+  for (const side of shape.hang ?? []) hangArm(world, c, side);
   hugCarrier(world, c);
+}
+
+const HANG_PAST = 3;   // what a mm of fold or press past the limit costs, against a metre of hang
+
+/** A carried figure's arm ('L' or 'R') left hanging (978-R6-07: over a shoulder the arms rose and splayed up his back):
+ * of a grid of its turns, the one whose wrist hangs lowest under its shoulder with its upper arm clear of its own trunk
+ * and the arm clear of the carrier, read on the skin. */
+function hangArm(world, c, side) {
+  const rig = builtOf(world, c.b), fold = armFold(world.rigs[c.b.index], 'upperArm' + side), limit = LIMIT * 1000 - 1;
+  readAsPosed(world, [c.a.index]);
+  armGrid(world, c.b, side, () => {
+    const past = foldExcess(fold, limit) + Math.max(0, (armPress(world, c.b.index, side, c.a.index) ?? -Infinity) - limit);
+    return past * HANG_PAST - (jointPoint(rig, 'shoulder' + side).y - jointPoint(rig, 'wrist' + side).y);
+  });
 }
 
 /** Hold a carry again after the clearing pass moved the pair (978 round 2): the carried body settled back onto its

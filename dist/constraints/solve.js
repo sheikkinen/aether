@@ -5,6 +5,7 @@
 // a phase constraints go in file order, and none may break one already met: a step that would is undone, and the
 // later constraint is reported as missed. The same file gives the same joints on every machine.
 import {entityNames, resolveConstraint} from './refs.js';
+import {readAsPosed} from './skin-distance.js';
 import {measure, reportLine} from './measure.js';
 import {entryOf, placeAtDistance, placeFacing, placeLeftOf, placeOnGround} from './placement.js';
 import {lookWith, poleFor, pressHands, reachWith} from './limbs.js';
@@ -208,6 +209,7 @@ export function solveScene(state, built, {halo = false} = {}) {
 
 /** Measure a scene's constraints on its entities as posed, without solving: the report lines and the count missed. */
 export function reportScene(state, built, {halo = false, world = solveWorld(state, built, halo)} = {}) {
+  readAsPosed(world);   // 978-R5: the skin as posed, so a solved scene and its file read again report alike
   const results = resolvedConstraints(state).map(c => measure(world, c));
   const resolved = resolvedConstraints(state);
   state.constraint_report = [...results.map((result, i) => reportLine(i + 1, state.constraints[i], result)), ...collisionLines(world, resolved), ...anchorLines(world, resolved)];   // brief 954: anchor lines in mm

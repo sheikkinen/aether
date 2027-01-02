@@ -39,8 +39,9 @@ function curlsOf(grip, finger) {
 
 /** Each bone's turn in the model's rest frame for a figure's hands (a grip word or {left, right}): a finger root fans
  * about the palm's normal, and every chain bone curls toward the palm about the line across its finger. Bones outside
- * a finger chain have none. */
-export function fingerTurns(T, bones, hands, chains) {
+ * a finger chain have none. `thumbShare` ({L, R}) takes each thumb's curl down to that share of its grip's (978-R5-05:
+ * a thumb closed into its own index finger rests on it instead; skinned.js restingThumbs). */
+export function fingerTurns(T, bones, hands, chains, thumbShare = {}) {
   const at = i => new T.Vector3(...bones[i].head), turns = bones.map(() => new T.Quaternion());
   for (const {side, thumb, fingers, chains: bonesOf, palm, normal} of chains) {
     const grip = GRIPS[gripOf(hands, side)], tipOf = i => at(bonesOf[i][2]), mid = fingers[2];
@@ -51,7 +52,7 @@ export function fingerTurns(T, bones, hands, chains) {
     const named = [[thumb, 'thumb', THUMB_SPREAD], ...fingers.map((i, n) => [i, FINGER_NAMES[n], FINGER_SPREAD * Math.abs(n - 2)])];
     for (const [root, name, fan] of named) {
       const flex = tipOf(root).sub(at(root)).cross(palm).normalize();   // d x palm: a finger's tip goes toward the palm
-      const curls = curlsOf(grip, name), axis = root === thumb ? flex.negate() : flex;   // the thumb's lies the other way round
+      const curls = curlsOf(grip, name).map(curl => (root === thumb ? curl * (thumbShare[side] ?? 1) : curl)), axis = root === thumb ? flex.negate() : flex;   // the thumb's lies the other way round
       if (root !== mid && fan) turns[root] = away(root, fan * grip.spread);
       bonesOf[root].forEach((bone, k) => {
         const bend = new T.Quaternion().setFromAxisAngle(axis, (root === thumb && k === 0 ? curls[0] / 3 : curls[k]) * Math.PI / 180);
