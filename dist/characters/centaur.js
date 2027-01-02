@@ -12,9 +12,11 @@ import {boneHead, withoutLegs} from './lower-body.js';
 
 export const HORSES = ['horse', 'horse-white'];
 const STAND_ROOT = 0.99;      // the root's height on a figure standing at rest (Angel units): the horse on the floor
-const HIP_CUT = 0.02;         // metres above the hips' joints where the woman's body ends, inside the horse's chest
-const SEAT = [0, -0.05, -0.1]; // the woman's root against the base of the horse's neck, metres in the horse's frame
-const FOLDED = 1e-3;          // the horse's neck scaled to this: its neck and head fold into the woman's hips
+const HIP_CUT = -0.03;         // metres below the hips' joints where the woman's body ends, inside the base of the horse's neck
+const SEAT = [0, 0.06, 0.04];  // the woman's root above the base of the horse's neck, metres in the horse's frame (ledger #348: "sit higher")
+const COAT = [0.22, 0];        // metres above the hips' joints where her skin starts to turn to the horse's coat, and where it is all coat
+const FOLDED = 1e-3;          // the horse's upper neck scaled to this: it and the head fold away, and the neck's thick base
+                              // rises into her waist as the horse's shoulders (ledger #348: "one bone structure")
 const PITCH_SHARE = 1;        // how much of the horse's chest pitch the woman takes
 
 /** The horse a figure's `horse:` names, else the brown one. */
@@ -44,7 +46,8 @@ function addHorse(rig, id) {
   rig.actor.add(holder);
   holder.scale.setScalar(1 / rig.actor.scale.x);
   placeAnimal(horse, horseEntry(id));
-  return {horse, holder, rest: chestTurn(horse, holder)};
+  const main = horse.meshes[0].material.color.clone().convertLinearToSRGB();   // the coat: the file's first material, Main
+  return {horse, holder, rest: chestTurn(horse, holder), coat: [main.r * 255, main.g * 255, main.b * 255]};
 }
 
 const warned = new Set();
@@ -79,7 +82,7 @@ export function seatOnHorse(rig, centaur, state) {
   holder.position.set(0, (state.rootY ?? STAND_ROOT) - STAND_ROOT, 0);
   holder.quaternion.copy(yawOf(root));
   const neck = boneNode(horse, 'Neck1');
-  neck.scale.setScalar(FOLDED);
+  (neck.children.find(child => child.isBone || child.isObject3D) ?? neck).scale.setScalar(FOLDED);   // Neck2 on the horse
   rig.actor.updateMatrixWorld(true);
   const seat = holder.worldToLocal(neck.getWorldPosition(new T.Vector3())).add(new T.Vector3(...SEAT).multiplyScalar(1 / holder.scale.x));
   const target = holder.localToWorld(seat), parent = root.parent;
@@ -90,10 +93,33 @@ export function seatOnHorse(rig, centaur, state) {
   rig.actor.updateMatrixWorld(true);
 }
 
+/** Each point's share of the horse's coat colour: none above the waist, all of it on the hips, smooth between. */
+export function coatShares(model, hips) {
+  const [top, full] = COAT.map(metres => hips + metres), position = model.arrays.position, shares = new Float32Array(position.length / 3);
+  for (let i = 0; i < shares.length; i++) {
+    const t = Math.min(1, Math.max(0, (top - position[i * 3 + 1]) / (top - full)));
+    shares[i] = t * t * (3 - 2 * t);
+  }
+  return shares;
+}
+
+/** The baked skin painted toward the horse's coat by each point's share, so hips and horse read as one body. */
+function coatedSkin(material, rig, shares) {
+  const paint = material.userData.paint;
+  material.userData.paint = (geometry, corners, weights, pixels, j, mesh, camera, light = [1, 1, 1]) => {
+    paint(geometry, corners, weights, pixels, j, mesh, camera, light);
+    const coat = rig.centaur?.coat;
+    if (!coat || corners.some(corner => corner >= shares.length)) return;
+    const share = corners.reduce((sum, corner, c) => sum + shares[corner] * weights[c], 0);
+    for (let k = 0; k < 3; k++) pixels[j + k] += (Math.min(255, coat[k] * light[k]) - pixels[j + k]) * share;
+  };
+  return material;
+}
+
 /** The centaur's body on a rig: the woman from the hips up, the horse below; its pose function poses both. */
 function makeCentaurBody(THREE, rig, model) {
-  if (model.skin) rig.bakedMaterial = bakedMaterial(THREE, model.skin);
   const hips = (boneHead(model, 'Thigh.L')[1] + boneHead(model, 'Thigh.R')[1]) / 2;
+  if (model.skin) rig.bakedMaterial = coatedSkin(bakedMaterial(THREE, model.skin), rig, coatShares(model, hips));
   const refresh = makeSkinnedBody(THREE, rig, withoutLegs(model, hips + HIP_CUT), new THREE.MeshStandardMaterial({color: 0xc4a084, roughness: 0.8}));
   rig.poseHidden = new Set([9, 10, 12, 13]);   // the OpenPose knees and ankles: the horse's legs are not a human's
   return function poseCentaur(hands, mouth, state = {}) {
@@ -108,7 +134,7 @@ export const CHARACTER = {
   id: 'centaur',
   name: 'Female centaur',
   description: 'Skinned woman from the hips up on a horse: horse clips below, human poses and motions above',
-  scale: 1.4,                        // the woman 1.4 times her own size, to match the horse (operator, 2026-12-31: "human part too small")
+  scale: 1.5,                        // the woman 1.5 times her own size, to match the horse (operator, ledger #348: "1.5 looks balanced")
   heights: [1.8, 3],                 // her crown above the floor, on the horse
   reference: null,
   model: 'models/hyborian-woman',
